@@ -1,17 +1,21 @@
-import { getServiceStatuses } from './service-statuses.js'
-
 /**
- * The home page. Shows whether each backend accepts this frontend's service-to-service
- * credentials.
+ * A GDS styled example home page controller.
+ * Provided as an example, remove or modify as required.
  */
 export const homeController = {
-  async handler(request, h) {
-    const serviceStatuses = await getServiceStatuses(request.logger)
-
+  handler(_request, h) {
     return h.view('home/index', {
       pageTitle: 'Home',
       heading: 'Home',
-      serviceStatuses
+      breadcrumbs: [
+        {
+          text: 'Packaging EPR',
+          href: '#'
+        },
+        {
+          text: 'Report packaging data'
+        }
+      ]
     })
   }
 }

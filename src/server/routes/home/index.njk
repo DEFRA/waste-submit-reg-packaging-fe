@@ -1,33 +1,22 @@
-{% extends 'layouts/page.njk' %}
+{% extends 'layouts/main.njk' %}
 
-{% from "govuk/components/tag/macro.njk" import govukTag %}
+{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
+
+{% block beforeContent %}
+  {{ govukPhaseBanner({
+    tag: {
+      text: "Beta"
+    },
+    html: 'This is a new service – your <a class="govuk-link" rel="noreferrer noopener" target="_blank" href="https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C">feedback</a> will help us to improve it.'
+  }) }}
+
+  {{ super() }}
+{% endblock %}
 
 {% block content %}
   {{ appHeading({
     text: heading,
-    caption: "waste-submit-reg-packaging-fe"
+    caption: "epr-packaging-submit-frontend"
   }) }}
-
-  <div class="govuk-grid-row">
-    <div class="govuk-grid-column-two-thirds">
-      <div class="govuk-body" data-testid="app-page-body">
-        <h2 class="govuk-heading-m">Backend services</h2>
-        <dl class="govuk-summary-list" data-testid="service-statuses">
-          {% for service in serviceStatuses %}
-            <div class="govuk-summary-list__row">
-              <dt class="govuk-summary-list__key">{{ service.name }}</dt>
-              <dd class="govuk-summary-list__value">
-                {% if service.healthy %}
-                  {{ govukTag({ text: "Healthy", classes: "govuk-tag--green" }) }}
-                {% else %}
-                  {{ govukTag({ text: "Unavailable", classes: "govuk-tag--red" }) }}
-                {% endif %}
-              </dd>
-            </div>
-          {% endfor %}
-        </dl>
-      </div>
-    </div>
-  </div>
 
 {% endblock %}
