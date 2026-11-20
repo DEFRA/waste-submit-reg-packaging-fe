@@ -36,9 +36,8 @@ describe('#homeController', () => {
     expect(result).toEqual(expect.stringContaining('Home |'))
     expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
     expect(result).toEqual(expect.stringContaining('Beta'))
-    expect(result).toEqual(expect.stringContaining('govuk-breadcrumbs'))
-    expect(result).toEqual(expect.stringContaining('Packaging EPR'))
-    expect(result).toEqual(expect.stringContaining('Report packaging data'))
+    expect(result).not.toEqual(expect.stringContaining('govuk-breadcrumbs'))
+    expect(result).not.toEqual(expect.stringContaining('govuk-back-link'))
     expect(statusCode).toBe(statusCodes.ok)
   })
 

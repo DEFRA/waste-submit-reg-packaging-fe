@@ -49,6 +49,10 @@ export function context(request) {
     cookieName: config.get('cookieConsent.name'),
     googleTagManagerKey,
     breadcrumbs: [],
+    showBreadcrumbs: false,
+    showBackLink: false,
+    backLinkText: 'Back',
+    backLinkHref: '#',
     navigation: buildNavigation(request),
     isSignedIn: isSignedIn(request),
     getAssetPath(asset) {
