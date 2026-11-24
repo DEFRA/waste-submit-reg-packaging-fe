@@ -43,12 +43,20 @@ describe('#homeController', () => {
     const headerStart = result.indexOf('<header class="govuk-template__header"')
     const headerEnd = result.indexOf('</header>')
     const phaseBanner = result.indexOf('govuk-phase-banner')
-    const languageToggle = result.indexOf('wce-language-toggle')
+    const serviceNavigation = result.indexOf(
+      'data-module="govuk-service-navigation"'
+    )
+    const languageNavigation = result.indexOf('govuk-language-navigation')
 
     expect(headerStart).toBeGreaterThan(-1)
     expect(phaseBanner).toBeGreaterThan(headerStart)
     expect(headerEnd).toBeGreaterThan(phaseBanner)
-    expect(languageToggle).toBeGreaterThan(headerEnd)
+    expect(serviceNavigation).toBeGreaterThan(-1)
+    expect(languageNavigation).toBeGreaterThan(serviceNavigation)
+    expect(result).toEqual(
+      expect.stringContaining('govuk-service-navigation__inlining-container')
+    )
+    expect(result).not.toEqual(expect.stringContaining('wce-language-toggle'))
   })
 
   test('Should show the backend as healthy when it accepts our credentials', async () => {
