@@ -46,6 +46,8 @@ export function context(request) {
     serviceUrl: withForwardedPrefix(request, '/'),
     cookiesHref: withForwardedPrefix(request, '/cookies'),
     signOutHref: withForwardedPrefix(request, '/sign-out'),
+    isAuthenticated: request?.auth?.isAuthenticated === true,
+    isDevelopment: config.get('isDevelopment'),
     cookieName: config.get('cookieConsent.name'),
     googleTagManagerKey,
     breadcrumbs: [],

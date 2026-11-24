@@ -76,8 +76,19 @@ describe('context and cache', () => {
             }
           ],
           serviceName: 'waste-submit-reg-packaging-fe',
-          serviceUrl: '/'
+          serviceUrl: '/',
+          isAuthenticated: false,
+          isDevelopment: false
         })
+      })
+
+      test('Should mark the user as signed in when the request is authenticated', () => {
+        expect(
+          contextImport.context({
+            path: '/',
+            auth: { isAuthenticated: true }
+          }).isAuthenticated
+        ).toBe(true)
       })
 
       describe('With valid asset path', () => {
@@ -198,7 +209,9 @@ describe('context and cache', () => {
             }
           ],
           serviceName: 'waste-submit-reg-packaging-fe',
-          serviceUrl: '/'
+          serviceUrl: '/',
+          isAuthenticated: false,
+          isDevelopment: false
         })
       })
     })
