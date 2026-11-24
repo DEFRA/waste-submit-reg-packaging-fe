@@ -39,6 +39,16 @@ describe('#homeController', () => {
     expect(result).not.toEqual(expect.stringContaining('govuk-breadcrumbs'))
     expect(result).not.toEqual(expect.stringContaining('govuk-back-link'))
     expect(statusCode).toBe(statusCodes.ok)
+
+    const headerStart = result.indexOf('<header class="govuk-template__header"')
+    const headerEnd = result.indexOf('</header>')
+    const phaseBanner = result.indexOf('govuk-phase-banner')
+    const languageToggle = result.indexOf('wce-language-toggle')
+
+    expect(headerStart).toBeGreaterThan(-1)
+    expect(phaseBanner).toBeGreaterThan(headerStart)
+    expect(headerEnd).toBeGreaterThan(phaseBanner)
+    expect(languageToggle).toBeGreaterThan(headerEnd)
   })
 
   test('Should show the backend as healthy when it accepts our credentials', async () => {
