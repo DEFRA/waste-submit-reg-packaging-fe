@@ -5,7 +5,6 @@
 {% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}
 {% from "govuk/components/header/macro.njk" import govukHeader %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
-{% from "service-header/service-header.njk" import govukOneLoginServiceHeader %}
 
 {# Import custom components globally #}
 {% from "heading/macro.njk" import appHeading %}
@@ -42,19 +41,12 @@
 {% endblock %}
 
 {% block govukHeader %}
-  {# The One Login header is shown here in development, and in production only when the request is authenticated. #}
-  {% if isDevelopment or isAuthenticated %}
-    {{ govukOneLoginServiceHeader({
-      signOutLink: "/oidc/logout"
-    }) }}
-  {% else %}
-    {{ govukHeader({
-      homepageUrl: "https://www.gov.uk/",
-      classes: "app-header",
-      containerClasses: "govuk-width-container",
-      useTudorCrown: true
-    }) }}
-  {% endif %}
+  {{ govukHeader({
+    homepageUrl: "https://www.gov.uk/",
+    classes: "app-header",
+    containerClasses: "govuk-width-container",
+    useTudorCrown: true
+  }) }}
 {% endblock %}
 
 {% block govukServiceNavigation %}
