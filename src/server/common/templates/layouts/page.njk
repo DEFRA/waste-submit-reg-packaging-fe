@@ -5,6 +5,7 @@
 {% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}
 {% from "govuk/components/header/macro.njk" import govukHeader %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
+{% from "govuk/macros/logo.njk" import govukLogo %}
 
 {# Import custom components globally #}
 {% from "heading/macro.njk" import appHeading %}
@@ -41,12 +42,36 @@
 {% endblock %}
 
 {% block govukHeader %}
-  {{ govukHeader({
-    homepageUrl: "https://www.gov.uk/",
-    classes: "app-header",
-    containerClasses: "govuk-width-container",
-    useTudorCrown: true
-  }) }}
+  {# Sign out uses the same placement and link styling as the former GOV.UK One Login header. #}
+  {% if isDevelopment or isAuthenticated %}
+    <div class="govuk-header app-header">
+      <div class="govuk-header__container govuk-width-container app-header__container">
+        <div class="govuk-header__logo">
+          <a href="https://www.gov.uk/" class="govuk-header__homepage-link">
+            {{ govukLogo({
+              classes: "govuk-header__logotype",
+              ariaLabelText: "GOV.UK"
+            }) | trim }}
+          </a>
+        </div>
+        <nav aria-label="Account" class="app-header__nav">
+          <ul class="app-header__nav-list">
+            <li class="app-header__nav-list-item">
+              <a class="app-header__nav-link" href="/oidc/logout">
+                <span class="app-header__sign-out">Sign out</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  {% else %}
+    {{ govukHeader({
+      homepageUrl: "https://www.gov.uk/",
+      classes: "app-header",
+      containerClasses: "govuk-width-container"
+    }) }}
+  {% endif %}
 {% endblock %}
 
 {% block govukServiceNavigation %}
