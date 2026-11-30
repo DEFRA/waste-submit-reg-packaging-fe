@@ -28,10 +28,6 @@ function signInFailed(request, h, reason) {
 
 const signInController = {
   handler(request, h) {
-    if (request.query.error) {
-      return signInFailed(request, h, 'Azure AD B2C returned a sign-in error')
-    }
-
     if (!request.auth.isAuthenticated) {
       return signInFailed(request, h, 'Azure AD B2C sign-in failed')
     }
@@ -87,6 +83,24 @@ export const auth = {
             // 'try' so that a failed sign-in reaches the handler and shows an error page,
             // rather than starting sign-in again (an infinite redirect).
             mode: 'try'
+          },
+          ext: {
+            onPreAuth: {
+              // Bell only stops for error=access_denied. With any other error and no code it
+              // starts sign-in again, so a persistent B2C error would redirect for ever.
+              // Catching the error here, before bell runs, shows the error page instead.
+              method(request, h) {
+                if (request.query.error) {
+                  return signInFailed(
+                    request,
+                    h,
+                    'Azure AD B2C returned a sign-in error'
+                  ).takeover()
+                }
+
+                return h.continue
+              }
+            }
           }
         },
         ...signInController
