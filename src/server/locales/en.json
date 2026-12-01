@@ -1,0 +1,25 @@
+{
+  "reportPackagingData": {
+    "periods": {
+      "2026-H1": "January to June 2026 (H1)"
+    },
+    "start": {
+      "pageTitle": "Report packaging data",
+      "heading": "Report packaging data",
+      "breadcrumbPackagingEpr": "Packaging EPR",
+      "beforeYouStart": "Before you start",
+      "readTheGuidanceOn": "Read the guidance on:",
+      "guidanceLinks": {
+        "eprForPackaging": "Extended producer responsibility for packaging guidance (opens in a new tab)",
+        "buildACsvFile": "how to build a CSV file to report your packaging data (opens in a new tab)",
+        "regulations": "the Producer Responsibility Obligations (Packaging and Packaging Waste) Regulations 2024 (opens in a new tab)"
+      },
+      "aiAssistant": {
+        "heading": "Using an AI assistant",
+        "body1": "You can use an AI assistant to help you understand what to report and check your file. Give it the guidance listed.",
+        "body2": "You’re still responsible for making sure your data is accurate, so check what it tells you against the guidance."
+      },
+      "startNow": "Start now"
+    }
+  }
+}
