@@ -52,18 +52,18 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "::notice::Journey tests from waste-submit-journey-tests $ref at ${sha:0:7}"
 
-      # Checked out after the image is built, so it isn't in the build context. The action then checks out the tests
-      # over the workspace; it is already loaded by then.
+      # Checked out over this repo, once the image is built, into the folder where the action checks out the tests.
+      # The action's checkout of the same commit then keeps the files, so its action.yml is still there for its post
+      # steps (in another folder, the action's checkout would delete it first).
       - name: Check out the journey tests' action
         uses: actions/checkout@v7
         with:
           repository: DEFRA/waste-submit-journey-tests
           ref: ${{ steps.journey-tests.outputs.sha }}
-          path: .journey-tests
 
       # Every page needs sign-in, through the AZDCUSPOC2 B2C test tenant. See the journey tests' README, Signing in.
       - name: Run the journey tests
-        uses: ./.journey-tests/run-journey-tests
+        uses: ./run-journey-tests
         with:
           journey-tests-ref: ${{ steps.journey-tests.outputs.sha }}
           waste-submit-reg-packaging-fe: ${{ github.sha }}
