@@ -1,7 +1,4 @@
-import {
-  IdTokenError,
-  readIdTokenProfile
-} from '#/server/plugins/azure-ad-b2c-auth.js'
+import { IdTokenError, readIdTokenProfile } from '#/server/auth/azure-ad-b2c.js'
 
 const settings = {
   instance: 'https://tenant.b2clogin.com/',

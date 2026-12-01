@@ -1,99 +1,12 @@
 import bell from '@hapi/bell'
 
 import { config } from '#/config/config.js'
-
-export const AZURE_AD_B2C_AUTH_STRATEGY = 'azure-ad-b2c'
-
-const MILLISECONDS_PER_SECOND = 1000
-
-/**
- * Why an ID token was refused. The code names the reason and holds nothing from the token, so
- * it is safe to log.
- */
-export class IdTokenError extends Error {
-  constructor(code) {
-    super(code)
-    this.name = 'IdTokenError'
-    this.code = code
-  }
-}
-
-function decodeIdTokenClaims(idToken) {
-  try {
-    return JSON.parse(
-      Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8')
-    )
-  } catch {
-    return {}
-  }
-}
-
-function isIssuedBy(issuer, instance) {
-  return (
-    URL.canParse(issuer) && new URL(issuer).origin === new URL(instance).origin
-  )
-}
-
-/**
- * Reads the claims from an ID token, and checks it is a current token that B2C issued to this
- * service for a known user. The signature is not verified: the token comes straight from B2C's
- * token endpoint over TLS, in exchange for the authorisation code.
- *
- * The issuer is matched on B2C's host, as the rest of it holds the tenant's ID, which is not in
- * this service's settings.
- *
- * @throws {IdTokenError} when the token is missing or fails a check
- */
-export function readIdTokenProfile(idToken, { instance, clientId }) {
-  if (!idToken) {
-    throw new IdTokenError('id-token-missing')
-  }
-
-  const claims = decodeIdTokenClaims(idToken)
-
-  if (!claims.sub) {
-    throw new IdTokenError('id-token-no-sub')
-  }
-
-  if (!(claims.exp > Date.now() / MILLISECONDS_PER_SECOND)) {
-    throw new IdTokenError('id-token-expired')
-  }
-
-  if (![claims.aud].flat().includes(clientId)) {
-    throw new IdTokenError('id-token-wrong-audience')
-  }
-
-  if (!isIssuedBy(claims.iss, instance)) {
-    throw new IdTokenError('id-token-wrong-issuer')
-  }
-
-  return claims
-}
-
-function isConfigured({ instance, domain, userFlow, clientId, clientSecret }) {
-  return Boolean(instance && domain && userFlow && clientId && clientSecret)
-}
-
-function getAuthority({ instance, domain, userFlow }) {
-  return `${instance.replace(/\/+$/, '')}/${domain}/${userFlow}`
-}
-
-/**
- * The B2C URL that ends the user's B2C session and then sends them to postLogoutRedirectUri.
- * Returns null when B2C is not configured, as there is no B2C session to end.
- */
-export function getSignOutUrl(postLogoutRedirectUri) {
-  const settings = config.get('auth.azureAdB2c')
-
-  if (!isConfigured(settings)) {
-    return null
-  }
-
-  const url = new URL(`${getAuthority(settings)}/oauth2/v2.0/logout`)
-  url.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri)
-
-  return url.href
-}
+import {
+  AZURE_AD_B2C_AUTH_STRATEGY,
+  getB2cAuthority,
+  isAzureAdB2cConfigured,
+  readIdTokenProfile
+} from '#/server/auth/azure-ad-b2c.js'
 
 /**
  * Bell refuses to register without a client ID. Rather than stop the service from starting
@@ -126,14 +39,14 @@ export const azureAdB2cAuth = {
       const settings = config.get('auth.azureAdB2c')
       const { clientId, clientSecret, cookie } = settings
 
-      if (!isConfigured(settings)) {
+      if (!isAzureAdB2cConfigured(settings)) {
         registerNotConfiguredStrategy(server)
         return
       }
 
       await server.register(bell)
 
-      const authority = getAuthority(settings)
+      const authority = getB2cAuthority(settings)
 
       server.auth.strategy(AZURE_AD_B2C_AUTH_STRATEGY, 'bell', {
         provider: {
