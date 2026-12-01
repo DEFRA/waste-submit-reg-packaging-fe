@@ -43,7 +43,7 @@
 
 {% block govukHeader %}
   {# Sign out uses the same placement and link styling as the former GOV.UK One Login header. #}
-  {% if isDevelopment or isAuthenticated %}
+  {% if isSignedIn %}
     <div class="govuk-header app-header">
       <div class="govuk-header__container govuk-width-container app-header__container">
         <div class="govuk-header__logo">
@@ -57,7 +57,7 @@
         <nav aria-label="Account" class="app-header__nav">
           <ul class="app-header__nav-list">
             <li class="app-header__nav-list-item">
-              <a class="app-header__nav-link" href="/oidc/logout">
+              <a class="app-header__nav-link" href="{{ signOutHref }}">
                 <span class="app-header__sign-out">Sign out</span>
               </a>
             </li>

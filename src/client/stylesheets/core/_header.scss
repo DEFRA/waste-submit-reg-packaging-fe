@@ -60,7 +60,7 @@ $app-header-sign-out-height: 30px;
     position: relative;
     padding: govuk-spacing(3) 0;
 
-    &:after {
+    &::after {
       content: "";
       display: none;
       position: absolute;
@@ -76,13 +76,9 @@ $app-header-sign-out-height: 30px;
     &:visited:active {
       text-decoration: none;
 
-      &:after {
+      &::after {
         display: block;
         background-color: govuk-colour("white");
-
-        @media (forced-colors: active) {
-          background-color: linktext;
-        }
       }
     }
 
@@ -90,13 +86,20 @@ $app-header-sign-out-height: 30px;
     &:visited:focus {
       box-shadow: none;
 
-      &:after {
+      &::after {
         display: block;
         background-color: govuk-colour("black");
+      }
+    }
 
-        @media (forced-colors: active) {
-          background-color: linktext;
-        }
+    @media (forced-colors: active) {
+      &:link:hover::after,
+      &:visited:hover::after,
+      &:link:active::after,
+      &:visited:active::after,
+      &:link:focus::after,
+      &:visited:focus::after {
+        background-color: linktext;
       }
     }
   }

@@ -76,8 +76,12 @@ describe('context and cache', () => {
           ],
           serviceName: 'waste-submit-reg-packaging-fe',
           serviceUrl: '/',
+          homeUrl: '/',
+          cookiesHref: '/cookies',
+          signOutHref: '/sign-out',
           isAuthenticated: false,
-          isDevelopment: false
+          isDevelopment: false,
+          isSignedIn: false
         })
       })
 
@@ -87,6 +91,17 @@ describe('context and cache', () => {
             path: '/',
             auth: { isAuthenticated: true }
           }).isAuthenticated
+        ).toBe(true)
+      })
+
+      test('Should mark the user as signed in when the session has credentials', () => {
+        expect(
+          contextImport.context({
+            path: '/',
+            yar: {
+              get: (key) => (key === 'credentials' ? { token: 'x' } : undefined)
+            }
+          }).isSignedIn
         ).toBe(true)
       })
 
@@ -120,6 +135,7 @@ describe('context and cache', () => {
           expect(prefixedResult).toMatchObject({
             assetPath: '/submit-packaging/public/assets',
             serviceUrl: '/submit-packaging/',
+            homeUrl: '/submit-packaging/',
             cookiesHref: '/submit-packaging/cookies',
             signOutHref: '/submit-packaging/sign-out',
             navigation: [
@@ -208,8 +224,12 @@ describe('context and cache', () => {
           ],
           serviceName: 'waste-submit-reg-packaging-fe',
           serviceUrl: '/',
+          homeUrl: '/',
+          cookiesHref: '/cookies',
+          signOutHref: '/sign-out',
           isAuthenticated: false,
-          isDevelopment: false
+          isDevelopment: false,
+          isSignedIn: false
         })
       })
     })

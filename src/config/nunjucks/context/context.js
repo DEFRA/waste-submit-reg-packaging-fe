@@ -44,6 +44,7 @@ export function context(request) {
     assetPath: `${externalAssetPath}/assets`,
     serviceName: config.get('serviceName'),
     serviceUrl: withForwardedPrefix(request, '/'),
+    homeUrl: withForwardedPrefix(request, '/'),
     cookiesHref: withForwardedPrefix(request, '/cookies'),
     signOutHref: withForwardedPrefix(request, '/sign-out'),
     isAuthenticated: request?.auth?.isAuthenticated === true,

@@ -1,14 +1,16 @@
 import { load } from 'cheerio'
 
-import { createServer } from '#/server/server.js'
+import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 describe('#demoControllers', () => {
   let server
+  let authHeaders
 
   beforeAll(async () => {
-    server = await createServer()
+    server = await createTestServer()
     await server.initialize()
+    authHeaders = await signIn(server)
   })
 
   afterAll(async () => {
@@ -21,7 +23,8 @@ describe('#demoControllers', () => {
     beforeAll(async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/demo/example-home-page'
+        url: '/demo/example-home-page',
+        headers: authHeaders
       })
 
       expect(statusCode).toBe(statusCodes.ok)
@@ -54,7 +57,8 @@ describe('#demoControllers', () => {
     beforeAll(async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/demo/example-start-page?period=2026'
+        url: '/demo/example-start-page?period=2026',
+        headers: authHeaders
       })
 
       expect(statusCode).toBe(statusCodes.ok)
@@ -79,7 +83,8 @@ describe('#demoControllers', () => {
     test('Should default the period to 2026 when the query is missing', async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/demo/example-start-page'
+        url: '/demo/example-start-page',
+        headers: authHeaders
       })
 
       expect(statusCode).toBe(statusCodes.ok)
@@ -95,7 +100,8 @@ describe('#demoControllers', () => {
     beforeAll(async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/demo/example-question-page'
+        url: '/demo/example-question-page',
+        headers: authHeaders
       })
 
       expect(statusCode).toBe(statusCodes.ok)
@@ -135,7 +141,8 @@ describe('#demoControllers', () => {
     beforeAll(async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/demo/example-question-button-mod'
+        url: '/demo/example-question-button-mod',
+        headers: authHeaders
       })
 
       expect(statusCode).toBe(statusCodes.ok)
@@ -164,7 +171,8 @@ describe('#demoControllers', () => {
     beforeAll(async () => {
       const { result, statusCode } = await server.inject({
         method: 'GET',
-        url: '/demo/example-confirmation-page'
+        url: '/demo/example-confirmation-page',
+        headers: authHeaders
       })
 
       expect(statusCode).toBe(statusCodes.ok)
@@ -193,15 +201,30 @@ describe('#demoControllers', () => {
 
   describe('POST redirects', () => {
     const postForm = async (url) => {
-      const getResponse = await server.inject({ method: 'GET', url })
+      const getResponse = await server.inject({
+        method: 'GET',
+        url,
+        headers: authHeaders
+      })
       const $ = load(getResponse.result)
-      const cookies = getResponse.headers['set-cookie']
+      const jar = new Map()
+
+      for (const pair of authHeaders.cookie.split('; ')) {
+        const name = pair.slice(0, pair.indexOf('='))
+        if (name) jar.set(name, pair)
+      }
+
+      for (const entry of [getResponse.headers['set-cookie'] ?? []].flat()) {
+        const pair = entry.split(';')[0]
+        const name = pair.slice(0, pair.indexOf('='))
+        if (name) jar.set(name, pair)
+      }
 
       return server.inject({
         method: 'POST',
         url,
         headers: {
-          cookie: cookies ? cookies.join(';') : ''
+          cookie: [...jar.values()].join('; ')
         },
         payload: {
           crumb: $('input[name="crumb"]').val()

@@ -1,13 +1,20 @@
+import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
+
 const periodCaption = 'July to Dec 2026 (H2)'
+
+function demoPath(request, path) {
+  return withForwardedPrefix(request, path)
+}
 
 /**
  * Demo home page.
  * Account home for the packaging journey, with a breadcrumb back to Waste & Circular Economy.
  */
 export const exampleHomePageController = {
-  handler(_request, h) {
+  handler(request, h) {
     return h.view('demo/example-home-page', {
       pageTitle: 'EPR for packaging',
+      reportNowHref: demoPath(request, '/demo/example-start-page?period=2026'),
       showBreadcrumbs: true,
       breadcrumbs: [
         {
@@ -34,7 +41,8 @@ export const exampleStartPageController = {
 
     return h.view('demo/example-start-page', {
       pageTitle: heading,
-      period
+      period,
+      questionPageHref: demoPath(request, '/demo/example-question-page')
     })
   }
 }
@@ -46,15 +54,15 @@ export const exampleStartPageController = {
 export const exampleQuestionPageController = {
   handler(request, h) {
     if (request.method === 'post') {
-      return h.redirect('/demo/example-question-button-mod')
+      return h.redirect(demoPath(request, '/demo/example-question-button-mod'))
     }
 
     return h.view('demo/example-question-page', {
       pageTitle: 'Your file has 3 warnings',
       heading: 'Your file has 3 warnings',
       caption: periodCaption,
-      backLinkHref: '/demo/example-start-page?period=2026',
-      formAction: '/demo/example-question-page'
+      backLinkHref: demoPath(request, '/demo/example-start-page?period=2026'),
+      formAction: demoPath(request, '/demo/example-question-page')
     })
   }
 }
@@ -66,15 +74,15 @@ export const exampleQuestionPageController = {
 export const exampleQuestionButtonModController = {
   handler(request, h) {
     if (request.method === 'post') {
-      return h.redirect('/demo/example-confirmation-page')
+      return h.redirect(demoPath(request, '/demo/example-confirmation-page'))
     }
 
     return h.view('demo/example-question-button-mod', {
       pageTitle: 'Check your upload',
       heading: 'Check your upload',
       caption: periodCaption,
-      backLinkHref: '/demo/example-question-page',
-      formAction: '/demo/example-question-button-mod',
+      backLinkHref: demoPath(request, '/demo/example-question-page'),
+      formAction: demoPath(request, '/demo/example-question-button-mod'),
       buttonText: 'Submit packaging data',
       preventDoubleClick: true
     })
@@ -86,11 +94,12 @@ export const exampleQuestionButtonModController = {
  * The panel is the page title. The form layout's submit button is removed.
  */
 export const exampleConfirmationPageController = {
-  handler(_request, h) {
+  handler(request, h) {
     return h.view('demo/example-confirmation-page', {
       pageTitle: 'Packaging report submitted',
       headingMode: 'none',
-      showBackLink: false
+      showBackLink: false,
+      homePageHref: demoPath(request, '/demo/example-home-page')
     })
   }
 }
