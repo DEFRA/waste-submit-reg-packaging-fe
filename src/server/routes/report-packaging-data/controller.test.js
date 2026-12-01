@@ -151,6 +151,12 @@ describe('#reportPackagingDataStartController', () => {
       'January to June 2026 (H1)'
     )
     expect(
+      $('[data-testid="app-heading"] > div')
+        .children()
+        .first()
+        .is('[data-testid="app-heading-caption"]')
+    ).toBe(true)
+    expect(
       $('[data-testid="app-page-body"] h2')
         .map((_, h2) => $(h2).text().trim())
         .get()
