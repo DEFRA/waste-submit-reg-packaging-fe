@@ -3,6 +3,7 @@ import bell from '@hapi/bell'
 import { config } from '#/config/config.js'
 import {
   AZURE_AD_B2C_AUTH_STRATEGY,
+  createIssuerLookup,
   getB2cAuthority,
   isAzureAdB2cConfigured,
   readIdTokenProfile
@@ -47,6 +48,9 @@ export const azureAdB2cAuth = {
       await server.register(bell)
 
       const authority = getB2cAuthority(settings)
+      const getIssuer = createIssuerLookup(
+        `${authority}/v2.0/.well-known/openid-configuration`
+      )
 
       server.auth.strategy(AZURE_AD_B2C_AUTH_STRATEGY, 'bell', {
         provider: {
@@ -57,8 +61,11 @@ export const azureAdB2cAuth = {
           token: `${authority}/oauth2/v2.0/token`,
           scope: ['openid', 'profile', 'offline_access'],
           // Throwing here fails the sign-in, so the route shows its error page.
-          profile(credentials, params) {
-            credentials.profile = readIdTokenProfile(params.id_token, settings)
+          async profile(credentials, params) {
+            credentials.profile = readIdTokenProfile(params.id_token, {
+              clientId,
+              issuer: await getIssuer()
+            })
           }
         },
         clientId,

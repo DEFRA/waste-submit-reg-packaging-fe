@@ -1,13 +1,16 @@
 /**
- * Azure AD B2C helpers: the settings check, the authority URL, the ID token checks and the
- * sign-out URL.
+ * Azure AD B2C helpers: the settings check, the authority URL, the ID token checks, the
+ * issuer lookup and the sign-out URL.
  */
+
+import Wreck from '@hapi/wreck'
 
 import { config } from '#/config/config.js'
 
 export const AZURE_AD_B2C_AUTH_STRATEGY = 'azure-ad-b2c'
 
 const MILLISECONDS_PER_SECOND = 1000
+const METADATA_TIMEOUT_MILLISECONDS = 10_000
 
 /**
  * Why an ID token was refused. The code names the reason and holds nothing from the token, so
@@ -31,23 +34,19 @@ function decodeIdTokenClaims(idToken) {
   }
 }
 
-function isIssuedBy(issuer, instance) {
-  return (
-    URL.canParse(issuer) && new URL(issuer).origin === new URL(instance).origin
-  )
-}
-
 /**
  * Reads the claims from an ID token, and checks it is a current token that B2C issued to this
  * service for a known user. The signature is not verified: the token comes straight from B2C's
  * token endpoint over TLS, in exchange for the authorisation code.
  *
- * The issuer is matched on B2C's host, as the rest of it holds the tenant's ID, which is not in
- * this service's settings.
+ * The issuer must match exactly: it holds the tenant's ID, so a token from another tenant on the
+ * same B2C host is refused.
  *
+ * @param {string} idToken
+ * @param {{ clientId: string, issuer: string }} expected - issuer from B2C's metadata (see createIssuerLookup)
  * @throws {IdTokenError} when the token is missing or fails a check
  */
-export function readIdTokenProfile(idToken, { instance, clientId }) {
+export function readIdTokenProfile(idToken, { clientId, issuer }) {
   if (!idToken) {
     throw new IdTokenError('id-token-missing')
   }
@@ -66,11 +65,47 @@ export function readIdTokenProfile(idToken, { instance, clientId }) {
     throw new IdTokenError('id-token-wrong-audience')
   }
 
-  if (!isIssuedBy(claims.iss, instance)) {
+  if (!issuer || claims.iss !== issuer) {
     throw new IdTokenError('id-token-wrong-issuer')
   }
 
   return claims
+}
+
+async function getMetadata(url) {
+  const { payload } = await Wreck.get(url, {
+    json: 'force',
+    timeout: METADATA_TIMEOUT_MILLISECONDS
+  })
+  return payload
+}
+
+/**
+ * Returns a function that gives the issuer B2C puts in this user flow's ID tokens, read from its
+ * OpenID Connect metadata. It is read at the first sign-in and kept; if it can't be read, that
+ * sign-in fails and the next one tries again.
+ *
+ * The metadata is B2C's own record of the issuer, so it is right whichever issuer format the user
+ * flow is set to, and needs no tenant ID in this service's settings.
+ */
+export function createIssuerLookup(metadataUrl, fetchMetadata = getMetadata) {
+  let issuer
+
+  return async function getIssuer() {
+    if (!issuer) {
+      try {
+        const metadata = await fetchMetadata(metadataUrl)
+        if (typeof metadata?.issuer !== 'string' || !metadata.issuer) {
+          throw new Error('No issuer in the metadata')
+        }
+        issuer = metadata.issuer
+      } catch {
+        throw new IdTokenError('b2c-metadata-unavailable')
+      }
+    }
+
+    return issuer
+  }
 }
 
 export function isAzureAdB2cConfigured({
