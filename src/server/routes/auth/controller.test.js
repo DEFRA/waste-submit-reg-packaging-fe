@@ -260,4 +260,21 @@ describe('signOutController', () => {
       'https://localhost:3000/'
     )
   })
+
+  test('Should return the user under the proxy’s path prefix', () => {
+    config.set('auth.azureAdB2c', {
+      ...configured,
+      cookie: { ...original.cookie, secure: true }
+    })
+    const request = {
+      ...createRequest(),
+      headers: { 'x-forwarded-prefix': '/submit-packaging' }
+    }
+
+    const location = signOutLocation(request)
+
+    expect(location.searchParams.get('post_logout_redirect_uri')).toBe(
+      'https://localhost:3000/submit-packaging/'
+    )
+  })
 })

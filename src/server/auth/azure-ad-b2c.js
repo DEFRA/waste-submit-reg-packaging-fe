@@ -6,6 +6,7 @@
 import Wreck from '@hapi/wreck'
 
 import { config } from '#/config/config.js'
+import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
 
 export const AZURE_AD_B2C_AUTH_STRATEGY = 'azure-ad-b2c'
 
@@ -120,6 +121,18 @@ export function isAzureAdB2cConfigured({
 
 export function getB2cAuthority({ instance, domain, userFlow }) {
   return `${instance.replace(/\/+$/, '')}/${domain}/${userFlow}`
+}
+
+/**
+ * The public URL of a path in this service, for B2C to send the user back to: https when the
+ * cookie is secure (TLS ends in front of the app), and under the proxy's X-Forwarded-Prefix.
+ */
+export function getPublicUrl(request, path) {
+  const protocol = config.get('auth.azureAdB2c.cookie.secure')
+    ? 'https'
+    : 'http'
+
+  return `${protocol}://${request.info.host}${withForwardedPrefix(request, path)}`
 }
 
 /**

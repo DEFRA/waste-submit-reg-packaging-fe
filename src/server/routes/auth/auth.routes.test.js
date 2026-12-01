@@ -200,6 +200,22 @@ describe('Sign-in, with Azure AD B2C configured', () => {
     expect(location.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/)
   })
 
+  test('Should put the proxy’s path prefix in the redirect URI', async () => {
+    const response = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc',
+      headers: {
+        host: 'localhost:3000',
+        'x-forwarded-prefix': '/submit-packaging'
+      }
+    })
+
+    const location = new URL(response.headers.location)
+    expect(location.searchParams.get('redirect_uri')).toBe(
+      'http://localhost:3000/submit-packaging/signin-oidc'
+    )
+  })
+
   test.each(['access_denied', 'server_error', 'invalid_request'])(
     'Should show an error, when B2C returns %s',
     async (error) => {

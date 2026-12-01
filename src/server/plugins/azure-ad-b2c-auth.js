@@ -5,6 +5,7 @@ import {
   AZURE_AD_B2C_AUTH_STRATEGY,
   createIssuerLookup,
   getB2cAuthority,
+  getPublicUrl,
   isAzureAdB2cConfigured,
   readIdTokenProfile
 } from '#/server/auth/azure-ad-b2c.js'
@@ -77,9 +78,9 @@ export const azureAdB2cAuth = {
         password: cookie.password,
         isSecure: cookie.secure,
         isSameSite: 'Lax',
-        // TLS ends in front of the app (CDP, or the local HTTPS proxy), so the redirect URI
-        // sent to B2C must be https even though this server listens on http.
-        forceHttps: cookie.secure
+        // The redirect URI sent to B2C: https when the cookie is secure, and under the
+        // proxy's path prefix when there is one.
+        location: (request) => getPublicUrl(request, request.path)
       })
     }
   }
