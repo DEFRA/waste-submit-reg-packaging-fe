@@ -1,6 +1,7 @@
 import { config } from '#/config/config.js'
 import {
   AZURE_AD_B2C_AUTH_STRATEGY,
+  IdTokenError,
   getSignOutUrl
 } from '#/server/plugins/azure-ad-b2c-auth.js'
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '#/server/plugins/require-auth.js'
@@ -10,12 +11,16 @@ import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 const SIGN_IN_FAILED = 'Sorry, there is a problem signing you in'
 
 function signInFailed(request, h, reason) {
-  // Error details can include tokens and personal data, so they are only logged locally.
-  if (request.auth.error && !config.get('isProduction')) {
-    request.logger.warn({ err: request.auth.error }, reason)
-  } else {
-    request.logger.warn(reason)
+  const { error } = request.auth
+  // The code says why an ID token was refused (see IdTokenError), and is safe to log anywhere.
+  const details = error instanceof IdTokenError ? { code: error.code } : {}
+
+  // Other error details can include tokens and personal data, so they are only logged locally.
+  if (error && !config.get('isProduction')) {
+    details.err = error
   }
+
+  request.logger.warn(details, reason)
 
   return h
     .view('error/index', {

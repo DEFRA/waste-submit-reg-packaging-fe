@@ -4,11 +4,21 @@ import { config } from '#/config/config.js'
 
 export const AZURE_AD_B2C_AUTH_STRATEGY = 'azure-ad-b2c'
 
+const MILLISECONDS_PER_SECOND = 1000
+
 /**
- * Reads the claims from an ID token. The token is not verified here: it comes straight from
- * B2C's token endpoint over TLS, in exchange for the authorisation code.
+ * Why an ID token was refused. The code names the reason and holds nothing from the token, so
+ * it is safe to log.
  */
-export function decodeIdTokenProfile(idToken) {
+export class IdTokenError extends Error {
+  constructor(code) {
+    super(code)
+    this.name = 'IdTokenError'
+    this.code = code
+  }
+}
+
+function decodeIdTokenClaims(idToken) {
   try {
     return JSON.parse(
       Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8')
@@ -16,6 +26,48 @@ export function decodeIdTokenProfile(idToken) {
   } catch {
     return {}
   }
+}
+
+function isIssuedBy(issuer, instance) {
+  return (
+    URL.canParse(issuer) && new URL(issuer).origin === new URL(instance).origin
+  )
+}
+
+/**
+ * Reads the claims from an ID token, and checks it is a current token that B2C issued to this
+ * service for a known user. The signature is not verified: the token comes straight from B2C's
+ * token endpoint over TLS, in exchange for the authorisation code.
+ *
+ * The issuer is matched on B2C's host, as the rest of it holds the tenant's ID, which is not in
+ * this service's settings.
+ *
+ * @throws {IdTokenError} when the token is missing or fails a check
+ */
+export function readIdTokenProfile(idToken, { instance, clientId }) {
+  if (!idToken) {
+    throw new IdTokenError('id-token-missing')
+  }
+
+  const claims = decodeIdTokenClaims(idToken)
+
+  if (!claims.sub) {
+    throw new IdTokenError('id-token-no-sub')
+  }
+
+  if (!(claims.exp > Date.now() / MILLISECONDS_PER_SECOND)) {
+    throw new IdTokenError('id-token-expired')
+  }
+
+  if (![claims.aud].flat().includes(clientId)) {
+    throw new IdTokenError('id-token-wrong-audience')
+  }
+
+  if (!isIssuedBy(claims.iss, instance)) {
+    throw new IdTokenError('id-token-wrong-issuer')
+  }
+
+  return claims
 }
 
 function isConfigured({ instance, domain, userFlow, clientId, clientSecret }) {
@@ -91,8 +143,9 @@ export const azureAdB2cAuth = {
           auth: `${authority}/oauth2/v2.0/authorize`,
           token: `${authority}/oauth2/v2.0/token`,
           scope: ['openid', 'profile', 'offline_access'],
+          // Throwing here fails the sign-in, so the route shows its error page.
           profile(credentials, params) {
-            credentials.profile = decodeIdTokenProfile(params.id_token)
+            credentials.profile = readIdTokenProfile(params.id_token, settings)
           }
         },
         clientId,
