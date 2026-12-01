@@ -30,10 +30,10 @@ describe('#translate', () => {
     )
   })
 
-  test('Should fall back to English while the Welsh is awaited', () => {
+  test('Should mark text whose Welsh is awaited', () => {
     expect(
       translate('cy', 'reportPackagingData.start.aiAssistant.heading')
-    ).toBe('Using an AI assistant')
+    ).toBe('Using an AI assistant (welsh)')
   })
 
   test('Should return the key when no language has it', () => {
@@ -58,14 +58,16 @@ describe('#pageI18n', () => {
 })
 
 describe('locale files', () => {
-  test('Should not have Welsh for a key that has no English', () => {
-    const en = keysOf(
-      JSON.parse(readFileSync(path.join(localesPath, 'en.json'), 'utf-8'))
-    )
-    const cy = keysOf(
-      JSON.parse(readFileSync(path.join(localesPath, 'cy.json'), 'utf-8'))
-    )
+  const readLocale = (locale) =>
+    JSON.parse(readFileSync(path.join(localesPath, `${locale}.json`), 'utf-8'))
+  const en = keysOf(readLocale('en'))
+  const cy = keysOf(readLocale('cy'))
 
+  test('Should have Welsh, or a "(welsh)" placeholder, for every English key', () => {
+    expect(en.filter((key) => !cy.includes(key))).toEqual([])
+  })
+
+  test('Should not have Welsh for a key that has no English', () => {
     expect(cy.filter((key) => !en.includes(key))).toEqual([])
   })
 })

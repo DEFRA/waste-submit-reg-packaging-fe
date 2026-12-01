@@ -255,7 +255,7 @@ describe('#reportPackagingDataStartController', () => {
     ])
   })
 
-  test('Should show the page in Welsh, with English where the Welsh is still awaited', async () => {
+  test('Should show the page in Welsh, marking text whose Welsh is awaited', async () => {
     const { statusCode, $ } = await getPage(
       '/report-packaging-data/start?period=2026-H1&lang=cy',
       await signIn(server)
@@ -275,7 +275,16 @@ describe('#reportPackagingDataStartController', () => {
     )
     expect($('[data-testid="start-now"]').text().trim()).toBe('Dechrau nawr')
     expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
-      'January to June 2026 (H1)'
+      'January to June 2026 (H1) (welsh)'
+    )
+    expect($('[data-testid="app-page-body"] h2').last().text().trim()).toBe(
+      'Using an AI assistant (welsh)'
+    )
+    expect($('.govuk-breadcrumbs__link').text().trim()).toBe(
+      'Packaging EPR (welsh)'
+    )
+    expect($('[data-testid="guidance-links"] a').first().text().trim()).toBe(
+      'Extended producer responsibility for packaging guidance (opens in a new tab) (welsh)'
     )
     expect($('.govuk-language-navigation__link').attr('href')).toBe(
       '/report-packaging-data/start?period=2026-H1&lang=en'

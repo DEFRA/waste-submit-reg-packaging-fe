@@ -1,8 +1,11 @@
 # Locales
 
 `en.json` and `cy.json` hold the text of the pages that can be shown in Welsh. Controllers look text up with
-`translate()` or `pageI18n()` from `src/server/common/helpers/i18n/translate.js`. A key missing from `cy.json` falls back
-to the English, so a page still renders while its Welsh is awaited.
+`translate()` or `pageI18n()` from `src/server/common/helpers/i18n/translate.js`.
+
+Every key in `en.json` must be in `cy.json` (a test checks). Where the Welsh hasn't been supplied yet, `cy.json` has the
+English followed by ` (welsh)`, for example `"Packaging EPR (welsh)"`, so the Welsh page shows plainly what still needs
+translating. Replace those with the translators' Welsh as it arrives.
 
 Don't write Welsh by hand. Only add Welsh supplied by the team's translators, or copied from an approved source where the
 English and its place on the page match exactly.
@@ -19,7 +22,7 @@ English and its place on the page match exactly.
 
 ## Awaiting Welsh
 
-These keys are still English on the Welsh page (SUB-437):
+These keys have `(welsh)` placeholders (SUB-437):
 
 - `reportPackagingData.periods.2026-H1`
 - `reportPackagingData.start.breadcrumbPackagingEpr`
