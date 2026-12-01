@@ -62,14 +62,13 @@ describe('context and cache', () => {
           getAssetPath: expect.any(Function),
           navigation: [
             {
-              current: true,
+              current: false,
               text: 'Home',
-              href: '/'
+              href: '/report-packaging-data'
             },
             {
-              current: false,
-              text: 'About',
-              href: '/about'
+              text: 'Manage account',
+              href: 'http://manage-waste-account.defra.gov.uk/'
             }
           ],
           serviceName: 'waste-submit-reg-packaging-fe',
@@ -110,8 +109,8 @@ describe('context and cache', () => {
             cookiesHref: '/submit-packaging/cookies',
             signOutHref: '/submit-packaging/sign-out',
             navigation: [
-              { href: '/submit-packaging/' },
-              { href: '/submit-packaging/about' }
+              { href: '/submit-packaging/report-packaging-data' },
+              { href: 'http://manage-waste-account.defra.gov.uk/' }
             ]
           })
         })
@@ -181,14 +180,13 @@ describe('context and cache', () => {
           getAssetPath: expect.any(Function),
           navigation: [
             {
-              current: true,
+              current: false,
               text: 'Home',
-              href: '/'
+              href: '/report-packaging-data'
             },
             {
-              current: false,
-              text: 'About',
-              href: '/about'
+              text: 'Manage account',
+              href: 'http://manage-waste-account.defra.gov.uk/'
             }
           ],
           serviceName: 'waste-submit-reg-packaging-fe',
