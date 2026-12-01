@@ -2,6 +2,11 @@ import { load } from 'cheerio'
 
 import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import {
+  JOURNEY_SESSION_KEY,
+  reportPackagingDataStartController
+} from './controller.js'
+import { dataCollectionPeriods } from './data-collection-periods.js'
 
 describe('#reportPackagingDataController', () => {
   let server
@@ -104,6 +109,35 @@ describe('#reportPackagingDataController', () => {
     expect($('[data-testid="report-now-2026-H1"]').attr('href')).toBe(
       '/submit-packaging/report-packaging-data/start?period=2026-H1'
     )
+  })
+
+  test('Should escape the period text it shows', async () => {
+    dataCollectionPeriods.push({
+      id: '2099-"><b>',
+      year: 2099,
+      months: '<img src=x onerror="alert(1)">',
+      half: 'H1',
+      deadline: '2099-10-01'
+    })
+
+    try {
+      const { result } = await server.inject({
+        method: 'GET',
+        url: '/report-packaging-data',
+        headers: authHeaders
+      })
+      const $ = load(result)
+
+      expect($('[data-testid="data-collection-periods"] img')).toHaveLength(0)
+      expect($('[data-testid="data-collection-periods"] tbody b')).toHaveLength(
+        0
+      )
+      expect(
+        $('[data-testid="data-collection-periods"] tbody').text()
+      ).toContain('<img src=x onerror="alert(1)">')
+    } finally {
+      dataCollectionPeriods.pop()
+    }
   })
 
   test('Should send a signed-out user to sign in', async () => {
@@ -338,6 +372,68 @@ describe('#reportPackagingDataStartController', () => {
 
     expect(statusCode).toBe(statusCodes.notFound)
     expect(result).toContain('Page not found')
+  })
+})
+
+describe('#reportPackagingDataStartController session', () => {
+  function showStartPage(session, query) {
+    const request = {
+      query,
+      path: '/report-packaging-data/start',
+      url: new URL(
+        `http://localhost/report-packaging-data/start?${new URLSearchParams(query)}`
+      ),
+      headers: {},
+      yar: {
+        get: (key) => session[key],
+        set: (key, value) => {
+          session[key] = value
+        }
+      }
+    }
+
+    reportPackagingDataStartController.handler(request, { view: () => null })
+  }
+
+  test("Should keep the journey's other answers when the period is unchanged", () => {
+    const session = {
+      [JOURNEY_SESSION_KEY]: {
+        dataCollectionPeriod: '2026-H1',
+        confirmed: true
+      }
+    }
+
+    showStartPage(session, { period: '2026-H1', lang: 'cy' })
+
+    expect(session[JOURNEY_SESSION_KEY]).toEqual({
+      dataCollectionPeriod: '2026-H1',
+      confirmed: true
+    })
+  })
+
+  test('Should start the journey afresh for a different period', () => {
+    const session = {
+      [JOURNEY_SESSION_KEY]: {
+        dataCollectionPeriod: '2025-H2',
+        confirmed: true
+      }
+    }
+
+    showStartPage(session, { period: '2026-H1' })
+
+    expect(session[JOURNEY_SESSION_KEY]).toEqual({
+      dataCollectionPeriod: '2026-H1'
+    })
+  })
+
+  test('Should start the journey when there is none yet', () => {
+    const session = {}
+
+    showStartPage(session, { period: '2026-H1' })
+
+    expect(session[JOURNEY_SESSION_KEY]).toEqual({
+      dataCollectionPeriod: '2026-H1'
+    })
   })
 })
 

@@ -42,6 +42,27 @@ describe('#translate', () => {
     )
   })
 
+  test('Should return the key when it goes past a text', () => {
+    expect(translate('en', 'reportPackagingData.start.startNow.text')).toBe(
+      'reportPackagingData.start.startNow.text'
+    )
+  })
+
+  test('Should not match names every object inherits', () => {
+    expect(translate('en', 'reportPackagingData.start.constructor')).toBe(
+      'reportPackagingData.start.constructor'
+    )
+  })
+
+  test.each(['fr', '../en', undefined])(
+    'Should use English for the unsupported locale %s',
+    (locale) => {
+      expect(translate(locale, 'reportPackagingData.start.startNow')).toBe(
+        'Start now'
+      )
+    }
+  )
+
   test('Should return the key when it names a group rather than a text', () => {
     expect(translate('en', 'reportPackagingData.start')).toBe(
       'reportPackagingData.start'

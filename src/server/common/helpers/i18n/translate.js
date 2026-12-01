@@ -2,7 +2,7 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { DEFAULT_LOCALE } from './locales.js'
+import { DEFAULT_LOCALE, isSupportedLocale } from './locales.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const localesPath = path.resolve(dirname, '../../../locales')
@@ -20,7 +20,12 @@ function getNestedValue(dictionary, key) {
   return key
     .split('.')
     .reduce(
-      (value, part) => (value && part in value ? value[part] : undefined),
+      (value, part) =>
+        value !== null &&
+        typeof value === 'object' &&
+        Object.hasOwn(value, part)
+          ? value[part]
+          : undefined,
       dictionary
     )
 }
@@ -35,16 +40,19 @@ function interpolate(template, params) {
 
 /**
  * Looks a key up in src/server/locales/<locale>.json. A key missing from the Welsh file falls
- * back to the English text, so a page still renders while its Welsh is awaited. A key missing
- * from both is returned as it is.
+ * back to the English text. A key missing from both is returned as it is. An unsupported
+ * locale is treated as English.
  *
  * @param {string} locale
  * @param {string} key - dotted, for example `reportPackagingData.start.heading`
  * @param {Record<string, unknown>} [params] - replace `{{name}}` placeholders
  */
 export function translate(locale, key, params = {}) {
+  const dictionary = loadDictionary(
+    isSupportedLocale(locale) ? locale : DEFAULT_LOCALE
+  )
   const value =
-    getNestedValue(loadDictionary(locale), key) ??
+    getNestedValue(dictionary, key) ??
     getNestedValue(loadDictionary(DEFAULT_LOCALE), key)
 
   return typeof value === 'string' ? interpolate(value, params) : key

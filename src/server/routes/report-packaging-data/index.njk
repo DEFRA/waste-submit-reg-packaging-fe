@@ -12,7 +12,7 @@
   {% for period in periods %}
     {% set rows = (rows.push([
       {
-        html: '<strong>' + period.year + '</strong><br>' + period.months + ' (' + period.half + ')'
+        html: '<strong>' + (period.year | escape) + '</strong><br>' + (period.months | escape) + ' (' + (period.half | escape) + ')'
       },
       {
         text: period.deadline | formatDate('d MMMM yyyy')
@@ -21,7 +21,7 @@
         html: govukTag({ text: "Not started" })
       },
       {
-        html: '<a class="govuk-link" href="' + period.startHref + '" data-testid="report-now-' + period.id + '">Report now<span class="govuk-visually-hidden"> for ' + period.description + '</span></a>',
+        html: '<a class="govuk-link" href="' + (period.startHref | escape) + '" data-testid="report-now-' + (period.id | escape) + '">Report now<span class="govuk-visually-hidden"> for ' + (period.description | escape) + '</span></a>',
         format: "numeric"
       }
     ]), rows) %}

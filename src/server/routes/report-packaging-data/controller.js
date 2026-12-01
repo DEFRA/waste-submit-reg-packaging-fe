@@ -66,7 +66,13 @@ export const reportPackagingDataStartController = {
       throw Boom.notFound('Unknown data collection period')
     }
 
-    request.yar.set(JOURNEY_SESSION_KEY, { dataCollectionPeriod: period.id })
+    // Showing the page again for the same period, for example to change language, keeps the
+    // journey's other answers. Choosing a different period starts the journey afresh.
+    if (
+      request.yar.get(JOURNEY_SESSION_KEY)?.dataCollectionPeriod !== period.id
+    ) {
+      request.yar.set(JOURNEY_SESSION_KEY, { dataCollectionPeriod: period.id })
+    }
 
     const locale = getLocale(request)
     const t = pageI18n(locale, 'reportPackagingData.start')

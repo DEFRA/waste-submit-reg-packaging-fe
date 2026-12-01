@@ -111,7 +111,7 @@ mock:
 docker compose -f compose.yml -f compose.b2cmock.yml --profile packaging up -d --build --wait b2c-mock
 ```
 
-Then put this in `.env` (it is git-ignored, and `npm run dev` reads it), replacing the path with your clone's:
+Then put this in `.env` (it is git-ignored, and `npm run dev` reads it):
 
 ```bash
 AZURE_AD_B2C_INSTANCE=https://localhost:8443
@@ -124,7 +124,7 @@ AZURE_AD_B2C_CLIENT_SECRET=mock-client-secret
 
 The mock's certificate is signed by epr-local-environment's development root CA. `@defra/hapi-secure-context`
 rebuilds Node's trust store, dropping `NODE_EXTRA_CA_CERTS`, so pass the CA in as a `TRUSTSTORE_*` variable when you
-start the service:
+start the service. The path assumes epr-local-environment is cloned next to this repo; change it if yours is elsewhere:
 
 ```bash
 TRUSTSTORE_EPR_LOCAL_ROOT_CA=$(base64 -i ../epr-local-environment/compose/certs/https/epr-local-root-ca.crt | tr -d '\n') npm run dev
