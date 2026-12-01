@@ -60,6 +60,8 @@ export const azureAdB2cAuth = {
           auth: `${authority}/oauth2/v2.0/authorize`,
           token: `${authority}/oauth2/v2.0/token`,
           scope: ['openid', 'profile', 'offline_access'],
+          // PKCE ties the authorisation code to this sign-in, so a stolen code can't be redeemed elsewhere.
+          pkce: 'S256',
           // Throwing here fails the sign-in, so the route shows its error page.
           async profile(credentials, params) {
             credentials.profile = readIdTokenProfile(params.id_token, {

@@ -193,8 +193,11 @@ describe('Sign-in, with Azure AD B2C configured', () => {
       client_id: 'test-client-id',
       response_type: 'code',
       redirect_uri: 'http://localhost:3000/signin-oidc',
-      scope: 'openid profile offline_access'
+      scope: 'openid profile offline_access',
+      code_challenge_method: 'S256'
     })
+    // A SHA-256 hash, base64url-encoded: 43 characters.
+    expect(location.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/)
   })
 
   test.each(['access_denied', 'server_error', 'invalid_request'])(
