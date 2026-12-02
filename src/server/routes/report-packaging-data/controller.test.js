@@ -2,11 +2,59 @@ import { load } from 'cheerio'
 
 import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { config } from '#/config/config.js'
 import {
   JOURNEY_SESSION_KEY,
   reportPackagingDataStartController
 } from './controller.js'
 import { dataCollectionPeriods } from './data-collection-periods.js'
+
+const tilesUrl = `${config.get('wasteSubmitRegPackagingApi.baseUrl')}/submission-periods/packaging-tiles?submitterType=DirectProducer&producerSize=Large`
+
+/** A packaging submission period tile, as the backend returns it for a large direct producer. */
+function tile({ code = '2026-H1', isOpen = true, name = 'A name' } = {}) {
+  return {
+    name,
+    year: 2026,
+    openingDate: '2026-07-01T00:00:00+01:00',
+    deadlineDate: '2026-10-01T23:59:00+01:00',
+    isOpen,
+    dataPeriods: [
+      {
+        code,
+        shortCode: code.split('-')[1],
+        description: 'A description',
+        startDate: '2026-01-01',
+        endDate: '2026-06-30',
+        producerSize: 'Large'
+      }
+    ]
+  }
+}
+
+// The start page asks the backend whether the period is open, so the tests stand in for it.
+// Unless a test says otherwise, the backend offers one open period: 2026 H1.
+const fetchMock = vi.fn()
+
+function backendReturns(tiles) {
+  fetchMock.mockImplementation(
+    async () =>
+      new Response(JSON.stringify({ items: tiles }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      })
+  )
+}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', fetchMock)
+  fetchMock.mockReset()
+  backendReturns([tile()])
+})
+
+afterAll(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('#reportPackagingDataController', () => {
   let server
@@ -203,6 +251,33 @@ describe('#reportPackagingDataStartController', () => {
     )
   })
 
+  test("Should ask the backend for a large direct producer's periods, with this frontend's API key", async () => {
+    await getPage(
+      '/report-packaging-data/start?period=2026-H1',
+      await signIn(server)
+    )
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toBe(tilesUrl)
+    expect(options.headers.Authorization).toMatch(/^Basic /)
+  })
+
+  test("Should take the period's text from the locale files, never from the backend", async () => {
+    backendReturns([tile({ name: 'Text from the database' })])
+
+    const { $ } = await getPage(
+      '/report-packaging-data/start?period=2026-H1',
+      await signIn(server)
+    )
+
+    expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
+      'January to June 2026 (H1)'
+    )
+    expect($.html()).not.toContain('Text from the database')
+    expect($.html()).not.toContain('A description')
+  })
+
   test('Should link to the guidance in new tabs', async () => {
     const { $ } = await getPage(
       '/report-packaging-data/start?period=2026-H1',
@@ -365,6 +440,87 @@ describe('#reportPackagingDataStartController', () => {
   })
 
   test.each([
+    ['no period', '/report-packaging-data/start'],
+    ['an empty period', '/report-packaging-data/start?period='],
+    [
+      'a period given twice',
+      '/report-packaging-data/start?period=2026-H1&period=2026-H1'
+    ],
+    ['a period that is not a code', '/report-packaging-data/start?period=abc'],
+    [
+      'a period that is markup',
+      '/report-packaging-data/start?period=%3Cscript%3E'
+    ],
+    [
+      'a code the locale files have no text for',
+      '/report-packaging-data/start?period=2099-H1'
+    ]
+  ])(
+    'Should show page not found for %s, without asking the backend',
+    async (_, url) => {
+      const { result, statusCode } = await getPage(url, await signIn(server))
+
+      expect(statusCode).toBe(statusCodes.notFound)
+      expect(result).toContain('Page not found')
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
+
+  test.each([
+    ['is not open yet', [tile({ isOpen: false })]],
+    ['is not offered to this submitter', [tile({ code: '2025-H2' })]],
+    ['is not offered because the backend has no periods', []]
+  ])('Should show page not found for a period that %s', async (_, tiles) => {
+    backendReturns(tiles)
+
+    const { result, statusCode } = await getPage(
+      '/report-packaging-data/start?period=2026-H1',
+      await signIn(server)
+    )
+
+    expect(statusCode).toBe(statusCodes.notFound)
+    expect(result).toContain('Page not found')
+    expect(result).not.toContain('2026-H1')
+  })
+
+  test('Should not start the journey for a period that is not open', async () => {
+    backendReturns([tile({ isOpen: false })])
+    const headers = await signIn(server)
+    await getPage('/report-packaging-data/start?period=2026-H1', headers)
+
+    // With no period chosen, the next page sends the user back to choose one.
+    const { statusCode } = await getPage(
+      '/report-packaging-data/confirm-period',
+      headers
+    )
+
+    expect(statusCode).toBe(302)
+  })
+
+  test('Should show the service problem page when the backend cannot be reached', async () => {
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+
+    const { result, statusCode } = await getPage(
+      '/report-packaging-data/start?period=2026-H1',
+      await signIn(server)
+    )
+
+    expect(statusCode).toBe(statusCodes.serviceUnavailable)
+    expect(result).toContain('Sorry, there is a problem with the service')
+  })
+
+  test('Should show the something went wrong page when the backend refuses our API key', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 401 }))
+
+    const { statusCode } = await getPage(
+      '/report-packaging-data/start?period=2026-H1',
+      await signIn(server)
+    )
+
+    expect(statusCode).toBe(statusCodes.internalServerError)
+  })
+
+  test.each([
     ['an unknown period', '/report-packaging-data/start?period=2099-H1'],
     ['no period', '/report-packaging-data/start']
   ])('Should show page not found for %s', async (_, url) => {
@@ -379,6 +535,13 @@ describe('#reportPackagingDataStartController session', () => {
   function showStartPage(session, query) {
     const request = {
       query,
+      // The route's checks have passed, and hand the handler the period.
+      pre: {
+        dataPeriod: {
+          id: query.period,
+          textKey: `reportPackagingData.periods.${query.period}`
+        }
+      },
       path: '/report-packaging-data/start',
       url: new URL(
         `http://localhost/report-packaging-data/start?${new URLSearchParams(query)}`

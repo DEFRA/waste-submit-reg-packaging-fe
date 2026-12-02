@@ -1,0 +1,60 @@
+import Boom from '@hapi/boom'
+import Joi from 'joi'
+
+import { hasTranslation } from '#/server/common/helpers/i18n/translate.js'
+import {
+  createBackendApiService,
+  WASTE_SUBMIT_REG_PACKAGING_API
+} from '#/server/services/backend-api.service.js'
+
+/** The shape of a data period code, for example `2026-H1`, `2025-H2` or `2025-P0`. */
+export const dataPeriodCode = Joi.string().pattern(/^\d{4}-(H[12]|P\d)$/)
+
+/**
+ * Who the periods are asked for. The first thin slice of the journey is for a large producer
+ * reporting for itself, and the session doesn't yet say what kind of organisation the user is in.
+ * When it does, take this from the user: a compliance scheme is offered different periods.
+ */
+export const SUBMITTER = {
+  submitterType: 'DirectProducer',
+  producerSize: 'Large'
+}
+
+/** The locale files' key for a data period's name, for example "January to June 2026 (H1)". */
+export function dataPeriodTextKey(code) {
+  return `reportPackagingData.periods.${code}`
+}
+
+/**
+ * A route `pre` step for a page about one data period, named by `?period=`. It ends the request
+ * with "Page not found" unless this user can report for the period now.
+ *
+ * The backend decides that: it returns the periods this submitter can see, and says whether each
+ * is open. The text shown for a period comes from the locale files, never from the backend, so a
+ * period with no text there isn't offered either.
+ *
+ * @param {import('@hapi/hapi').Request} request - its `query.period` already has a code's shape
+ * @returns {Promise<{ id: string, textKey: string }>} as `request.pre.dataPeriod`
+ */
+export async function requireOpenDataPeriod(request) {
+  const code = request.query.period
+  const textKey = dataPeriodTextKey(code)
+
+  if (!hasTranslation(textKey)) {
+    throw Boom.notFound('No text for this data period')
+  }
+
+  const tiles = await createBackendApiService(
+    WASTE_SUBMIT_REG_PACKAGING_API
+  ).packagingSubmissionPeriodTiles(SUBMITTER)
+
+  const tile = tiles.find((candidate) =>
+    candidate.dataPeriods?.some((dataPeriod) => dataPeriod.code === code)
+  )
+
+  if (!tile?.isOpen) {
+    throw Boom.notFound('This data period is not open to this submitter')
+  }
+
+  return { id: code, textKey }
+}

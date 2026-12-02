@@ -3,6 +3,8 @@ import {
   reportPackagingDataController,
   reportPackagingDataStartController
 } from './controller.js'
+import { pageQuery } from '#/server/common/helpers/validation/page-parameters.js'
+import { dataPeriodCode, requireOpenDataPeriod } from './data-period.js'
 import {
   REPORT_PACKAGING_DATA_CONFIRM_PERIOD_PATH,
   REPORT_PACKAGING_DATA_PATH,
@@ -27,6 +29,14 @@ export const reportPackagingData = {
         {
           method: 'GET',
           path: REPORT_PACKAGING_DATA_START_PATH,
+          options: {
+            // A missing or malformed period is "Page not found", before anything else runs.
+            validate: {
+              query: pageQuery({ period: dataPeriodCode.required() })
+            },
+            // So is a period this user can't report for now, which the backend decides.
+            pre: [{ method: requireOpenDataPeriod, assign: 'dataPeriod' }]
+          },
           ...reportPackagingDataStartController
         },
         {

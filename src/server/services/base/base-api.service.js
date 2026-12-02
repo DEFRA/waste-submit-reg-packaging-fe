@@ -60,11 +60,14 @@ export class BaseApiService {
     }
 
     if (!response.ok) {
-      // Release the connection rather than leaving the unread body to garbage collection.
-      await response.body?.cancel().catch(() => {})
       throw new ApiError(
         `${this.serviceName} request to ${path} returned ${response.status}`,
-        { serviceName: this.serviceName, path, status: response.status }
+        {
+          serviceName: this.serviceName,
+          path,
+          status: response.status,
+          errorCode: await readErrorCode(response)
+        }
       )
     }
 
@@ -81,6 +84,24 @@ export class BaseApiService {
         }
       )
     }
+  }
+}
+
+/**
+ * The backend's `errorCode` from an error response's JSON body, if it has one. Either way the body
+ * is finished with, which releases the connection rather than leaving it to garbage collection.
+ */
+async function readErrorCode(response) {
+  if (!response.headers.get('content-type')?.includes('json')) {
+    await response.body?.cancel().catch(() => {})
+    return undefined
+  }
+
+  try {
+    const { errorCode } = await response.json()
+    return typeof errorCode === 'string' ? errorCode : undefined
+  } catch {
+    return undefined
   }
 }
 

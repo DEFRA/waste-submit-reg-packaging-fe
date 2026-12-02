@@ -157,6 +157,25 @@ warning, and the page still renders.
 
 `/health` never requires authentication and never calls a backend. CDP polls it.
 
+### Adding a page
+
+The "Before you start" page (`src/server/routes/report-packaging-data/`) is the example to copy. Every page handles
+its URL and the backend the same way:
+
+- **URL parameters.** A route declares a Joi schema in `options.validate`, built with `pageQuery()` from
+  `src/server/common/helpers/validation/page-parameters.js`. That is all it does: a missing or malformed query or path
+  parameter is "Page not found" on every page, set once in `server.js`. A check that needs the backend, such as
+  "can this user report for this period now", is a route `pre` step (`requireOpenDataPeriod`), so the handler has no
+  checks of its own.
+- **Calling the backend.** Add a method to `src/server/services/backend-api.service.js` that returns what the page
+  needs. An expected "no" is a value (an empty list, or `null`), so a page never looks at a status code.
+- **When the backend fails.** Don't catch it in a handler. The `ApiError` reaches `catchAll`
+  (`src/server/common/helpers/errors.js`), which logs it once and shows the page: 503 when the backend can't be
+  reached, times out or answers 5xx, and 500 for anything that is ours to fix (a refused API key, a rejected request,
+  a response we can't read). `ApiError.errorCode` is the backend's own code, for telling its answers apart.
+- **Text.** What the user reads comes from `src/server/locales/`, looked up by a code, so it can be shown in Welsh.
+  Use the backend's codes, dates and flags, and never show its text.
+
 Outside production, the defaults match the backend's `Developer` client (`Developer` / `developer-pwd`) on
 `http://localhost:8085`, its default port. In production (CDP) there are no defaults, so a missing setting shows the
 backend as **Unavailable** and logs that it is not configured. To run it locally:

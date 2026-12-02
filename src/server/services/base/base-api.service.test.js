@@ -68,6 +68,51 @@ describe('#BaseApiService', () => {
     expect(error.cause).toBeInstanceOf(TypeError)
   })
 
+  test("Should carry the backend's errorCode from an error response", async () => {
+    const response = new Response(
+      JSON.stringify({
+        status: 409,
+        errorCode: 'packaging.step_not_available'
+      }),
+      { status: 409, headers: { 'Content-Type': 'application/problem+json' } }
+    )
+    const api = new BaseApiService({
+      ...options,
+      fetchImpl: vi.fn().mockResolvedValue(response)
+    })
+
+    const error = await api.getJson('/describe').catch((e) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error.status).toBe(409)
+    expect(error.errorCode).toBe('packaging.step_not_available')
+  })
+
+  test.each([
+    ['is JSON with no errorCode', '{"status":500}', 'application/json'],
+    ['says it is JSON but is not', '<html>', 'application/json'],
+    ['is not JSON', 'Bad gateway', 'text/html']
+  ])(
+    'Should have no errorCode when the error body %s',
+    async (_, body, contentType) => {
+      const api = new BaseApiService({
+        ...options,
+        fetchImpl: vi.fn().mockResolvedValue(
+          new Response(body, {
+            status: 502,
+            headers: { 'Content-Type': contentType }
+          })
+        )
+      })
+
+      const error = await api.getJson('/describe').catch((e) => e)
+
+      expect(error).toBeInstanceOf(ApiError)
+      expect(error.status).toBe(502)
+      expect(error.errorCode).toBeUndefined()
+    }
+  )
+
   test('Should cancel the body of a refused response', async () => {
     const response = new Response('refused', { status: 401 })
     const cancel = vi.spyOn(response.body, 'cancel')
