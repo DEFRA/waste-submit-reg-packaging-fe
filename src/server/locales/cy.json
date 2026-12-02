@@ -1,4 +1,34 @@
 {
+  "common": {
+    "serviceName": "Riportio data pecynwaith",
+    "nav": {
+      "home": "Hafan",
+      "manageAccount": "Rheoli’r cyfrif",
+      "signOut": "Allgofnodi",
+      "signIn": "Mewngofnodi",
+      "skipToMainContent": "Neidio i’r prif gynnwys"
+    },
+    "phaseBanner": {
+      "tag": "Beta",
+      "label": "Baner beta",
+      "lead": "Mae hwn yn wasanaeth newydd – bydd eich",
+      "feedbackLink": "adborth",
+      "leadAfterLink": "yn ein helpu i’w wella."
+    },
+    "languageSwitcher": {
+      "label": "Iaith"
+    },
+    "footer": {
+      "supportLinks": "Dolenni cymorth",
+      "privacy": "Preifatrwydd",
+      "cookies": "Cwcis",
+      "accessibility": "Datganiad hygyrchedd",
+      "allContent": "Mae’r holl gynnwys ar gael dan y",
+      "openGovernmentLicence": "Drwydded Llywodraeth Agored, fersiwn 3.0",
+      "exceptWhere": ", oni nodir yn wahanol",
+      "crownCopyright": "© Hawlfraint y Goron"
+    }
+  },
   "reportPackagingData": {
     "periods": {
       "2026-H1": "January to June 2026 (H1) (welsh)"

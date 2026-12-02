@@ -72,7 +72,7 @@ describe('#reportPackagingDataController', () => {
     )
   })
 
-  test('Should show Home, Manage account and Sign out in the service navigation', async () => {
+  test('Should show the service name, then Home, Manage account and Sign out, in the service navigation', async () => {
     const { result } = await server.inject({
       method: 'GET',
       url: '/report-packaging-data',
@@ -80,7 +80,10 @@ describe('#reportPackagingDataController', () => {
     })
 
     const $ = load(result)
-    const links = $('.govuk-service-navigation a')
+    expect($('.govuk-service-navigation__service-name').text().trim()).toBe(
+      'Report packaging data'
+    )
+    const links = $('.govuk-service-navigation__list a')
       .map((_, a) => ({ text: $(a).text().trim(), href: $(a).attr('href') }))
       .get()
 

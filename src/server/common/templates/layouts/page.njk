@@ -1,8 +1,14 @@
 {% extends "govuk/template.njk" %}
 
+{# The page language, from ?lang or the session (see context.js). #}
+{% set htmlLang = locale %}
+
 {# Import GOVUK components globally #}
 {% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}
+{% from "govuk/components/language-navigation/macro.njk" import govukLanguageNavigation %}
+{% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
+{% from "govuk/components/skip-link/macro.njk" import govukSkipLink %}
 
 {# Import custom components globally #}
 {% from "heading/macro.njk" import appHeading %}
@@ -38,34 +44,70 @@
   {% endif %}
 {% endblock %}
 
-{% block header %}
-  {# serviceName being used in govukHeader will be @deprecated in v6. It has moved to govukServiceNavigation - https://github.com/alphagov/govuk-frontend/blob/main/CHANGELOG.md#move-service-name-and-navigation-links-from-the-govuk-header-to-service-navigation-component #}
+{% block skipLink %}
+  {{ govukSkipLink({
+    href: "#main-content",
+    text: t(locale, "common.nav.skipToMainContent")
+  }) }}
+{% endblock %}
+
+{#
+  The header follows the GOV.UK page template: the GOV.UK header, then the service navigation with the service name,
+  the links (Home, Manage account and Sign out, from build-navigation.js) and the English | Cymraeg language toggle.
+  GOV.UK Frontend 6 takes the service name in the service navigation, not the header. The whole service can be shown in
+  Welsh, so the toggle sits in the service navigation, on every page, rather than above one page's content. Override
+  these blocks, not "header", so the template keeps its <header>.
+#}
+{% block govukHeader %}
   {{ govukHeader({
     homepageUrl: "https://www.gov.uk/",
     classes: "app-header",
-    containerClasses: "govuk-width-container",
-    serviceName: serviceName,
-    serviceUrl: serviceUrl,
-    useTudorCrown: true
+    containerClasses: "govuk-width-container"
   }) }}
+{% endblock %}
 
-  {% set signOutHtml %}
-    <div class="govuk-service-navigation__item">
-      <a class="govuk-service-navigation__link" href="{{ signOutHref }}">Sign out</a>
-    </div>
+{% block govukServiceNavigation %}
+  {% set languageToggleHtml %}
+    {{ govukLanguageNavigation({
+      ariaLabel: t(locale, "common.languageSwitcher.label"),
+      attributes: { "data-testid": "language-toggle" },
+      items: [
+        { text: "English", lang: "en", href: languageSwitcher.en, current: locale == "en" },
+        { text: "Cymraeg", lang: "cy", href: languageSwitcher.cy, current: locale == "cy" }
+      ]
+    }) }}
   {% endset %}
 
   {{ govukServiceNavigation({
+    serviceName: t(locale, "common.serviceName"),
+    serviceUrl: serviceUrl,
     navigation: navigation,
-    slots: { end: { html: signOutHtml, align: "inline" } } if isSignedIn else {}
+    slots: {
+      end: { html: languageToggleHtml, align: "inline" }
+    }
   }) }}
 {% endblock %}
 
 {% block pageTitle %}
-  {{ pageTitle }} | {{ serviceName }}
+  {{ pageTitle }} | {{ t(locale, "common.serviceName") }}
 {% endblock %}
 
+{# The Beta banner goes under the header, then the page's breadcrumbs. #}
 {% block beforeContent %}
+  {% set phaseBannerHtml %}
+    {{ t(locale, "common.phaseBanner.lead") }} <a class="govuk-link" href="{{ feedbackUrl }}" rel="noreferrer noopener" target="_blank">{{ t(locale, "common.phaseBanner.feedbackLink") }}</a> {{ t(locale, "common.phaseBanner.leadAfterLink") }}
+  {% endset %}
+
+  {{ govukPhaseBanner({
+    tag: { text: t(locale, "common.phaseBanner.tag") },
+    html: phaseBannerHtml,
+    attributes: {
+      role: "region",
+      "aria-label": t(locale, "common.phaseBanner.label"),
+      "data-testid": "phase-banner"
+    }
+  }) }}
+
   {% if breadcrumbs.length > 1 %}
     {{ govukBreadcrumbs({
       items: breadcrumbs
@@ -76,23 +118,30 @@
 {% block content %}{% endblock %}
 
 {% block footer %}
+  {% set contentLicenceHtml %}
+    {{ t(locale, "common.footer.allContent") }} <a class="govuk-footer__link" href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" rel="license">{{ t(locale, "common.footer.openGovernmentLicence") }}</a>{{ t(locale, "common.footer.exceptWhere") }}
+  {% endset %}
+
   {{ govukFooter({
     meta: {
+      visuallyHiddenTitle: t(locale, "common.footer.supportLinks"),
       items: [
         {
           href: "https://www.gov.uk/help/privacy-notice",
-          text: "Privacy"
+          text: t(locale, "common.footer.privacy")
         },
         {
           href: cookiesHref,
-          text: "Cookies"
+          text: t(locale, "common.footer.cookies")
         },
         {
           href: "https://www.gov.uk/help/accessibility-statement",
-          text: "Accessibility statement"
+          text: t(locale, "common.footer.accessibility")
         }
       ]
-    }
+    },
+    contentLicence: { html: contentLicenceHtml },
+    copyright: { text: t(locale, "common.footer.crownCopyright") }
   }) }}
 {% endblock %}
 

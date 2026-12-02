@@ -2,9 +2,12 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 
 import { config } from '#/config/config.js'
+import { buildLanguageSwitcherUrls } from './build-language-switcher.js'
 import { buildNavigation } from './build-navigation.js'
+import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
+import { REPORT_PACKAGING_DATA_PATH } from '#/server/routes/report-packaging-data/paths.js'
 
 const logger = createLogger()
 const assetPath = config.get('assetPath')
@@ -20,15 +23,6 @@ if (!googleTagManagerKey && config.get('isProduction')) {
 
 let viteManifest
 
-function isSignedIn(request) {
-  try {
-    return Boolean(request?.yar?.get('credentials'))
-  } catch {
-    // Error pages can render before the session is loaded, when yar.get throws.
-    return false
-  }
-}
-
 export function context(request) {
   if (config.get('isProduction') && !viteManifest) {
     try {
@@ -42,15 +36,19 @@ export function context(request) {
 
   return {
     assetPath: `${externalAssetPath}/assets`,
+    // The page language: ?lang=cy, or the language chosen earlier in the session. Templates
+    // show text in it with t(locale, "<key>").
+    locale: getLocale(request),
     serviceName: config.get('serviceName'),
-    serviceUrl: withForwardedPrefix(request, '/'),
+    // The service name links to the same page as Home, as in waste-obligations-frontend.
+    serviceUrl: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH),
     cookiesHref: withForwardedPrefix(request, '/cookies'),
-    signOutHref: withForwardedPrefix(request, '/sign-out'),
+    feedbackUrl: config.get('feedbackUrl'),
     cookieName: config.get('cookieConsent.name'),
     googleTagManagerKey,
     breadcrumbs: [],
+    languageSwitcher: buildLanguageSwitcherUrls(request),
     navigation: buildNavigation(request),
-    isSignedIn: isSignedIn(request),
     getAssetPath(asset) {
       if (!config.get('isProduction')) {
         return `${externalAssetPath}/${asset}`

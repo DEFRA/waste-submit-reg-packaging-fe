@@ -1,7 +1,6 @@
 import Boom from '@hapi/boom'
 
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
-import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
 import { pageI18n, translate } from '#/server/common/helpers/i18n/translate.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
 import {
@@ -56,7 +55,8 @@ export const reportPackagingDataController = {
 
 /**
  * The journey's start page: guidance to read before reporting packaging data for the chosen
- * period. It sets the journey's data collection period. The page can be shown in Welsh.
+ * period. It sets the journey's data collection period. The page can be shown in Welsh: the layout's language toggle
+ * switches it.
  */
 export const reportPackagingDataStartController = {
   handler(request, h) {
@@ -78,7 +78,6 @@ export const reportPackagingDataStartController = {
     const t = pageI18n(locale, 'reportPackagingData.start')
 
     return h.view('report-packaging-data/start', {
-      htmlLang: locale,
       pageTitle: t('pageTitle'),
       heading: t('heading'),
       caption: translate(locale, `reportPackagingData.periods.${period.id}`),
@@ -91,7 +90,6 @@ export const reportPackagingDataStartController = {
           text: t('heading')
         }
       ],
-      languageNavigationItems: buildLanguageNavigationItems(request, locale),
       beforeYouStart: t('beforeYouStart'),
       readTheGuidanceOn: t('readTheGuidanceOn'),
       guidanceLinks: Object.entries(GUIDANCE_LINKS).map(([key, href]) => ({

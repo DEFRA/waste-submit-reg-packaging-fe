@@ -52,6 +52,12 @@ export const config = convict({
     default: 'http://manage-waste-account.defra.gov.uk/',
     env: 'MANAGE_ACCOUNT_URL'
   },
+  feedbackUrl: {
+    doc: 'Service feedback survey, linked from the Beta banner',
+    format: String,
+    default: 'https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C',
+    env: 'SERVICE_FEEDBACK_URL'
+  },
   root: {
     doc: 'Project root',
     format: String,

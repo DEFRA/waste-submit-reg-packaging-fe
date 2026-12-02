@@ -1,4 +1,34 @@
 {
+  "common": {
+    "serviceName": "Report packaging data",
+    "nav": {
+      "home": "Home",
+      "manageAccount": "Manage account",
+      "signOut": "Sign out",
+      "signIn": "Sign in",
+      "skipToMainContent": "Skip to main content"
+    },
+    "phaseBanner": {
+      "tag": "Beta",
+      "label": "Beta banner",
+      "lead": "This is a new service - your",
+      "feedbackLink": "feedback",
+      "leadAfterLink": "will help us to improve it."
+    },
+    "languageSwitcher": {
+      "label": "Language"
+    },
+    "footer": {
+      "supportLinks": "Support links",
+      "privacy": "Privacy",
+      "cookies": "Cookies",
+      "accessibility": "Accessibility statement",
+      "allContent": "All content is available under the",
+      "openGovernmentLicence": "Open Government Licence v3.0",
+      "exceptWhere": ", except where otherwise stated",
+      "crownCopyright": "© Crown copyright"
+    }
+  },
   "reportPackagingData": {
     "periods": {
       "2026-H1": "January to June 2026 (H1)"

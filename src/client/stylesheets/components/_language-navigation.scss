@@ -1,8 +1,0 @@
-@use "govuk-frontend" as *;
-
-// Puts the English | Cymraeg language navigation on the right, above the page heading, as in the design.
-.app-language-navigation {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: govuk-spacing(4);
-}

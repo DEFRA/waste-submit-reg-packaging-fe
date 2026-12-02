@@ -9,7 +9,11 @@ vi.mock('node:fs', async () => {
 
   return {
     ...nodeFs,
-    readFileSync: () => mockReadFileSync()
+    // Only the Vite manifest is mocked. The translations (src/server/locales) are read for real.
+    readFileSync: (file, ...args) =>
+      String(file).endsWith('manifest.json')
+        ? mockReadFileSync()
+        : nodeFs.readFileSync(file, ...args)
   }
 })
 vi.mock('../../../server/common/helpers/logging/logger.js', () => ({
@@ -60,19 +64,14 @@ describe('context and cache', () => {
           assetPath: '/public/assets',
           breadcrumbs: [],
           getAssetPath: expect.any(Function),
-          navigation: [
-            {
-              current: false,
-              text: 'Home',
-              href: '/report-packaging-data'
-            },
-            {
-              text: 'Manage account',
-              href: 'http://manage-waste-account.defra.gov.uk/'
-            }
-          ],
+          locale: 'en',
+          languageSwitcher: { en: '/?lang=en', cy: '/?lang=cy' },
+          feedbackUrl:
+            'https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C',
+          // The request has no session, so it is signed out.
+          navigation: [{ text: 'Sign in', href: '/signin-oidc' }],
           serviceName: 'waste-submit-reg-packaging-fe',
-          serviceUrl: '/'
+          serviceUrl: '/report-packaging-data'
         })
       })
 
@@ -105,13 +104,13 @@ describe('context and cache', () => {
         test('Should prefix browser-facing URLs', () => {
           expect(prefixedResult).toMatchObject({
             assetPath: '/submit-packaging/public/assets',
-            serviceUrl: '/submit-packaging/',
+            serviceUrl: '/submit-packaging/report-packaging-data',
             cookiesHref: '/submit-packaging/cookies',
-            signOutHref: '/submit-packaging/sign-out',
-            navigation: [
-              { href: '/submit-packaging/report-packaging-data' },
-              { href: 'http://manage-waste-account.defra.gov.uk/' }
-            ]
+            languageSwitcher: {
+              en: '/submit-packaging/?lang=en',
+              cy: '/submit-packaging/?lang=cy'
+            },
+            navigation: [{ href: '/submit-packaging/signin-oidc' }]
           })
         })
 
@@ -178,19 +177,14 @@ describe('context and cache', () => {
           assetPath: '/public/assets',
           breadcrumbs: [],
           getAssetPath: expect.any(Function),
-          navigation: [
-            {
-              current: false,
-              text: 'Home',
-              href: '/report-packaging-data'
-            },
-            {
-              text: 'Manage account',
-              href: 'http://manage-waste-account.defra.gov.uk/'
-            }
-          ],
+          locale: 'en',
+          languageSwitcher: { en: '/?lang=en', cy: '/?lang=cy' },
+          feedbackUrl:
+            'https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C',
+          // The request has no session, so it is signed out.
+          navigation: [{ text: 'Sign in', href: '/signin-oidc' }],
           serviceName: 'waste-submit-reg-packaging-fe',
-          serviceUrl: '/'
+          serviceUrl: '/report-packaging-data'
         })
       })
     })
