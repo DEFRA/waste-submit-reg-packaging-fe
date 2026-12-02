@@ -1,0 +1,25 @@
+{
+  "reportPackagingData": {
+    "periods": {
+      "2026-H1": "January to June 2026 (H1) (welsh)"
+    },
+    "start": {
+      "pageTitle": "Rhoi gwybod am ddata pecynwaith",
+      "heading": "Rhoi gwybod am ddata pecynwaith",
+      "breadcrumbPackagingEpr": "Packaging EPR (welsh)",
+      "beforeYouStart": "Cyn ichi ddechrau",
+      "readTheGuidanceOn": "Darllenwch y canllawiau ar y canlynol:",
+      "guidanceLinks": {
+        "eprForPackaging": "Extended producer responsibility for packaging guidance (opens in a new tab) (welsh)",
+        "buildACsvFile": "how to build a CSV file to report your packaging data (opens in a new tab) (welsh)",
+        "regulations": "the Producer Responsibility Obligations (Packaging and Packaging Waste) Regulations 2024 (opens in a new tab) (welsh)"
+      },
+      "aiAssistant": {
+        "heading": "Using an AI assistant (welsh)",
+        "body1": "You can use an AI assistant to help you understand what to report and check your file. Give it the guidance listed. (welsh)",
+        "body2": "You’re still responsible for making sure your data is accurate, so check what it tells you against the guidance. (welsh)"
+      },
+      "startNow": "Dechrau nawr"
+    }
+  }
+}

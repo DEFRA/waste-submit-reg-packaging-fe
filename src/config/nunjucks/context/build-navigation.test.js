@@ -12,49 +12,48 @@ describe('#buildNavigation', () => {
       {
         current: false,
         text: 'Home',
-        href: '/'
+        href: '/report-packaging-data'
       },
       {
-        current: false,
-        text: 'About',
-        href: '/about'
+        text: 'Manage account',
+        href: 'http://manage-waste-account.defra.gov.uk/'
       }
     ])
   })
 
   test('Should provide expected highlighted navigation details', () => {
-    expect(buildNavigation(mockRequest({ path: '/' }))).toEqual([
+    expect(
+      buildNavigation(mockRequest({ path: '/report-packaging-data' }))
+    ).toEqual([
       {
         current: true,
         text: 'Home',
-        href: '/'
+        href: '/report-packaging-data'
       },
       {
-        current: false,
-        text: 'About',
-        href: '/about'
+        text: 'Manage account',
+        href: 'http://manage-waste-account.defra.gov.uk/'
       }
     ])
   })
 
-  test('Should prefix links with the forwarded prefix', () => {
+  test('Should prefix service links, but not the Manage account link, with the forwarded prefix', () => {
     expect(
       buildNavigation(
         mockRequest({
-          path: '/about',
+          path: '/report-packaging-data',
           headers: { 'x-forwarded-prefix': '/submit-packaging' }
         })
       )
     ).toEqual([
       {
-        current: false,
+        current: true,
         text: 'Home',
-        href: '/submit-packaging/'
+        href: '/submit-packaging/report-packaging-data'
       },
       {
-        current: true,
-        text: 'About',
-        href: '/submit-packaging/about'
+        text: 'Manage account',
+        href: 'http://manage-waste-account.defra.gov.uk/'
       }
     ])
   })
