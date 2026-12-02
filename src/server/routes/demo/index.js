@@ -5,6 +5,10 @@ import {
   exampleQuestionPageController,
   exampleStartPageController
 } from './controller.js'
+import {
+  v101ControllersBySlug,
+  v101PageSlugs
+} from './v101-controller.js'
 
 /**
  * Sets up the routes used in the /demo pages.
@@ -39,7 +43,25 @@ export const demo = {
           method: 'GET',
           path: '/demo/example-confirmation-page',
           ...exampleConfirmationPageController
-        }
+        },
+        ...v101PageSlugs.flatMap((slug) => {
+          const controller = v101ControllersBySlug[slug]
+          const postSlugs = new Set([
+            'confirm-period',
+            'packaging-report-upload',
+            'summary-of-uploads',
+            'check-your-answers'
+          ])
+          const method = postSlugs.has(slug) ? ['GET', 'POST'] : 'GET'
+
+          return [
+            {
+              method,
+              path: `/demo/v101-${slug}`,
+              ...controller
+            }
+          ]
+        })
       ])
     }
   }

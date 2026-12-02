@@ -165,6 +165,39 @@ describe('#demoControllers', () => {
     })
   })
 
+  describe('GET /demo/v101-checking-packaging-data-file', () => {
+    test('Should render the spinner page', async () => {
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: '/demo/v101-checking-packaging-data-file?redirect=off',
+        headers: authHeaders
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('h1').text().trim()).toBe('Checking packaging data file')
+      expect($('img[alt="Loading"]')).toHaveLength(1)
+      expect($('#loading-redirect')).toHaveLength(0)
+    })
+  })
+
+  describe('GET /demo/v101-file-not-submitted', () => {
+    test('Should render the exit page without a submit button', async () => {
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: '/demo/v101-file-not-submitted',
+        headers: authHeaders
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      const $ = load(result)
+      expect($('h1').text().trim()).toBe('File not uploaded')
+      expect(
+        $('.govuk-grid-column-two-thirds button[type="submit"]')
+      ).toHaveLength(0)
+    })
+  })
+
   describe('GET /demo/example-confirmation-page', () => {
     let $
 

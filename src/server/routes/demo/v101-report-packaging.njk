@@ -1,0 +1,51 @@
+{% extends "layouts/main.njk" %}
+{% from "govuk/components/tag/macro.njk" import govukTag %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-xl">Report packaging data</h1>
+
+      <h2 class="govuk-heading-m">Before you start</h2>
+      <p class="govuk-body">Read the guidance on:</p>
+      <ul class="govuk-list govuk-list--bullet">
+        <li>
+          <a class="govuk-link" href="https://www.gov.uk/guidance/check-what-to-report-for-epr-for-packaging-as-a-large-producer" rel="noreferrer noopener" target="_blank">what to report as a large producer (opens in a new tab)</a>
+        </li>
+        <li>
+          <a class="govuk-link" href="https://www.gov.uk/guidance/prepare-your-packaging-data-file" rel="noreferrer noopener" target="_blank">how to build a CSV file to report your packaging data (opens in a new tab)</a>
+        </li>
+        <li>
+          <a class="govuk-link" href="https://www.legislation.gov.uk/uksi/2024/1332/contents" rel="noreferrer noopener" target="_blank">the Producer Responsibility Obligations (Packaging and Packaging Waste) Regulations 2024 (opens in a new tab)</a>
+        </li>
+      </ul>
+
+      <h2 class="govuk-heading-m">Using an AI assistant</h2>
+      <p class="govuk-body">You can use an AI assistant to help you understand what to report and check your file. Give it the guidance above.</p>
+      <p class="govuk-body">You’re still responsible for making sure your data is accurate, so check what it tells you against the guidance.</p>
+    </div>
+  </div>
+
+  <h2 class="govuk-heading-l govuk-!-margin-top-4">2026</h2>
+  <div class="govuk-grid-row govuk-!-margin-bottom-4">
+    <div class="govuk-grid-column-one-half">
+      <h3 class="govuk-heading-m">Report packaging data for {{ periodLabel }}</h3>
+      <p class="govuk-body">Deadline: 11:59pm on 1 October 2026</p>
+      <p>{{ govukTag({ text: "Not started", classes: "govuk-tag--blue" }) }}</p>
+      <p class="govuk-body govuk-!-margin-bottom-0">
+        <a class="govuk-link" href="{{ startHref }}">Start now</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h2 class="govuk-heading-m">Your history</h2>
+      <p class="govuk-body">View your packaging data files.</p>
+      <p class="govuk-body">
+        <a class="govuk-link" href="{{ historyHref }}">View submission history</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}
