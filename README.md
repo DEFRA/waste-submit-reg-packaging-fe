@@ -157,6 +157,15 @@ warning, and the page still renders.
 
 `/health` never requires authentication and never calls a backend. CDP polls it.
 
+Outside production, the defaults match the backend's `Developer` client (`Developer` / `developer-pwd`) on
+`http://localhost:8085`, its default port. In production (CDP) there are no defaults, so a missing setting shows the
+backend as **Unavailable** and logs that it is not configured. To run it locally:
+
+```bash
+# in waste-submit-reg-packaging-api
+dotnet run --project WasteSubmitRegPackagingApi
+```
+
 ### Adding a page
 
 The "Before you start" page (`src/server/routes/report-packaging-data/`) is the example to copy. Every page handles
@@ -175,15 +184,6 @@ its URL and the backend the same way:
   a response we can't read). `ApiError.errorCode` is the backend's own code, for telling its answers apart.
 - **Text.** What the user reads comes from `src/server/locales/`, looked up by a code, so it can be shown in Welsh.
   Use the backend's codes, dates and flags, and never show its text.
-
-Outside production, the defaults match the backend's `Developer` client (`Developer` / `developer-pwd`) on
-`http://localhost:8085`, its default port. In production (CDP) there are no defaults, so a missing setting shows the
-backend as **Unavailable** and logs that it is not configured. To run it locally:
-
-```bash
-# in waste-submit-reg-packaging-api
-dotnet run --project WasteSubmitRegPackagingApi
-```
 
 ## Local Development
 
