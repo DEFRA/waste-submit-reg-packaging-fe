@@ -1,0 +1,49 @@
+{% extends 'layouts/page.njk' %}
+
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/language-navigation/macro.njk" import govukLanguageNavigation %}
+
+{% block content %}
+  <div class="app-language-navigation">
+    {{ govukLanguageNavigation({
+      items: languageNavigationItems
+    }) }}
+  </div>
+
+  {# The design puts the caption above the heading. The appHeading component puts it below until SUB-414's
+     template reorders it; then this can go back to appHeading. #}
+  <div class="govuk-grid-row" data-testid="app-heading">
+    <div class="govuk-grid-column-two-thirds">
+      <span class="govuk-caption-l" data-testid="app-heading-caption">{{ caption }}</span>
+      <h1 class="govuk-heading-xl" data-testid="app-heading-title">{{ heading }}</h1>
+    </div>
+  </div>
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds" data-testid="app-page-body">
+      <h2 class="govuk-heading-m">{{ beforeYouStart }}</h2>
+
+      <p class="govuk-body">{{ readTheGuidanceOn }}</p>
+
+      <ul class="govuk-list govuk-list--bullet" data-testid="guidance-links">
+        {% for link in guidanceLinks %}
+          <li>
+            <a class="govuk-link" href="{{ link.href }}" rel="noreferrer noopener" target="_blank">{{ link.text }}</a>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <h2 class="govuk-heading-m">{{ aiAssistant.heading }}</h2>
+
+      <p class="govuk-body">{{ aiAssistant.body1 }}</p>
+      <p class="govuk-body">{{ aiAssistant.body2 }}</p>
+
+      {{ govukButton({
+        text: startNow.text,
+        href: startNow.href,
+        isStartButton: true,
+        attributes: { "data-testid": "start-now" }
+      }) }}
+    </div>
+  </div>
+{% endblock %}

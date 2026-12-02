@@ -24,6 +24,7 @@ Core delivery platform Node.js Frontend Template.
   - [Docker Compose](#docker-compose)
   - [Dependabot](#dependabot)
   - [SonarCloud](#sonarcloud)
+- [Test Suite] (#test-suite)
 - [Licence](#licence)
   - [About the licence](#about-the-licence)
 
@@ -101,6 +102,40 @@ error page and logs that B2C is not configured.
 
 Tests use `createTestServer()` and `signIn()` from `test-helpers/auth-helper.js`, which sign in a mock user without
 B2C.
+
+### Signing in locally with the B2C mock
+
+[epr-local-environment](https://github.com/DEFRA/epr-local-environment) has a mock of Azure AD B2C
+(`compose.b2cmock.yml`). It lets you sign in to `npm run dev` without a B2C app registration or the VPN. Start just the
+mock:
+
+```bash
+# in epr-local-environment
+docker compose -f compose.yml -f compose.b2cmock.yml --profile packaging up -d --build --wait b2c-mock
+```
+
+Then put this in `.env` (it is git-ignored, and `npm run dev` reads it):
+
+```bash
+AZURE_AD_B2C_INSTANCE=https://localhost:8443
+AZURE_AD_B2C_DOMAIN=AZDCUSPOC2.onmicrosoft.com
+AZURE_AD_B2C_USER_FLOW=B2C_1A_EPR_SignUpSignIn
+# The mock checks neither, but sign-in is disabled without them.
+AZURE_AD_B2C_CLIENT_ID=b2c-mock-waste-submit-reg-packaging-fe
+AZURE_AD_B2C_CLIENT_SECRET=mock-client-secret
+```
+
+The mock's certificate is signed by epr-local-environment's development root CA. `@defra/hapi-secure-context`
+rebuilds Node's trust store, dropping `NODE_EXTRA_CA_CERTS`, so pass the CA in as a `TRUSTSTORE_*` variable when you
+start the service. The path assumes epr-local-environment is cloned next to this repo; change it if yours is elsewhere:
+
+```bash
+TRUSTSTORE_EPR_LOCAL_ROOT_CA=$(base64 -i ../epr-local-environment/compose/certs/https/epr-local-root-ca.crt | tr -d '\n') npm run dev
+```
+
+Open <http://localhost:3000/report-packaging-data>. You are sent to the mock at `https://localhost:8443`, which lists
+the seeded users: pick any of them. Set `B2CMOCK_AUTO_SELECT_USER_ID` in epr-local-environment's `.env` to skip the
+picker.
 
 ## Backend APIs and service-to-service authentication
 
@@ -253,6 +288,26 @@ the [.github/example.dependabot.yml](.github/example.dependabot.yml) to `.github
 ### SonarCloud
 
 Instructions for setting up SonarCloud can be found in [sonar-project.properties](./sonar-project.properties).
+
+## Test Suite
+
+A test suite for this application exists within this repo:
+
+[waste-submit-journey-tests](https://github.com/DEFRA/waste-submit-journey-tests)
+
+It contains tests for:
+
+- functional
+- accessibility
+- security
+- cross-browser
+- api tests
+
+It can be run within CDP against an environment from here:
+
+[CDP Test Suite](https://portal.cdp-int.defra.cloud/test-suites/waste-submit-journey-tests)
+
+See the repo for various profiles that can be run to run different types of tests.
 
 ## Licence
 
