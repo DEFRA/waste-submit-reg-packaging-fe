@@ -13,9 +13,18 @@ on:
 jobs:
   # Builds the PR's code into an image and runs waste-submit-journey-tests against it in Docker Compose. The frontend
   # profile: the frontend journeys through OWASP ZAP, without the suite's checks of the backend API.
+  #
+  # Twice, once for each way of signing in: tenant proves sign-in through the AZDCUSPOC2 B2C test tenant; stub uses
+  # the Azure AD B2C stub in waste-submit-stubs, which adds the checks of bad ID tokens a real tenant can't send.
+  # See the journey tests' README, Against the B2C stub.
   journey-tests:
-    name: Run Journey Tests
+    name: Run Journey Tests (${{ matrix.b2c }})
     runs-on: ubuntu-latest
+    strategy:
+      # Each run checks something the other can't, so one failing doesn't stop the other.
+      fail-fast: false
+      matrix:
+        b2c: [tenant, stub]
     permissions:
       contents: read
       id-token: write # the action's Docker Hub login assumes this repo's CDP build role
@@ -61,14 +70,16 @@ jobs:
           repository: DEFRA/waste-submit-journey-tests
           ref: ${{ steps.journey-tests.outputs.sha }}
 
-      # Every page needs sign-in, through the AZDCUSPOC2 B2C test tenant. See the journey tests' README, Signing in.
+      # Every page needs sign-in: through the B2C test tenant, or the B2C stub (matrix.b2c). See the journey tests'
+      # README, Signing in.
       - name: Run the journey tests
         uses: ./run-journey-tests
         with:
           journey-tests-ref: ${{ steps.journey-tests.outputs.sha }}
           waste-submit-reg-packaging-fe: ${{ github.sha }}
           profile: frontend
-          # A composite action can't read secrets, so they go in as inputs.
+          b2c: ${{ matrix.b2c }}
+          # A composite action can't read secrets, so they go in as inputs. The stub doesn't use them.
           b2c-client-secret: ${{ secrets.WASTE_SUBMIT_REG_PACKAGING_FE_B2C_CLIENT_SECRET }}
           user-email: ${{ secrets.EPR_USER_EMAIL }}
           user-password: ${{ secrets.EPR_USER_PASSWORD }}
