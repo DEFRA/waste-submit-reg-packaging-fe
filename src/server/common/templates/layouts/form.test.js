@@ -45,18 +45,21 @@ describe('Form layout caption', () => {
   test.each([
     '/test/form-without-caption',
     '/test/form-legend-without-caption'
-  ])('Should not render a caption on %s when none is provided', async (path) => {
-    const { result, statusCode } = await server.inject({
-      method: 'GET',
-      url: path,
-      headers: authHeaders
-    })
+  ])(
+    'Should not render a caption on %s when none is provided',
+    async (path) => {
+      const { result, statusCode } = await server.inject({
+        method: 'GET',
+        url: path,
+        headers: authHeaders
+      })
 
-    expect(statusCode).toBe(statusCodes.ok)
+      expect(statusCode).toBe(statusCodes.ok)
 
-    const $ = load(result)
+      const $ = load(result)
 
-    expect($('[class*="govuk-caption-"]')).toHaveLength(0)
-    expect($('[data-testid="app-heading-caption"]')).toHaveLength(0)
-  })
+      expect($('[class*="govuk-caption-"]')).toHaveLength(0)
+      expect($('[data-testid="app-heading-caption"]')).toHaveLength(0)
+    }
+  )
 })

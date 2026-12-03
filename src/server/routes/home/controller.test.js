@@ -34,20 +34,14 @@ describe('#homeController', () => {
     })
 
     expect(result).toEqual(expect.stringContaining('Home |'))
-    expect(result).toEqual(
-      expect.stringContaining('Report packaging data')
-    )
+    expect(result).toEqual(expect.stringContaining('Report packaging data'))
     expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
     expect(result).toEqual(expect.stringContaining('Beta'))
     expect(result).toEqual(expect.stringContaining('href="/about"'))
     expect(result).toEqual(
-      expect.stringContaining(
-        'govuk-service-navigation__item--active'
-      )
+      expect.stringContaining('govuk-service-navigation__item--active')
     )
-    expect(result).toEqual(
-      expect.stringContaining('aria-current="page"')
-    )
+    expect(result).toEqual(expect.stringContaining('aria-current="page"'))
     expect(result).toMatch(
       /govuk-service-navigation__item--active[\s\S]*aria-current="page"[\s\S]*>[\s\S]*Home/
     )

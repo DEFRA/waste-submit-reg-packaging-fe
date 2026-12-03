@@ -38,27 +38,19 @@ describe('Shared service header', () => {
       })
 
       expect(responseStatus).toBe(statusCode)
-      expect(result).toEqual(
-        expect.stringContaining(config.get('serviceName'))
-      )
+      expect(result).toEqual(expect.stringContaining(config.get('serviceName')))
       expect(result).toEqual(
         expect.stringContaining('data-module="govuk-service-navigation"')
       )
-      expect(result).toMatch(
-        /href="\/"[^>]*>[\s\S]*?Home[\s\S]*?<\/a>/
-      )
-      expect(result).toMatch(
-        /href="\/about"[^>]*>[\s\S]*?About[\s\S]*?<\/a>/
-      )
+      expect(result).toMatch(/href="\/"[^>]*>[\s\S]*?Home[\s\S]*?<\/a>/)
+      expect(result).toMatch(/href="\/about"[^>]*>[\s\S]*?About[\s\S]*?<\/a>/)
       expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
       expect(result).toEqual(expect.stringContaining('Beta'))
       expect(result).toEqual(
         expect.stringContaining('govuk-language-navigation')
       )
       expect(result).toEqual(
-        expect.stringContaining(
-          'govuk-service-navigation__inlining-container'
-        )
+        expect.stringContaining('govuk-service-navigation__inlining-container')
       )
     }
   )

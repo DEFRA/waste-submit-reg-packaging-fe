@@ -44,7 +44,9 @@ describe('Header account links', () => {
     )
     expect(result).toEqual(expect.stringContaining('href="/sign-out"'))
     expect(result).toEqual(
-      expect.stringContaining('href="http://manage-waste-account.defra.gov.uk/"')
+      expect.stringContaining(
+        'href="http://manage-waste-account.defra.gov.uk/"'
+      )
     )
     expect(result).toEqual(expect.stringContaining('Sign out'))
     expect(result).not.toEqual(expect.stringContaining('GOV.UK One Login'))
