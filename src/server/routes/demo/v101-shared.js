@@ -13,6 +13,6 @@ export function v101BaseContext(request) {
     caption: v101PeriodCaption,
     periodLabel: v101PeriodLabel,
     homePageTitle: v101HomeTitle,
-    homePageHref: v101Path(request, 'report-packaging')
+    homePageHref: v101Path(request, 'producer-dashboard')
   }
 }

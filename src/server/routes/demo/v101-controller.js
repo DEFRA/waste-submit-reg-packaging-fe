@@ -21,7 +21,6 @@ function getHandler(template, contextFn) {
 
 export const v101PageSlugs = [
   'producer-dashboard',
-  'report-packaging',
   'start',
   'confirm-period',
   'packaging-report-upload',
@@ -56,22 +55,7 @@ export const v101ProducerDashboardController = getHandler(
   'demo/v101-producer-dashboard',
   (request) => ({
     pageTitle: 'Report packaging data',
-    startHref: v101Path(request, 'start'),
-    reportPackagingHref: v101Path(request, 'report-packaging')
-  })
-)
-
-export const v101ReportPackagingController = getHandler(
-  'demo/v101-report-packaging',
-  (request) => ({
-    pageTitle: 'Report packaging data',
-    showBreadcrumbs: true,
-    breadcrumbs: [
-      { text: 'Waste & Circular Economy', href: '#' },
-      { text: 'EPR for packaging' }
-    ],
-    startHref: v101Path(request, 'start'),
-    historyHref: v101Path(request, 'history')
+    startHref: v101Path(request, 'start')
   })
 )
 
@@ -363,8 +347,7 @@ export const v101HistoryController = getHandler(
   (request) => ({
     pageTitle: 'Packaging data submission history',
     showBackLink: true,
-    backLinkHref: v101Path(request, 'report-packaging'),
-    reportPackagingHref: v101Path(request, 'report-packaging')
+    backLinkHref: v101Path(request, 'producer-dashboard')
   })
 )
 
@@ -384,7 +367,6 @@ export const v101EmailRejectedController = getHandler(
 
 export const v101ControllersBySlug = {
   'producer-dashboard': v101ProducerDashboardController,
-  'report-packaging': v101ReportPackagingController,
   start: v101StartController,
   'confirm-period': v101ConfirmPeriodController,
   'packaging-report-upload': v101PackagingReportUploadController,

@@ -30,7 +30,7 @@ Demo routes are prefixed with `/demo/v101-` and templates with `v101-`. Existing
 | Page-owned title                   | `headingMode: "none"` + h1 in `formContent`                             | Upload, warnings summary, error pages, panel confirmation                              |
 | Start button (not in form)         | `layouts/main.njk` + `govukButton` with `isStartButton` in `content`    | Start page                                                                             |
 | Spinner redirect                   | Hidden `#loading-redirect` + `v101-loading.js`                          | Checking packaging data file                                                           |
-| Breadcrumbs                        | `showBreadcrumbs`, `breadcrumbs` on landing                             | Optional on report-packaging landing                                                   |
+| Breadcrumbs                        | `showBreadcrumbs`, `breadcrumbs`                                        | Optional on hub pages                                                                  |
 
 ## Prototype features not ported (demo-only simplifications)
 
