@@ -13,9 +13,18 @@ on:
 jobs:
   # Builds the PR's code into an image and runs waste-submit-journey-tests against it in Docker Compose. The frontend
   # profile: the frontend journeys through OWASP ZAP, without the suite's checks of the backend API.
+  #
+  # Twice, once for each way of signing in: tenant proves sign-in through the AZDCUSPOC2 B2C test tenant; stub uses
+  # the Azure AD B2C stub in waste-submit-stubs, which adds the checks of bad ID tokens a real tenant can't send.
+  # See the journey tests' README, Against the B2C stub.
   journey-tests:
-    name: Run Journey Tests
+    name: Run Journey Tests (${{ matrix.b2c }})
     runs-on: ubuntu-latest
+    strategy:
+      # Each run checks something the other can't, so one failing doesn't stop the other.
+      fail-fast: false
+      matrix:
+        b2c: [tenant, stub]
     permissions:
       contents: read
       id-token: write # the action's Docker Hub login assumes this repo's CDP build role
@@ -26,13 +35,51 @@ jobs:
       - name: Build the PR's image
         run: docker build --tag defradigital/waste-submit-reg-packaging-fe:${{ github.sha }} .
 
-      # Every page needs sign-in, through the AZDCUSPOC2 B2C test tenant. See the journey tests' README, Signing in.
-      - name: Run the journey tests
-        uses: DEFRA/waste-submit-journey-tests/run-journey-tests@main
+      # A frontend change and its journey-test changes run together before either merges: when
+      # waste-submit-journey-tests has a branch with this PR's branch name, the tests and the action come from it,
+      # otherwise from main. Both are pinned to the commit found here, so they match if the branch moves during the run.
+      - name: Find the journey tests' branch
+        id: journey-tests
+        env:
+          BRANCH: ${{ github.head_ref }}
+          REPO: https://github.com/DEFRA/waste-submit-journey-tests.git
+        run: |
+          set +e
+          found=$(git ls-remote --exit-code --heads "$REPO" "refs/heads/$BRANCH")
+          status=$?
+          set -e
+          case "$status" in
+            0) ref="$BRANCH" ;;
+            2) ref=main ;;
+            *) echo "::error::Couldn't list the branches of waste-submit-journey-tests (git ls-remote exit $status)"; exit 1 ;;
+          esac
+          if [ "$ref" = main ]; then
+            found=$(git ls-remote --exit-code --heads "$REPO" refs/heads/main)
+          fi
+          sha=$(echo "$found" | cut -f1)
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "::notice::Journey tests from waste-submit-journey-tests $ref at ${sha:0:7}"
+
+      # Checked out over this repo, once the image is built, into the folder where the action checks out the tests.
+      # The action's checkout of the same commit then keeps the files, so its action.yml is still there for its post
+      # steps (in another folder, the action's checkout would delete it first).
+      - name: Check out the journey tests' action
+        uses: actions/checkout@v7
         with:
+          repository: DEFRA/waste-submit-journey-tests
+          ref: ${{ steps.journey-tests.outputs.sha }}
+
+      # Every page needs sign-in: through the B2C test tenant, or the B2C stub (matrix.b2c). See the journey tests'
+      # README, Signing in.
+      - name: Run the journey tests
+        uses: ./run-journey-tests
+        with:
+          journey-tests-ref: ${{ steps.journey-tests.outputs.sha }}
           waste-submit-reg-packaging-fe: ${{ github.sha }}
           profile: frontend
-          # A composite action can't read secrets, so they go in as inputs.
+          b2c: ${{ matrix.b2c }}
+          # A composite action can't read secrets, so they go in as inputs. The stub doesn't use them.
           b2c-client-secret: ${{ secrets.WASTE_SUBMIT_REG_PACKAGING_FE_B2C_CLIENT_SECRET }}
           user-email: ${{ secrets.EPR_USER_EMAIL }}
           user-password: ${{ secrets.EPR_USER_PASSWORD }}

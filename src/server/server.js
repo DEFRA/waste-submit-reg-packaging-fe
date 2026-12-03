@@ -49,7 +49,9 @@ export async function createServer({ authPlugin = azureAdB2cAuth } = {}) {
           includeSubDomains: true,
           preload: false
         },
-        xss: 'enabled',
+        // 0 turns off the old browsers' XSS filter, which could itself be used for attacks; the CSP protects instead.
+        xss: 'disabled',
+        referrer: 'strict-origin-when-cross-origin',
         noSniff: true,
         xframe: true
       }

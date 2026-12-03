@@ -193,9 +193,45 @@ describe('Sign-in, with Azure AD B2C configured', () => {
       client_id: 'test-client-id',
       response_type: 'code',
       redirect_uri: 'http://localhost:3000/signin-oidc',
-      scope: 'openid profile offline_access'
+      scope: 'openid profile offline_access',
+      code_challenge_method: 'S256'
     })
+    // A SHA-256 hash, base64url-encoded: 43 characters.
+    expect(location.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/)
   })
+
+  test('Should put the proxy’s path prefix in the redirect URI', async () => {
+    const response = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc',
+      headers: {
+        host: 'localhost:3000',
+        'x-forwarded-prefix': '/submit-packaging'
+      }
+    })
+
+    const location = new URL(response.headers.location)
+    expect(location.searchParams.get('redirect_uri')).toBe(
+      'http://localhost:3000/submit-packaging/signin-oidc'
+    )
+  })
+
+  test.each(['access_denied', 'server_error', 'invalid_request'])(
+    'Should show an error, when B2C returns %s',
+    async (error) => {
+      const response = await server.inject({
+        method: 'GET',
+        url: `/signin-oidc?error=${error}&error_description=Something+went+wrong`,
+        headers: { host: 'localhost:3000' }
+      })
+
+      expect(response.statusCode).toBe(statusCodes.unauthorized)
+      expect(response.headers.location).toBeUndefined()
+      expect(response.result).toContain(
+        'Sorry, there is a problem signing you in'
+      )
+    }
+  )
 
   test('Should sign out of B2C and return to this service', async () => {
     const response = await server.inject({

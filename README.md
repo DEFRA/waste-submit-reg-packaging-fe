@@ -93,7 +93,9 @@ session here and then at B2C, which returns the user to this service's home page
 
 The B2C app registration needs this service's public `/signin-oidc` URL as a redirect URI, for example
 `https://localhost:8018/signin-oidc` for the epr-local-environment HTTPS proxy, or `http://localhost:3000/signin-oidc`
-for `npm run dev`. The host comes from the request's `Host` header.
+for `npm run dev`. The host comes from the request's `Host` header. Behind a reverse proxy that serves this service
+under a path prefix and sends it in `X-Forwarded-Prefix`, the redirect URI includes the prefix, for example
+`https://<host>/submit-packaging/signin-oidc`, and sign-out returns the user to `https://<host>/submit-packaging/`.
 
 Until the five `AZURE_AD_B2C_*` settings are set, the service starts and `/health` responds, but sign-in shows an
 error page and logs that B2C is not configured.

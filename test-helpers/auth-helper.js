@@ -1,5 +1,5 @@
 import { createServer } from '#/server/server.js'
-import { AZURE_AD_B2C_AUTH_STRATEGY } from '#/server/plugins/azure-ad-b2c-auth.js'
+import { AZURE_AD_B2C_AUTH_STRATEGY } from '#/server/auth/azure-ad-b2c.js'
 
 /**
  * Stands in for Azure AD B2C: requesting /signin-oidc signs in a mock user straight away.
