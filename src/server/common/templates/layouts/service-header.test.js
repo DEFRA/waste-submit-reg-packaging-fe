@@ -52,6 +52,9 @@ describe('Shared service header', () => {
       expect(result).toEqual(
         expect.stringContaining('govuk-service-navigation__inlining-container')
       )
+      expect(result).toMatch(
+        /<footer class="govuk-template__footer"[^>]*>[\s\S]*class="govuk-footer/
+      )
     }
   )
 })
