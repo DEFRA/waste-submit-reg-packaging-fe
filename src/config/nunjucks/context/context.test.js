@@ -76,23 +76,11 @@ describe('context and cache', () => {
           ],
           serviceName: 'Report packaging data',
           serviceUrl: '/',
-          homeUrl: '/',
           cookiesHref: '/cookies',
           manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
           signOutHref: '/sign-out',
-          isAuthenticated: false,
-          isDevelopment: false,
           isSignedIn: false
         })
-      })
-
-      test('Should mark the user as signed in when the request is authenticated', () => {
-        expect(
-          contextImport.context({
-            path: '/',
-            auth: { isAuthenticated: true }
-          }).isAuthenticated
-        ).toBe(true)
       })
 
       test('Should mark the user as signed in when the session has credentials', () => {
@@ -136,7 +124,6 @@ describe('context and cache', () => {
           expect(prefixedResult).toMatchObject({
             assetPath: '/submit-packaging/public/assets',
             serviceUrl: '/submit-packaging/',
-            homeUrl: '/submit-packaging/',
             cookiesHref: '/submit-packaging/cookies',
             signOutHref: '/submit-packaging/sign-out',
             navigation: [
@@ -225,12 +212,9 @@ describe('context and cache', () => {
           ],
           serviceName: 'Report packaging data',
           serviceUrl: '/',
-          homeUrl: '/',
           cookiesHref: '/cookies',
           manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
           signOutHref: '/sign-out',
-          isAuthenticated: false,
-          isDevelopment: false,
           isSignedIn: false
         })
       })
