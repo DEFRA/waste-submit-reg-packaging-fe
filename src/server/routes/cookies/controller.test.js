@@ -52,6 +52,15 @@ describe('Cookies route', () => {
     expect(response.statusCode).toBe(200)
   })
 
+  test.each([
+    '/cookies?lang=cy',
+    '/cookies?utm_source=newsletter&updated=true'
+  ])('GET %s returns 200: other query parameters are allowed', async (url) => {
+    const res = await server.inject({ method: 'GET', url })
+
+    expect(res.statusCode).toBe(200)
+  })
+
   test('GET /cookies renders cookie policy page', async () => {
     const response = await server.inject({ method: 'GET', url: '/cookies' })
 

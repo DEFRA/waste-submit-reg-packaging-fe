@@ -2,13 +2,14 @@ import Joi from 'joi'
 import { config } from '#/config/config.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 import { updatePolicy } from '#/server/common/helpers/cookie-policy-manager.js'
+import { pageQuery } from '#/server/common/helpers/validation/page-parameters.js'
 
 export const cookiePolicyController = {
   method: 'GET',
   path: '/cookies',
   options: {
     validate: {
-      query: Joi.object({
+      query: pageQuery({
         updated: Joi.boolean().default(false)
       })
     }

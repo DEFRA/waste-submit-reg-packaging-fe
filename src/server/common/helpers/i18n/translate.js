@@ -59,6 +59,16 @@ export function translate(locale, key, params = {}) {
 }
 
 /**
+ * Whether there is text for a key. `translate` returns the key itself when there is none, which
+ * suits a missed label but not a heading built from a value in the URL: check this first.
+ *
+ * @param {string} key - dotted, for example `reportPackagingData.periods.2026-H1`
+ */
+export function hasTranslation(key) {
+  return typeof getNestedValue(loadDictionary(DEFAULT_LOCALE), key) === 'string'
+}
+
+/**
  * A translate function for one page's keys.
  *
  * @param {string} locale

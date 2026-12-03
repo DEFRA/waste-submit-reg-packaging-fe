@@ -6,6 +6,7 @@ import { router } from './plugins/router.js'
 import { config } from '#/config/config.js'
 import { pulse } from './plugins/pulse.js'
 import { catchAll } from './common/helpers/errors.js'
+import { pageParameterFailAction } from './common/helpers/validation/page-parameters.js'
 import { nunjucksConfig } from '#/config/nunjucks/nunjucks.js'
 import { requestTracing } from './plugins/request-tracing.js'
 import { requestLogger } from './plugins/request-logger.js'
@@ -35,7 +36,9 @@ export async function createServer({ authPlugin = azureAdB2cAuth } = {}) {
       validate: {
         options: {
           abortEarly: false
-        }
+        },
+        // A bad query or path parameter is "Page not found" on every page.
+        failAction: pageParameterFailAction
       },
       files: {
         relativeTo: path.resolve(config.get('root'), '.public')

@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 
+import { ApiError } from '#/server/services/base/api-error.js'
 import { catchAll } from './errors.js'
 import { createServer } from '../../server.js'
 import { statusCodes } from '../constants/status-codes.js'
@@ -108,6 +109,105 @@ describe('#catchAll', () => {
       message: 'Something went wrong'
     })
     expect(mockToolkitCode).toHaveBeenCalledWith(statusCodes.imATeapot)
+  })
+
+  /** As hapi presents an ApiError that no handler caught: the same error, made a 500. */
+  const uncaughtApiError = (details) => ({
+    response: Object.assign(
+      new ApiError('test-api request to /things failed', {
+        serviceName: 'test-api',
+        path: '/things',
+        ...details
+      }),
+      { isBoom: true, output: { statusCode: statusCodes.internalServerError } }
+    ),
+    logger: { error: mockErrorLogger }
+  })
+
+  test.each([
+    ['cannot be reached', { cause: new TypeError('fetch failed') }],
+    ['times out', { cause: new DOMException('timed out', 'TimeoutError') }],
+    ['fails', { status: 502 }]
+  ])(
+    'Should provide the service problem page when the backend %s',
+    (_, details) => {
+      catchAll(uncaughtApiError(details), mockToolkit)
+
+      const message =
+        'Sorry, there is a problem with the service. Try again later.'
+      expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
+        pageTitle: message,
+        heading: statusCodes.serviceUnavailable,
+        message
+      })
+      expect(mockToolkitCode).toHaveBeenCalledWith(
+        statusCodes.serviceUnavailable
+      )
+    }
+  )
+
+  test.each([
+    ['refuses our API key', { status: 401 }],
+    ['rejects the request', { status: 400, errorCode: 'invalid-request' }],
+    ['sends a response we cannot use', {}]
+  ])(
+    'Should provide the "Something went wrong" page when the backend %s',
+    (_, details) => {
+      catchAll(uncaughtApiError(details), mockToolkit)
+
+      expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
+        pageTitle: 'Something went wrong',
+        heading: statusCodes.internalServerError,
+        message: 'Something went wrong'
+      })
+      expect(mockToolkitCode).toHaveBeenCalledWith(
+        statusCodes.internalServerError
+      )
+    }
+  )
+
+  test('Should log a failed backend call once, with its path, status and errorCode', () => {
+    mockErrorLogger.mockClear()
+
+    catchAll(
+      uncaughtApiError({
+        status: 409,
+        errorCode: 'packaging.step_not_available'
+      }),
+      mockToolkit
+    )
+
+    expect(mockErrorLogger).toHaveBeenCalledTimes(1)
+    expect(mockErrorLogger).toHaveBeenCalledWith(
+      {
+        error: {
+          message: 'test-api request to /things failed',
+          type: 'ApiError',
+          code: 'packaging.step_not_available'
+        }
+      },
+      'Backend test-api request to /things failed'
+    )
+  })
+
+  test('Should log the cause of a backend call that could not be made', () => {
+    mockErrorLogger.mockClear()
+    const cause = Object.assign(new TypeError('fetch failed'), {
+      code: 'ECONNREFUSED'
+    })
+
+    catchAll(uncaughtApiError({ cause }), mockToolkit)
+
+    expect(mockErrorLogger).toHaveBeenCalledWith(
+      {
+        error: {
+          message: 'test-api request to /things failed: fetch failed',
+          type: 'TypeError',
+          code: 'ECONNREFUSED'
+        }
+      },
+      'Backend test-api request to /things failed'
+    )
   })
 
   test('Should provide expected "Something went wrong" page and log error for internalServerError', () => {

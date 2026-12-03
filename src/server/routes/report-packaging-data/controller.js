@@ -1,5 +1,3 @@
-import Boom from '@hapi/boom'
-
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
 import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
 import { pageI18n, translate } from '#/server/common/helpers/i18n/translate.js'
@@ -57,14 +55,13 @@ export const reportPackagingDataController = {
 /**
  * The journey's start page: guidance to read before reporting packaging data for the chosen
  * period. It sets the journey's data collection period. The page can be shown in Welsh.
+ *
+ * The route has already checked the period (`requireOpenDataPeriod`, in index.js): a request only
+ * gets here for a period this user can report for now.
  */
 export const reportPackagingDataStartController = {
   handler(request, h) {
-    const period = findDataCollectionPeriod(request.query.period)
-
-    if (!period) {
-      throw Boom.notFound('Unknown data collection period')
-    }
+    const period = request.pre.dataPeriod
 
     // Showing the page again for the same period, for example to change language, keeps the
     // journey's other answers. Choosing a different period starts the journey afresh.
@@ -81,7 +78,7 @@ export const reportPackagingDataStartController = {
       htmlLang: locale,
       pageTitle: t('pageTitle'),
       heading: t('heading'),
-      caption: translate(locale, `reportPackagingData.periods.${period.id}`),
+      caption: translate(locale, period.textKey),
       breadcrumbs: [
         {
           text: t('breadcrumbPackagingEpr'),

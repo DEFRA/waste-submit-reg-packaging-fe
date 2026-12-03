@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { pageI18n, translate } from './translate.js'
+import { hasTranslation, pageI18n, translate } from './translate.js'
 
 const localesPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -75,6 +75,20 @@ describe('#pageI18n', () => {
     const t = pageI18n('cy', 'reportPackagingData.start')
 
     expect(t('beforeYouStart')).toBe('Cyn ichi ddechrau')
+  })
+})
+
+describe('#hasTranslation', () => {
+  test('Should be true for a key that has text', () => {
+    expect(hasTranslation('reportPackagingData.periods.2026-H1')).toBe(true)
+  })
+
+  test.each([
+    ['a key that is not there', 'reportPackagingData.periods.2099-H1'],
+    ['a key that holds other keys', 'reportPackagingData.periods'],
+    ['a key off the prototype', 'reportPackagingData.constructor']
+  ])('Should be false for %s', (_, key) => {
+    expect(hasTranslation(key)).toBe(false)
   })
 })
 
