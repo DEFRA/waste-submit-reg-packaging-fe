@@ -13,14 +13,15 @@ English and its place on the page match exactly.
 
 ## Where the Welsh came from
 
-| Key                                                                                   | Source                                                                                                                    |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `common.*` (service name, navigation, skip link, Beta banner, language label, footer) | waste-obligations-frontend, `src/server/locales/cy.json` `common.*`: the same text in the same place in the page template |
-| `reportPackagingData.start.pageTitle`                                                 | epr-packaging-frontend, `FileUploadSubLanding.cy.resx` `report_packaging_data` (the same page in .NET)                    |
-| `reportPackagingData.start.heading`                                                   | as above                                                                                                                  |
-| `reportPackagingData.start.beforeYouStart`                                            | `FileUploadSubLanding.cy.resx` `before_you_start`                                                                         |
-| `reportPackagingData.start.readTheGuidanceOn`                                         | `FileUploadSubLanding.cy.resx` `read_the_guidance_on`                                                                     |
-| `reportPackagingData.start.startNow`                                                  | `FileUploadSubLanding.cy.resx` `start_now`                                                                                |
+| Key                                                                     | Source                                                                                                                                                |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `common.serviceName`                                                    | epr-packaging-frontend, `SharedResources.cy.resx` `application_title`: this service's name in .NET, also used in its cookie banner and privacy notice |
+| `common.*` (navigation, skip link, Beta banner, language label, footer) | waste-obligations-frontend, `src/server/locales/cy.json` `common.*`: the same text in the same place in the page template                             |
+| `reportPackagingData.start.pageTitle`                                   | epr-packaging-frontend, `FileUploadSubLanding.cy.resx` `report_packaging_data` (the same page in .NET)                                                |
+| `reportPackagingData.start.heading`                                     | as above                                                                                                                                              |
+| `reportPackagingData.start.beforeYouStart`                              | `FileUploadSubLanding.cy.resx` `before_you_start`                                                                                                     |
+| `reportPackagingData.start.readTheGuidanceOn`                           | `FileUploadSubLanding.cy.resx` `read_the_guidance_on`                                                                                                 |
+| `reportPackagingData.start.startNow`                                    | `FileUploadSubLanding.cy.resx` `start_now`                                                                                                            |
 
 ## Awaiting Welsh
 
@@ -32,10 +33,9 @@ These keys have `(welsh)` placeholders (SUB-437):
   doesn't match ours, which says "(opens in a new tab)"
 - `reportPackagingData.start.aiAssistant.*`
 
+The language toggle isn't translated: it names each language in its own language ("English", "Cymraeg") on every page,
+as GOV.UK advises.
+
 ## Not translated yet
 
-- The language toggle names each language in its own language ("English", "Cymraeg") in both languages, as GOV.UK
-  advises. waste-obligations-frontend shows "Saesneg" for English on Welsh pages.
-- The service name in the template is "Riportio data pecynwaith" (from waste-obligations-frontend), but the start
-  page's heading is "Rhoi gwybod am ddata pecynwaith" (from the .NET page). The translators should pick one.
 - Pages other than the start page are still English only: their text isn't in these files yet.

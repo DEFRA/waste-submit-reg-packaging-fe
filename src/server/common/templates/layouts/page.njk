@@ -92,8 +92,9 @@
   {{ pageTitle }} | {{ t(locale, "common.serviceName") }}
 {% endblock %}
 
-{# The Beta banner goes under the header, then the page's breadcrumbs. #}
-{% block beforeContent %}
+{# The Beta banner goes inside the <header>, straight after the service navigation, as the GOV.UK Design System
+   says: https://design-system.service.gov.uk/components/phase-banner/ #}
+{% block headerEnd %}
   {% set phaseBannerHtml %}
     {{ t(locale, "common.phaseBanner.lead") }} <a class="govuk-link" href="{{ feedbackUrl }}" rel="noreferrer noopener" target="_blank">{{ t(locale, "common.phaseBanner.feedbackLink") }}</a> {{ t(locale, "common.phaseBanner.leadAfterLink") }}
   {% endset %}
@@ -107,7 +108,10 @@
       "data-testid": "phase-banner"
     }
   }) }}
+{% endblock %}
 
+{# The page's breadcrumbs, under the header. #}
+{% block beforeContent %}
   {% if breadcrumbs.length > 1 %}
     {{ govukBreadcrumbs({
       items: breadcrumbs

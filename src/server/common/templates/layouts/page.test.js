@@ -60,6 +60,14 @@ describe('Page template', () => {
       expect(cymraeg.attr('href')).toBe('?lang=cy')
     })
 
+    test('Should show the Beta banner inside the header, straight after the service navigation', () => {
+      expect(
+        $(
+          'header.govuk-template__header .govuk-service-navigation + [data-testid="phase-banner"]'
+        )
+      ).toHaveLength(1)
+    })
+
     test('Should show the Beta banner with a link to the feedback survey', () => {
       const banner = $('[data-testid="phase-banner"]')
 
@@ -108,12 +116,12 @@ describe('Page template', () => {
     })
 
     test('Should show the shared parts of the page in Welsh', () => {
-      expect($('title').text()).toContain('| Riportio data pecynwaith')
+      expect($('title').text()).toContain('| Rhoi gwybod am ddata pecynwaith')
       expect($('.govuk-skip-link').text().trim()).toBe(
         'Neidio i’r prif gynnwys'
       )
       expect($('.govuk-service-navigation__service-name').text().trim()).toBe(
-        'Riportio data pecynwaith'
+        'Rhoi gwybod am ddata pecynwaith'
       )
       expect(
         $('.govuk-service-navigation__list a')
