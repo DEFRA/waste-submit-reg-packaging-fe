@@ -42,15 +42,15 @@ describe('Shared service header', () => {
       expect(result).toEqual(
         expect.stringContaining('data-module="govuk-service-navigation"')
       )
-      expect(result).toMatch(/href="\/"[^>]*>[\s\S]*?Home[\s\S]*?<\/a>/)
-      expect(result).toMatch(/href="\/about"[^>]*>[\s\S]*?About[\s\S]*?<\/a>/)
+      expect(result).toMatch(
+        /href="\/report-packaging-data"[^>]*>[\s\S]*?Home[\s\S]*?<\/a>/
+      )
+      expect(result).toContain(config.get('manageAccountUrl'))
+      expect(result).toEqual(expect.stringContaining('Manage account'))
       expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
       expect(result).toEqual(expect.stringContaining('Beta'))
-      expect(result).toEqual(
+      expect(result).not.toEqual(
         expect.stringContaining('govuk-language-navigation')
-      )
-      expect(result).toEqual(
-        expect.stringContaining('govuk-service-navigation__inlining-container')
       )
       expect(result).toMatch(
         /<footer class="govuk-template__footer"[^>]*>[\s\S]*class="govuk-footer/

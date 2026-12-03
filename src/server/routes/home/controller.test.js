@@ -38,16 +38,18 @@ describe('#homeController', () => {
     )
     expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
     expect(result).toEqual(expect.stringContaining('Beta'))
-    expect(result).toEqual(expect.stringContaining('href="/about"'))
     expect(result).toEqual(
-      expect.stringContaining('govuk-service-navigation__item--active')
+      expect.stringContaining('href="/report-packaging-data"')
     )
-    expect(result).toEqual(expect.stringContaining('aria-current="page"'))
-    expect(result).toMatch(
-      /govuk-service-navigation__item--active[\s\S]*aria-current="page"[\s\S]*>[\s\S]*Home/
+    expect(result).toEqual(expect.stringContaining('Manage account'))
+    expect(result).not.toEqual(
+      expect.stringContaining('govuk-service-navigation__item--active')
     )
     expect(result).not.toEqual(expect.stringContaining('govuk-breadcrumbs'))
     expect(result).not.toEqual(expect.stringContaining('govuk-back-link'))
+    expect(result).not.toEqual(
+      expect.stringContaining('govuk-language-navigation')
+    )
     expect(statusCode).toBe(statusCodes.ok)
 
     const headerStart = result.indexOf('<header class="govuk-template__header"')
@@ -56,16 +58,11 @@ describe('#homeController', () => {
     const serviceNavigation = result.indexOf(
       'data-module="govuk-service-navigation"'
     )
-    const languageNavigation = result.indexOf('govuk-language-navigation')
 
     expect(headerStart).toBeGreaterThan(-1)
     expect(phaseBanner).toBeGreaterThan(headerStart)
     expect(headerEnd).toBeGreaterThan(phaseBanner)
     expect(serviceNavigation).toBeGreaterThan(-1)
-    expect(languageNavigation).toBeGreaterThan(serviceNavigation)
-    expect(result).toEqual(
-      expect.stringContaining('govuk-service-navigation__inlining-container')
-    )
     expect(result).not.toEqual(expect.stringContaining('wce-language-toggle'))
   })
 

@@ -80,8 +80,12 @@ describe('#reportPackagingDataController', () => {
     expect(statusCode).toBe(statusCodes.ok)
 
     const $ = load(result)
-    expect($('title').text()).toMatch(/^\s*Report packaging data \|/)
+    expect($('head > title').text()).toBe(
+      'Report packaging data - Report packaging data - GOV.UK'
+    )
     expect($('h1').text().trim()).toBe('Report packaging data')
+    expect(result).toContain('govuk-phase-banner')
+    expect(result).toContain('Beta')
 
     const table = $('[data-testid="data-collection-periods"]')
     expect(
@@ -120,7 +124,7 @@ describe('#reportPackagingDataController', () => {
     )
   })
 
-  test('Should show Home, Manage account and Sign out in the service navigation', async () => {
+  test('Should show Home and Manage account in the service navigation, with Sign out in the header', async () => {
     const { result } = await server.inject({
       method: 'GET',
       url: '/report-packaging-data',
@@ -128,7 +132,7 @@ describe('#reportPackagingDataController', () => {
     })
 
     const $ = load(result)
-    const links = $('.govuk-service-navigation a')
+    const links = $('.govuk-service-navigation__item a')
       .map((_, a) => ({ text: $(a).text().trim(), href: $(a).attr('href') }))
       .get()
 
@@ -137,9 +141,10 @@ describe('#reportPackagingDataController', () => {
       {
         text: 'Manage account',
         href: 'http://manage-waste-account.defra.gov.uk/'
-      },
-      { text: 'Sign out', href: '/sign-out' }
+      }
     ])
+    expect($('.app-header__nav-link').text()).toContain('Sign out')
+    expect($('.app-header a[href="/sign-out"]').length).toBe(1)
   })
 
   test('Should prefix the links with the forwarded prefix', async () => {
@@ -225,7 +230,9 @@ describe('#reportPackagingDataStartController', () => {
 
     expect(statusCode).toBe(statusCodes.ok)
     expect($('html').attr('lang')).toBe('en')
-    expect($('title').text()).toMatch(/^\s*Report packaging data \|/)
+    expect($('head > title').text()).toBe(
+      'Report packaging data - Report packaging data - GOV.UK'
+    )
     expect($('[data-testid="app-heading-title"]').text().trim()).toBe(
       'Report packaging data'
     )
@@ -233,11 +240,12 @@ describe('#reportPackagingDataStartController', () => {
       'January to June 2026 (H1)'
     )
     expect(
-      $('[data-testid="app-heading"] > div')
+      $('[data-testid="app-heading"]')
         .children()
         .first()
         .is('[data-testid="app-heading-caption"]')
     ).toBe(true)
+    expect($('.govuk-phase-banner').length).toBe(1)
     expect(
       $('[data-testid="app-page-body"] h2')
         .map((_, h2) => $(h2).text().trim())
@@ -378,7 +386,9 @@ describe('#reportPackagingDataStartController', () => {
 
     expect(statusCode).toBe(statusCodes.ok)
     expect($('html').attr('lang')).toBe('cy')
-    expect($('title').text()).toMatch(/^\s*Rhoi gwybod am ddata pecynwaith \|/)
+    expect($('head > title').text()).toBe(
+      'Rhoi gwybod am ddata pecynwaith - Report packaging data - GOV.UK'
+    )
     expect($('[data-testid="app-heading-title"]').text().trim()).toBe(
       'Rhoi gwybod am ddata pecynwaith'
     )

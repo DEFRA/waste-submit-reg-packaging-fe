@@ -27,14 +27,14 @@ describe('#aboutController', () => {
     )
     expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
     expect(result).toEqual(expect.stringContaining('Beta'))
-    expect(result).toEqual(expect.stringContaining('govuk-language-navigation'))
+    expect(result).not.toEqual(
+      expect.stringContaining('govuk-language-navigation')
+    )
+    expect(result).toEqual(expect.stringContaining('govuk-breadcrumbs'))
     expect(result).toEqual(
-      expect.stringContaining('govuk-service-navigation__item--active')
+      expect.stringContaining('href="/report-packaging-data"')
     )
-    expect(result).toEqual(expect.stringContaining('aria-current="page"'))
-    expect(result).toMatch(
-      /govuk-service-navigation__item--active[\s\S]*aria-current="page"[\s\S]*>[\s\S]*About/
-    )
+    expect(result).toEqual(expect.stringContaining('Manage account'))
     expect(statusCode).toBe(statusCodes.ok)
   })
 })

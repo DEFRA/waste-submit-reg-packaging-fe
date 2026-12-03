@@ -2,23 +2,11 @@
 {% from "govuk/components/phase-banner/macro.njk" import govukPhaseBanner %}
 {% from "govuk/components/language-navigation/macro.njk" import govukLanguageNavigation %}
 
-{% set languageNavigationHtml %}
-  {{ govukLanguageNavigation({
-    items: [
-      {
-        text: "English",
-        lang: "en",
-        href: "#",
-        current: true
-      },
-      {
-        text: "Cymraeg",
-        lang: "cy",
-        href: "#"
-      }
-    ]
-  }) }}
-{% endset %}
+{% if languageNavigationItems %}
+  {% set languageNavigationHtml %}
+    {{ govukLanguageNavigation({ items: languageNavigationItems }) }}
+  {% endset %}
+{% endif %}
 
 {% block govukServiceNavigation %}
   {{ govukServiceNavigation({
@@ -30,7 +18,7 @@
         html: languageNavigationHtml,
         align: "inline"
       }
-    }
+    } if languageNavigationHtml else {}
   }) }}
 {% endblock %}
 
