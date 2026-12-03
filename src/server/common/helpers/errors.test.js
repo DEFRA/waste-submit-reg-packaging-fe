@@ -26,6 +26,11 @@ describe('#errors', () => {
     expect(result).toEqual(
       expect.stringContaining('Page not found | Report packaging data')
     )
+    expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
+    expect(result).toEqual(expect.stringContaining('Beta'))
+    expect(result).toEqual(
+      expect.stringContaining('govuk-language-navigation')
+    )
     expect(statusCode).toBe(statusCodes.notFound)
   })
 })

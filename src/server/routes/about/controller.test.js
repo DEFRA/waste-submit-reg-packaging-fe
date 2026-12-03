@@ -24,6 +24,14 @@ describe('#aboutController', () => {
 
     expect(result).toEqual(expect.stringContaining('About |'))
     expect(result).toEqual(
+      expect.stringContaining('Report packaging data')
+    )
+    expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
+    expect(result).toEqual(expect.stringContaining('Beta'))
+    expect(result).toEqual(
+      expect.stringContaining('govuk-language-navigation')
+    )
+    expect(result).toEqual(
       expect.stringContaining(
         'govuk-service-navigation__item--active'
       )
