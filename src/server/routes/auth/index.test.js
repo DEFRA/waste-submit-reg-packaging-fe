@@ -119,6 +119,29 @@ describe('Sign-in, with a mock identity provider', () => {
     expect(response.result).not.toContain('href="/sign-out"')
   })
 
+  test('Should keep the language chosen before signing out', async () => {
+    const authHeaders = await signIn(server)
+    await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=cy',
+      headers: authHeaders
+    })
+
+    const signedOut = await server.inject({
+      method: 'GET',
+      url: '/sign-out',
+      headers: authHeaders
+    })
+    const cookies = await server.inject({
+      method: 'GET',
+      url: '/cookies',
+      headers: cookieHeadersFromResponse(signedOut)
+    })
+
+    expect(cookies.payload).toContain('<html lang="cy"')
+    expect(cookies.payload).toContain('Mewngofnodi')
+  })
+
   test('Should sign the user out', async () => {
     const authHeaders = await signIn(server)
 

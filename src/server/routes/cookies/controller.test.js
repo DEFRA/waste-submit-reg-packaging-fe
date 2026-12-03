@@ -2,6 +2,7 @@ import { describe, beforeAll, afterAll, test, expect } from 'vitest'
 import { cookiesModel } from '#/server/routes/cookies/controller.js'
 import * as cheerio from 'cheerio'
 import { createServer } from '../../server.js'
+import { cookieHeadersFromResponse } from '#/test-helpers/auth-helper.js'
 import { config } from '#/config/config.js'
 
 describe('cookiesModel', () => {
@@ -64,7 +65,7 @@ describe('Cookies route', () => {
   })
 
   test.each(['lang=fr', 'lang=', 'lang=cy&lang=en'])(
-    'GET /cookies?%s shows the page in English',
+    'GET /cookies?%s shows the page in English without a language chosen earlier',
     async (query) => {
       const response = await server.inject({
         method: 'GET',
@@ -76,6 +77,23 @@ describe('Cookies route', () => {
       expect($('html').attr('lang')).toBe('en')
     }
   )
+
+  test('GET /cookies with an unsupported lang keeps the language chosen earlier', async () => {
+    const welsh = await server.inject({
+      method: 'GET',
+      url: '/cookies?lang=cy'
+    })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/cookies?lang=fr',
+      headers: cookieHeadersFromResponse(welsh)
+    })
+    const $ = cheerio.load(response.payload)
+
+    expect(response.statusCode).toBe(200)
+    expect($('html').attr('lang')).toBe('cy')
+  })
 
   test('GET /cookies renders cookie policy page', async () => {
     const response = await server.inject({ method: 'GET', url: '/cookies' })

@@ -10,8 +10,9 @@ export const cookiePolicyController = {
     validate: {
       query: Joi.object({
         updated: Joi.boolean().default(false),
-        // The language toggle adds ?lang. Any other value, including an empty or repeated one,
-        // shows the page in English, as on other pages, rather than rejecting the request.
+        // The language toggle adds ?lang. As on other pages, an unsupported, empty or repeated
+        // value is ignored rather than rejected: the page uses the language chosen earlier in the
+        // session, or English.
         lang: Joi.any()
       })
     }

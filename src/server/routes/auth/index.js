@@ -67,7 +67,13 @@ const signInController = {
 
 const signOutController = {
   handler(request, h) {
+    const locale = request.yar.get(USER_LOCALE_SESSION_KEY)
+
+    // End the session, keeping only the language, as sign-in does.
     request.yar.reset()
+    if (locale) {
+      request.yar.set(USER_LOCALE_SESSION_KEY, locale)
+    }
 
     // As with the sign-in redirect URI, TLS ends in front of the app, so the secure cookie
     // setting decides whether the URI B2C returns the user to is https.
