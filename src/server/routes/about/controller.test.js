@@ -23,6 +23,17 @@ describe('#aboutController', () => {
     })
 
     expect(result).toEqual(expect.stringContaining('About |'))
+    expect(result).toEqual(
+      expect.stringContaining(
+        'govuk-service-navigation__item--active'
+      )
+    )
+    expect(result).toEqual(
+      expect.stringContaining('aria-current="page"')
+    )
+    expect(result).toMatch(
+      /govuk-service-navigation__item--active[\s\S]*aria-current="page"[\s\S]*>[\s\S]*About/
+    )
     expect(statusCode).toBe(statusCodes.ok)
   })
 })
