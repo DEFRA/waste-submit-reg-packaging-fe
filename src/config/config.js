@@ -48,13 +48,7 @@ export const config = convict({
     env: 'SERVICE_NAME'
   },
   manageAccountUrl: {
-    doc: 'Where the Manage account link in the header goes',
-    format: String,
-    default: 'http://manage-waste-account.defra.gov.uk/',
-    env: 'MANAGE_ACCOUNT_URL'
-  },
-  manageAccountUrl: {
-    doc: 'Where the Manage account link in the service navigation goes',
+    doc: 'Where the Manage account link goes (header and service navigation)',
     format: String,
     default: 'http://manage-waste-account.defra.gov.uk/',
     env: 'MANAGE_ACCOUNT_URL'
