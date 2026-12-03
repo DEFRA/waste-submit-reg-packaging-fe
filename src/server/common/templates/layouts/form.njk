@@ -20,7 +20,7 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 
 {% set showBackLink = true if showBackLink is not defined else showBackLink %}
-{% set caption = caption | default("waste-submit-reg-packaging-fe") %}
+{% set caption = caption | default("") %}
 {# Large (l): form questions match caption + heading; do not use xl here #}
 {% set headingSize = headingSize | default("l") %}
 {% set buttonText = buttonText | default("Continue") %}
@@ -42,8 +42,10 @@
             size: headingSize
           }) }}
         {% elif headingMode == "legend" %}
-          <span class="govuk-caption-{{ headingSize }}"
-                data-testid="app-heading-caption">{{ caption }}</span>
+          {% if caption %}
+            <span class="govuk-caption-{{ headingSize }}"
+                  data-testid="app-heading-caption">{{ caption }}</span>
+          {% endif %}
         {% endif %}
 
         {% block formContent %}{% endblock %}
