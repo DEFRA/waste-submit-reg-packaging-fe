@@ -36,7 +36,8 @@ Demo routes are prefixed with `/demo/v101-` and templates with `v101-`. Existing
 
 - Session `data[...]` and setup toggles — replaced with static demo values from the controller (`?role=` on check-your-answers for approver vs basic team member).
 - Enhanced file upload (`javascript: true`, drag-and-drop) — standard `govukFileUpload` without JS enhancement.
-- `components/return-to-epr` and `app-task-list` — plain links and GOV.UK tag markup.
+- `components/return-to-epr` — plain “Return to …” link markup.
+- Task lists use GOV.UK Frontend `govukTaskList` (prototype migrated off deprecated `app-task-list`).
 - `ai-alert.njk` on error list — “How to fix” shown as body text.
 - Client `sessionStorage` scripts on start/landing.
 
