@@ -44,7 +44,7 @@ function createToolkit() {
 
 function expectSignInFailedPage(h) {
   expect(h.view).toHaveBeenCalledWith('error/index', {
-    pageTitle: signInFailedHeading,
+    pageTitle: `Error: ${signInFailedHeading}`,
     heading: signInFailedHeading,
     message: 'Try again later.'
   })

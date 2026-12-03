@@ -86,7 +86,7 @@ export const v101PackagingReportUploadController = {
     }
 
     return view(request, h, 'demo/v101-packaging-report-upload', {
-      pageTitle: 'Report your packaging data',
+      pageTitle: 'Upload packaging data',
       headingMode: 'none',
       backLinkHref: v101Path(request, 'start'),
       formAction: v101Path(request, 'packaging-report-upload')
@@ -111,7 +111,7 @@ export const v101CheckingPackagingDataFileController = getHandler(
 export const v101PackagingReportTemplateErrorController = getHandler(
   'demo/v101-packaging-report-template-error',
   (request) => ({
-    pageTitle: 'Check your packaging file',
+    pageTitle: 'Error: Check your packaging file',
     headingMode: 'none',
     showBackLink: false,
     formAction: v101Path(request, 'packaging-report-upload')
@@ -121,7 +121,7 @@ export const v101PackagingReportTemplateErrorController = getHandler(
 export const v101CheckPackagingDataErrorController = getHandler(
   'demo/v101-check-packaging-data-error',
   (request) => ({
-    pageTitle: 'Your file cannot be processed',
+    pageTitle: 'Error: File cannot be uploaded',
     headingMode: 'none',
     backLinkHref: v101Path(request, 'packaging-report-upload'),
     hasAdvisories: request.query.advisories !== 'none',
@@ -133,7 +133,7 @@ export const v101CheckPackagingDataErrorController = getHandler(
 export const v101CheckPackagingDataErrorListController = getHandler(
   'demo/v101-check-packaging-data-error-list',
   (request) => ({
-    pageTitle: 'Packaging data errors',
+    pageTitle: 'Error: Packaging data errors',
     headingMode: 'none',
     backLinkHref: v101Path(request, 'check-packaging-data-error'),
     errorListBackHref: v101Path(request, 'check-packaging-data-error')
@@ -162,7 +162,7 @@ export const v101SummaryOfUploadsController = {
     }
 
     return view(request, h, 'demo/v101-summary-of-uploads', {
-      pageTitle: 'Submit packaging data file',
+      pageTitle: 'Your file has warnings',
       headingMode: 'none',
       backLinkHref: v101Path(request, 'packaging-report-upload'),
       formAction: v101Path(request, 'summary-of-uploads')
@@ -181,9 +181,7 @@ export const v101CheckYourAnswersController = {
     }
 
     return view(request, h, 'demo/v101-check-your-answers', {
-      pageTitle: isBasicTeamMember
-        ? 'Ready for submission'
-        : 'Check and submit',
+      pageTitle: 'Check your upload',
       heading: 'Check your upload',
       backLinkHref: v101Path(request, 'summary-of-uploads'),
       formAction: v101Path(request, 'check-your-answers'),
@@ -198,7 +196,7 @@ export const v101CheckYourAnswersController = {
 export const v101UploadSuccessController = getHandler(
   'demo/v101-upload-success',
   (request) => ({
-    pageTitle: 'Packaging data submitted',
+    pageTitle: 'Packaging report submitted',
     headingMode: 'none',
     showBackLink: false
   })
@@ -207,7 +205,7 @@ export const v101UploadSuccessController = getHandler(
 export const v101FileNotSubmittedController = getHandler(
   'demo/v101-file-not-submitted',
   (request) => ({
-    pageTitle: 'File not submitted',
+    pageTitle: 'File not uploaded',
     heading: 'File not uploaded',
     showBackLink: false
   })
@@ -216,7 +214,7 @@ export const v101FileNotSubmittedController = getHandler(
 export const v101AwaitingApprovalController = getHandler(
   'demo/v101-awaiting-approval',
   () => ({
-    pageTitle: 'Awaiting approval',
+    pageTitle: 'Request for approval sent',
     headingMode: 'none',
     showBackLink: false
   })
@@ -225,7 +223,7 @@ export const v101AwaitingApprovalController = getHandler(
 export const v101AwaitingPaymentController = getHandler(
   'demo/v101-awaiting-payment',
   () => ({
-    pageTitle: 'Awaiting payment',
+    pageTitle: 'Packaging data submitted',
     headingMode: 'none',
     showBackLink: false
   })
@@ -234,7 +232,7 @@ export const v101AwaitingPaymentController = getHandler(
 export const v101ResubmissionTaskListController = getHandler(
   'demo/v101-resubmission-task-list',
   (request) => ({
-    pageTitle: 'Resubmit packaging data',
+    pageTitle: 'Continue your packaging data resubmission',
     resubFeeHref: v101Path(request, 'resubmission-fee'),
     resubSubmitHref: v101Path(request, 'resub-submit')
   })
@@ -336,7 +334,7 @@ export const v101ResubSubmittedController = getHandler(
 export const v101YouDoNotNeedToResubmitController = getHandler(
   'demo/v101-you-do-not-need-to-resubmit',
   () => ({
-    pageTitle: 'You do not need to resubmit',
+    pageTitle: 'You do not need to resubmit packaging data',
     headingMode: 'none',
     showBackLink: false
   })
@@ -345,7 +343,7 @@ export const v101YouDoNotNeedToResubmitController = getHandler(
 export const v101HistoryController = getHandler(
   'demo/v101-history',
   (request) => ({
-    pageTitle: 'Packaging data submission history',
+    pageTitle: 'Your history',
     showBackLink: true,
     backLinkHref: v101Path(request, 'producer-dashboard')
   })
@@ -354,14 +352,14 @@ export const v101HistoryController = getHandler(
 export const v101EmailAcceptedController = getHandler(
   'demo/v101-email-accepted',
   () => ({
-    pageTitle: 'Email — packaging data accepted'
+    pageTitle: "You've received an email"
   })
 )
 
 export const v101EmailRejectedController = getHandler(
   'demo/v101-email-rejected',
   () => ({
-    pageTitle: 'Email — packaging data rejected'
+    pageTitle: "You've received an email"
   })
 )
 
