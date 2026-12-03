@@ -1,4 +1,9 @@
-import { getLocale, USER_LOCALE_SESSION_KEY } from './get-locale.js'
+import {
+  getLocale,
+  getQueryLocale,
+  rememberQueryLocale,
+  USER_LOCALE_SESSION_KEY
+} from './get-locale.js'
 
 function createYar(initial = {}) {
   const store = new Map(Object.entries(initial))
@@ -11,18 +16,22 @@ function createYar(initial = {}) {
 }
 
 describe('#getLocale', () => {
-  test('Should use a supported lang query parameter and remember it', () => {
-    const yar = createYar()
-
-    expect(getLocale({ query: { lang: 'cy' }, yar })).toBe('cy')
-    expect(yar.store.get(USER_LOCALE_SESSION_KEY)).toBe('cy')
+  test('Should use a supported lang query parameter', () => {
+    expect(getLocale({ query: { lang: 'cy' }, yar: createYar() })).toBe('cy')
   })
 
-  test('Should remember English too, so later pages stay English', () => {
+  test('Should prefer the lang query parameter to the remembered language', () => {
     const yar = createYar({ [USER_LOCALE_SESSION_KEY]: 'cy' })
 
     expect(getLocale({ query: { lang: 'en' }, yar })).toBe('en')
-    expect(yar.store.get(USER_LOCALE_SESSION_KEY)).toBe('en')
+  })
+
+  test('Should not change the session, because it may already have been saved', () => {
+    const yar = createYar()
+
+    getLocale({ query: { lang: 'cy' }, yar })
+
+    expect(yar.store.has(USER_LOCALE_SESSION_KEY)).toBe(false)
   })
 
   test('Should use the remembered language when there is no lang query parameter', () => {
@@ -39,10 +48,7 @@ describe('#getLocale', () => {
   })
 
   test('Should default to English for an unsupported language', () => {
-    const yar = createYar()
-
-    expect(getLocale({ query: { lang: 'fr' }, yar })).toBe('en')
-    expect(yar.store.has(USER_LOCALE_SESSION_KEY)).toBe(false)
+    expect(getLocale({ query: { lang: 'fr' }, yar: createYar() })).toBe('en')
   })
 
   test('Should default to English when the session cannot be read', () => {
@@ -55,13 +61,51 @@ describe('#getLocale', () => {
     expect(getLocale({ query: {}, yar })).toBe('en')
   })
 
-  test('Should still use the lang query parameter when the session cannot be written', () => {
+  test('Should use the lang query parameter when the session cannot be read', () => {
     const yar = {
-      set: () => {
+      get: () => {
         throw new Error('Session not loaded')
       }
     }
 
     expect(getLocale({ query: { lang: 'cy' }, yar })).toBe('cy')
+  })
+})
+
+describe('#getQueryLocale', () => {
+  test('Should return a supported language', () => {
+    expect(getQueryLocale({ query: { lang: 'cy' } })).toBe('cy')
+  })
+
+  test('Should return null for an unsupported or missing language', () => {
+    expect(getQueryLocale({ query: { lang: 'fr' } })).toBeNull()
+    expect(getQueryLocale({ query: {} })).toBeNull()
+  })
+})
+
+describe('#rememberQueryLocale', () => {
+  test('Should remember a supported lang query parameter', () => {
+    const yar = createYar()
+
+    rememberQueryLocale({ query: { lang: 'cy' }, yar })
+
+    expect(yar.store.get(USER_LOCALE_SESSION_KEY)).toBe('cy')
+  })
+
+  test('Should remember English too, so later pages stay English', () => {
+    const yar = createYar({ [USER_LOCALE_SESSION_KEY]: 'cy' })
+
+    rememberQueryLocale({ query: { lang: 'en' }, yar })
+
+    expect(yar.store.get(USER_LOCALE_SESSION_KEY)).toBe('en')
+  })
+
+  test('Should not change the remembered language for an unsupported or missing one', () => {
+    const yar = createYar({ [USER_LOCALE_SESSION_KEY]: 'cy' })
+
+    rememberQueryLocale({ query: { lang: 'fr' }, yar })
+    rememberQueryLocale({ query: {}, yar })
+
+    expect(yar.store.get(USER_LOCALE_SESSION_KEY)).toBe('cy')
   })
 })

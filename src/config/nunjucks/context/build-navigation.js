@@ -5,25 +5,35 @@ import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-pre
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '#/server/plugins/require-auth.js'
 import { REPORT_PACKAGING_DATA_PATH } from '#/server/routes/report-packaging-data/paths.js'
 
-function isSignedIn(request) {
+const SIGNED_IN = 'signed-in'
+const SIGNED_OUT = 'signed-out'
+const UNKNOWN = 'unknown'
+
+function signInState(request) {
   try {
-    return Boolean(request?.yar?.get('credentials'))
+    return request.yar.get('credentials') ? SIGNED_IN : SIGNED_OUT
   } catch {
-    // Error pages can render before the session is loaded, when yar.get throws.
-    return false
+    // The session isn't loaded on some error pages, such as a 404 for an unknown URL, so we
+    // can't tell whether the user is signed in.
+    return UNKNOWN
   }
 }
 
 /**
- * The service navigation links, in the page's language. Signed out, there is only Sign in.
- * Signed in: Home, Manage account and Sign out. The same as waste-obligations-frontend.
+ * The service navigation links, in the page's language:
+ * - signed in: Home, Manage account and Sign out, as in waste-obligations-frontend
+ * - signed out: only Sign in
+ * - when the session can't be read: Home and Manage account, as on every page before. Not Sign
+ *   in, because signing in again starts a new session, which loses the journey's answers. And not
+ *   Sign out, which a signed-out user doesn't need.
  *
  * @param {import('@hapi/hapi').Request} request
  */
 export function buildNavigation(request) {
   const locale = getLocale(request)
+  const state = signInState(request)
 
-  if (!isSignedIn(request)) {
+  if (state === SIGNED_OUT) {
     return [
       {
         text: translate(locale, 'common.nav.signIn'),
@@ -32,7 +42,7 @@ export function buildNavigation(request) {
     ]
   }
 
-  return [
+  const links = [
     {
       text: translate(locale, 'common.nav.home'),
       href: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH),
@@ -41,10 +51,15 @@ export function buildNavigation(request) {
     {
       text: translate(locale, 'common.nav.manageAccount'),
       href: config.get('manageAccountUrl')
-    },
-    {
-      text: translate(locale, 'common.nav.signOut'),
-      href: withForwardedPrefix(request, SIGN_OUT_PATH)
     }
   ]
+
+  if (state === SIGNED_IN) {
+    links.push({
+      text: translate(locale, 'common.nav.signOut'),
+      href: withForwardedPrefix(request, SIGN_OUT_PATH)
+    })
+  }
+
+  return links
 }

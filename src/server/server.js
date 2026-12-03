@@ -18,6 +18,7 @@ import { cookieConsent } from '#/server/plugins/cookie-consent.js'
 import { csrf } from '#/server/plugins/csrf.js'
 import { azureAdB2cAuth } from '#/server/plugins/azure-ad-b2c-auth.js'
 import { requireAuth } from '#/server/plugins/require-auth.js'
+import { locale } from '#/server/plugins/locale.js'
 import { forwardedPrefixRedirects } from './plugins/forwarded-prefix-redirects.js'
 import { setupProxy } from './common/helpers/proxy/setup-proxy.js'
 
@@ -74,6 +75,7 @@ export async function createServer({ authPlugin = azureAdB2cAuth } = {}) {
     sessionCache,
     authPlugin,
     requireAuth,
+    locale,
     forwardedPrefixRedirects,
     nunjucksConfig,
     Scooter,

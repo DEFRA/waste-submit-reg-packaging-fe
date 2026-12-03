@@ -39,7 +39,8 @@ describe('context and cache', () => {
   })
 
   describe('#context', () => {
-    const mockRequest = { path: '/' }
+    // A signed-out user: the session is loaded, but has no credentials.
+    const mockRequest = { path: '/', yar: { get: () => undefined } }
 
     describe('When Vite manifest file read succeeds', () => {
       let contextImport
@@ -65,10 +66,9 @@ describe('context and cache', () => {
           breadcrumbs: [],
           getAssetPath: expect.any(Function),
           locale: 'en',
-          languageSwitcher: { en: '/?lang=en', cy: '/?lang=cy' },
+          languageSwitcher: { en: '?lang=en', cy: '?lang=cy' },
           feedbackUrl:
             'https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C',
-          // The request has no session, so it is signed out.
           navigation: [{ text: 'Sign in', href: '/signin-oidc' }],
           serviceName: 'waste-submit-reg-packaging-fe',
           serviceUrl: '/report-packaging-data'
@@ -96,7 +96,7 @@ describe('context and cache', () => {
 
         beforeEach(() => {
           prefixedResult = contextImport.context({
-            path: '/',
+            ...mockRequest,
             headers: { 'x-forwarded-prefix': '/submit-packaging' }
           })
         })
@@ -106,10 +106,6 @@ describe('context and cache', () => {
             assetPath: '/submit-packaging/public/assets',
             serviceUrl: '/submit-packaging/report-packaging-data',
             cookiesHref: '/submit-packaging/cookies',
-            languageSwitcher: {
-              en: '/submit-packaging/?lang=en',
-              cy: '/submit-packaging/?lang=cy'
-            },
             navigation: [{ href: '/submit-packaging/signin-oidc' }]
           })
         })
@@ -144,7 +140,8 @@ describe('context and cache', () => {
   })
 
   describe('#context cache', () => {
-    const mockRequest = { path: '/' }
+    // A signed-out user: the session is loaded, but has no credentials.
+    const mockRequest = { path: '/', yar: { get: () => undefined } }
     let contextResult
 
     describe('Vite manifest file cache', () => {
@@ -178,10 +175,9 @@ describe('context and cache', () => {
           breadcrumbs: [],
           getAssetPath: expect.any(Function),
           locale: 'en',
-          languageSwitcher: { en: '/?lang=en', cy: '/?lang=cy' },
+          languageSwitcher: { en: '?lang=en', cy: '?lang=cy' },
           feedbackUrl:
             'https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C',
-          // The request has no session, so it is signed out.
           navigation: [{ text: 'Sign in', href: '/signin-oidc' }],
           serviceName: 'waste-submit-reg-packaging-fe',
           serviceUrl: '/report-packaging-data'

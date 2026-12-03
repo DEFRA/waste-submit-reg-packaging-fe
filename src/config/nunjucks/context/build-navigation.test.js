@@ -53,14 +53,15 @@ describe('#buildNavigation', () => {
     ])
   })
 
-  test('Should show only Sign in when the session is unavailable', () => {
+  test('Should show Home and Manage account, but not Sign in or Sign out, when the session is unavailable', () => {
     const request = mockRequest()
     request.yar.get = () => {
       throw new Error('Session not loaded')
     }
 
-    expect(buildNavigation(request)).toEqual([
-      expect.objectContaining({ text: 'Sign in' })
+    expect(buildNavigation(request).map(({ text }) => text)).toEqual([
+      'Home',
+      'Manage account'
     ])
   })
 

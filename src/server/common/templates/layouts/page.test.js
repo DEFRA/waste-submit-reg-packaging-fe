@@ -57,7 +57,7 @@ describe('Page template', () => {
       const cymraeg = toggle.find('a.govuk-language-navigation__link')
       expect(cymraeg.text().trim()).toBe('Cymraeg')
       expect(cymraeg.attr('lang')).toBe('cy')
-      expect(cymraeg.attr('href')).toBe('/report-packaging-data?lang=cy')
+      expect(cymraeg.attr('href')).toBe('?lang=cy')
     })
 
     test('Should show the Beta banner with a link to the feedback survey', () => {
@@ -136,9 +136,7 @@ describe('Page template', () => {
 
       expect(toggle.attr('aria-label')).toBe('Iaith')
       expect(toggle.find('[aria-current="true"]').text().trim()).toBe('Cymraeg')
-      expect(toggle.find('a').attr('href')).toBe(
-        '/report-packaging-data?lang=en'
-      )
+      expect(toggle.find('a').attr('href')).toBe('?lang=en')
     })
   })
 
@@ -158,8 +156,63 @@ describe('Page template', () => {
     })
   })
 
+  describe('Remembering the language', () => {
+    let headers
+
+    beforeAll(async () => {
+      // A session of its own, so the language chosen here doesn't affect other tests.
+      headers = await signIn(server)
+    })
+
+    test('Should keep the language chosen with the toggle on later pages', async () => {
+      await getPage('/report-packaging-data?lang=cy', headers)
+
+      expect(
+        (await getPage('/report-packaging-data', headers))('html').attr('lang')
+      ).toBe('cy')
+      expect((await getPage('/about', headers))('html').attr('lang')).toBe('cy')
+    })
+
+    test('Should keep English once it is chosen again', async () => {
+      await getPage('/report-packaging-data?lang=cy', headers)
+      await getPage('/report-packaging-data?lang=en', headers)
+
+      expect(
+        (await getPage('/report-packaging-data', headers))('html').attr('lang')
+      ).toBe('en')
+    })
+  })
+
+  describe('On a 404 for an unknown URL', () => {
+    test('Should show Home and Manage account to a signed-in user, rather than Sign in', async () => {
+      const $ = await getPage('/no-such-page')
+
+      expect(
+        $('.govuk-service-navigation__list a')
+          .map((_, a) => $(a).text().trim())
+          .get()
+      ).toEqual(['Home', 'Manage account'])
+    })
+
+    test('Should keep the language toggle on the same site', async () => {
+      const { statusCode, result } = await server.inject({
+        method: 'GET',
+        url: '//evil.com',
+        headers: authHeaders
+      })
+      const $ = load(result)
+
+      expect(statusCode).toBe(404)
+      expect(
+        $('[data-testid="language-toggle"] [href]')
+          .map((_, a) => $(a).attr('href'))
+          .get()
+      ).toEqual(['?lang=cy'])
+    })
+  })
+
   describe('Behind a reverse proxy', () => {
-    test('Should prefix the service name and language links', async () => {
+    test('Should prefix the service name, and leave the language links relative to the page', async () => {
       const $ = await getPage('/report-packaging-data?lang=en', {
         ...authHeaders,
         'x-forwarded-prefix': '/submit-packaging'
@@ -169,7 +222,7 @@ describe('Page template', () => {
         '/submit-packaging/report-packaging-data'
       )
       expect($('[data-testid="language-toggle"] a').attr('href')).toBe(
-        '/submit-packaging/report-packaging-data?lang=cy'
+        '?lang=cy'
       )
     })
   })

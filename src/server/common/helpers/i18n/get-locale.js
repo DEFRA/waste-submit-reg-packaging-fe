@@ -6,12 +6,17 @@ import {
 
 export const USER_LOCALE_SESSION_KEY = 'locale'
 
-function persistUserLocale(request, locale) {
-  try {
-    request?.yar?.set?.(USER_LOCALE_SESSION_KEY, locale)
-  } catch {
-    // The session can be unavailable while an error page renders.
-  }
+/**
+ * The language asked for with a `lang` query parameter (`?lang=cy`, from the language toggle),
+ * or null if there isn't a supported one.
+ *
+ * @param {import('@hapi/hapi').Request} request
+ * @returns {'en' | 'cy' | null}
+ */
+export function getQueryLocale(request) {
+  const locale = normaliseLocale(request?.query?.lang)
+
+  return isSupportedLocale(locale) ? locale : null
 }
 
 function getStoredLocale(request) {
@@ -20,26 +25,34 @@ function getStoredLocale(request) {
 
     return isSupportedLocale(locale) ? locale : null
   } catch {
-    // The session can be unavailable while an error page renders.
+    // The session isn't loaded on some error pages, such as a 404 for an unknown URL.
     return null
   }
 }
 
 /**
- * The language to show the page in. A `lang` query parameter (`?lang=cy`, from the language
- * navigation) wins, and is remembered in the session for later pages. Otherwise the remembered
- * language, otherwise English.
+ * Remembers a language asked for with `?lang` in the session, for later pages.
+ *
+ * Call it before the handler runs (the locale plugin does): the session is saved before the page
+ * renders, so a language remembered while rendering is lost.
+ *
+ * @param {import('@hapi/hapi').Request} request
+ */
+export function rememberQueryLocale(request) {
+  const locale = getQueryLocale(request)
+
+  if (locale) {
+    request.yar.set(USER_LOCALE_SESSION_KEY, locale)
+  }
+}
+
+/**
+ * The language to show the page in. A `lang` query parameter wins, then the language remembered
+ * in the session, then English.
  *
  * @param {import('@hapi/hapi').Request} request
  * @returns {'en' | 'cy'}
  */
 export function getLocale(request) {
-  const queryLocale = normaliseLocale(request?.query?.lang)
-
-  if (isSupportedLocale(queryLocale)) {
-    persistUserLocale(request, queryLocale)
-    return queryLocale
-  }
-
-  return getStoredLocale(request) ?? DEFAULT_LOCALE
+  return getQueryLocale(request) ?? getStoredLocale(request) ?? DEFAULT_LOCALE
 }

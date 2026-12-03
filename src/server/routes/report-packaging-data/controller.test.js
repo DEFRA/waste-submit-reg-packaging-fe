@@ -292,7 +292,7 @@ describe('#reportPackagingDataStartController', () => {
       { text: 'English', href: undefined, lang: 'en' },
       {
         text: 'Cymraeg',
-        href: '/report-packaging-data/start?period=2026-H1&lang=cy',
+        href: '?period=2026-H1&lang=cy',
         lang: 'cy'
       }
     ])
@@ -330,7 +330,7 @@ describe('#reportPackagingDataStartController', () => {
       'Extended producer responsibility for packaging guidance (opens in a new tab) (welsh)'
     )
     expect($('.govuk-language-navigation__link').attr('href')).toBe(
-      '/report-packaging-data/start?period=2026-H1&lang=en'
+      '?period=2026-H1&lang=en'
     )
   })
 
@@ -359,8 +359,9 @@ describe('#reportPackagingDataStartController', () => {
     expect($('[data-testid="start-now"]').attr('href')).toBe(
       '/submit-packaging/report-packaging-data/confirm-period'
     )
+    // The language link is only a query string, so the browser keeps the prefixed path.
     expect($('.govuk-language-navigation__link').attr('href')).toBe(
-      '/submit-packaging/report-packaging-data/start?period=2026-H1&lang=cy'
+      '?period=2026-H1&lang=cy'
     )
     expect($('.govuk-breadcrumbs__link').attr('href')).toBe(
       '/submit-packaging/report-packaging-data'
