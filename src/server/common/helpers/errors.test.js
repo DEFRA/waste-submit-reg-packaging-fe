@@ -23,7 +23,7 @@ describe('#errors', () => {
     })
 
     expect(result).toEqual(
-      expect.stringContaining('Page not found | Report packaging data')
+      expect.stringContaining('Page not found - Report packaging data - GOV.UK')
     )
     expect(statusCode).toBe(statusCodes.notFound)
   })

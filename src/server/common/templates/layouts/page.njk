@@ -88,8 +88,9 @@
   }) }}
 {% endblock %}
 
+{# The same format as the .NET Report packaging data service: page title - service name - GOV.UK #}
 {% block pageTitle %}
-  {{ pageTitle }} | {{ t(locale, "common.serviceName") }}
+  {{ pageTitle }} - {{ t(locale, "common.serviceName") }} - GOV.UK
 {% endblock %}
 
 {# The Beta banner goes inside the <header>, straight after the service navigation, as the GOV.UK Design System
@@ -121,7 +122,8 @@
 
 {% block content %}{% endblock %}
 
-{% block footer %}
+{# govukFooter, not footer, so the template keeps its <footer class="govuk-template__footer"> landmark. #}
+{% block govukFooter %}
   {% set contentLicenceHtml %}
     {{ t(locale, "common.footer.allContent") }} <a class="govuk-footer__link" href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" rel="license">{{ t(locale, "common.footer.openGovernmentLicence") }}</a>{{ t(locale, "common.footer.exceptWhere") }}
   {% endset %}

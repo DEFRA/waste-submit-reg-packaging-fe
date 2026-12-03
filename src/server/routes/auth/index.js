@@ -6,6 +6,8 @@ import {
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '#/server/plugins/require-auth.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
+import { USER_LOCALE_SESSION_KEY } from '#/server/common/helpers/i18n/get-locale.js'
+import { REPORT_PACKAGING_DATA_PATH } from '#/server/routes/report-packaging-data/paths.js'
 
 const SIGN_IN_FAILED = 'Sorry, there is a problem signing you in'
 
@@ -45,12 +47,21 @@ const signInController = {
     }
 
     const returnUrl = request.yar.get('authReturnUrl')
+    const locale = request.yar.get(USER_LOCALE_SESSION_KEY)
 
-    // Start a new session, so one created before sign-in cannot be reused afterwards.
+    // Start a new session, so one created before sign-in cannot be reused afterwards. The
+    // language chosen before signing in carries over.
     request.yar.reset()
     request.yar.set('credentials', request.auth.credentials)
+    if (locale) {
+      request.yar.set(USER_LOCALE_SESSION_KEY, locale)
+    }
 
-    return h.redirect(isSafeRedirect(returnUrl) ? returnUrl : '/')
+    // Without a page to return to, for example after the navigation's Sign in link, go to the
+    // service's home page, which the navigation's Home link also goes to.
+    return h.redirect(
+      isSafeRedirect(returnUrl) ? returnUrl : REPORT_PACKAGING_DATA_PATH
+    )
   }
 }
 

@@ -63,16 +63,19 @@ describe('Cookies route', () => {
     expect($('html').attr('lang')).toBe('cy')
   })
 
-  test('GET /cookies shows an unsupported language in English', async () => {
-    const response = await server.inject({
-      method: 'GET',
-      url: '/cookies?lang=fr'
-    })
-    const $ = cheerio.load(response.payload)
+  test.each(['lang=fr', 'lang=', 'lang=cy&lang=en'])(
+    'GET /cookies?%s shows the page in English',
+    async (query) => {
+      const response = await server.inject({
+        method: 'GET',
+        url: `/cookies?${query}`
+      })
+      const $ = cheerio.load(response.payload)
 
-    expect(response.statusCode).toBe(200)
-    expect($('html').attr('lang')).toBe('en')
-  })
+      expect(response.statusCode).toBe(200)
+      expect($('html').attr('lang')).toBe('en')
+    }
+  )
 
   test('GET /cookies renders cookie policy page', async () => {
     const response = await server.inject({ method: 'GET', url: '/cookies' })

@@ -22,7 +22,9 @@ describe('#aboutController', () => {
       headers: authHeaders
     })
 
-    expect(result).toEqual(expect.stringContaining('About |'))
+    expect(result).toEqual(
+      expect.stringContaining('About - Report packaging data - GOV.UK')
+    )
     expect(statusCode).toBe(statusCodes.ok)
   })
 })

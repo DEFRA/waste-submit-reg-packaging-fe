@@ -39,6 +39,16 @@ describe('Page template', () => {
       expect($('header.govuk-template__header .govuk-header')).toHaveLength(1)
     })
 
+    test('Should keep the GOV.UK footer inside the template footer', () => {
+      expect($('footer.govuk-template__footer .govuk-footer')).toHaveLength(1)
+    })
+
+    test('Should title the page with its title, the service name and GOV.UK', () => {
+      expect($('head > title').text().trim()).toBe(
+        'Report packaging data - Report packaging data - GOV.UK'
+      )
+    })
+
     test('Should show the service name, linking to the service home page', () => {
       const serviceName = $('.govuk-service-navigation__service-name a')
 
@@ -116,7 +126,9 @@ describe('Page template', () => {
     })
 
     test('Should show the shared parts of the page in Welsh', () => {
-      expect($('title').text()).toContain('| Rhoi gwybod am ddata pecynwaith')
+      expect($('title').text()).toContain(
+        '- Rhoi gwybod am ddata pecynwaith - GOV.UK'
+      )
       expect($('.govuk-skip-link').text().trim()).toBe(
         'Neidio i’r prif gynnwys'
       )

@@ -33,7 +33,9 @@ describe('#homeController', () => {
       headers: authHeaders
     })
 
-    expect(result).toEqual(expect.stringContaining('Home |'))
+    expect(result).toEqual(
+      expect.stringContaining('Home - Report packaging data - GOV.UK')
+    )
     expect(statusCode).toBe(statusCodes.ok)
   })
 

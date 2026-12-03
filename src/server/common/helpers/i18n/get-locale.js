@@ -41,8 +41,15 @@ function getStoredLocale(request) {
 export function rememberQueryLocale(request) {
   const locale = getQueryLocale(request)
 
-  if (locale) {
+  if (!locale) {
+    return
+  }
+
+  try {
     request.yar.set(USER_LOCALE_SESSION_KEY, locale)
+  } catch {
+    // The session isn't loaded on routes that skip it (yar's plugins.yar.skip). The page still
+    // uses the language, but it isn't remembered.
   }
 }
 

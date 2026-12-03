@@ -100,6 +100,18 @@ describe('#rememberQueryLocale', () => {
     expect(yar.store.get(USER_LOCALE_SESSION_KEY)).toBe('en')
   })
 
+  test('Should not fail when the session is not loaded', () => {
+    const yar = {
+      set: () => {
+        throw new Error('Session not loaded')
+      }
+    }
+
+    expect(() =>
+      rememberQueryLocale({ query: { lang: 'cy' }, yar })
+    ).not.toThrow()
+  })
+
   test('Should not change the remembered language for an unsupported or missing one', () => {
     const yar = createYar({ [USER_LOCALE_SESSION_KEY]: 'cy' })
 

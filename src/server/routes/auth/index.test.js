@@ -28,11 +28,11 @@ describe('Sign-in, with a mock identity provider', () => {
     expect(response.headers.location).toBe('/signin-oidc')
   })
 
-  test('Should sign the user in and send them to the home page', async () => {
+  test('Should sign the user in and send them to the service home page', async () => {
     const response = await server.inject({ method: 'GET', url: '/signin-oidc' })
 
     expect(response.statusCode).toBe(found)
-    expect(response.headers.location).toBe('/')
+    expect(response.headers.location).toBe('/report-packaging-data')
 
     const about = await server.inject({
       method: 'GET',
@@ -56,6 +56,23 @@ describe('Sign-in, with a mock identity provider', () => {
     })
 
     expect(signedIn.headers.location).toBe('/about?section=2')
+  })
+
+  test('Should keep the language chosen before signing in', async () => {
+    const signedOut = await server.inject({
+      method: 'GET',
+      url: '/cookies?lang=cy'
+    })
+    const signedIn = await signIn(server, cookieHeadersFromResponse(signedOut))
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data',
+      headers: signedIn
+    })
+
+    expect(response.statusCode).toBe(statusCodes.ok)
+    expect(response.payload).toContain('<html lang="cy"')
   })
 
   test('Should start a new session when the user signs in', async () => {

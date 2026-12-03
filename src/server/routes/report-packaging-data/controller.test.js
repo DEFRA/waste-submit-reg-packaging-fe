@@ -32,7 +32,9 @@ describe('#reportPackagingDataController', () => {
     expect(statusCode).toBe(statusCodes.ok)
 
     const $ = load(result)
-    expect($('title').text()).toMatch(/^\s*Report packaging data \|/)
+    expect($('head > title').text()).toMatch(
+      /^\s*Report packaging data - Report packaging data - GOV\.UK\s*$/
+    )
     expect($('h1').text().trim()).toBe('Report packaging data')
 
     const table = $('[data-testid="data-collection-periods"]')
@@ -180,7 +182,9 @@ describe('#reportPackagingDataStartController', () => {
 
     expect(statusCode).toBe(statusCodes.ok)
     expect($('html').attr('lang')).toBe('en')
-    expect($('title').text()).toMatch(/^\s*Report packaging data \|/)
+    expect($('head > title').text()).toMatch(
+      /^\s*Report packaging data - Report packaging data - GOV\.UK\s*$/
+    )
     expect($('[data-testid="app-heading-title"]').text().trim()).toBe(
       'Report packaging data'
     )
@@ -306,7 +310,9 @@ describe('#reportPackagingDataStartController', () => {
 
     expect(statusCode).toBe(statusCodes.ok)
     expect($('html').attr('lang')).toBe('cy')
-    expect($('title').text()).toMatch(/^\s*Rhoi gwybod am ddata pecynwaith \|/)
+    expect($('head > title').text()).toMatch(
+      /^\s*Rhoi gwybod am ddata pecynwaith - Rhoi gwybod am ddata pecynwaith - GOV\.UK\s*$/
+    )
     expect($('[data-testid="app-heading-title"]').text().trim()).toBe(
       'Rhoi gwybod am ddata pecynwaith'
     )
