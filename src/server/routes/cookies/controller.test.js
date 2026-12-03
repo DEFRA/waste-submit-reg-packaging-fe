@@ -71,8 +71,9 @@ describe('Cookies route', () => {
     const response = await server.inject({ method: 'GET', url: '/cookies' })
     const $ = cheerio.load(response.payload)
 
-    expect($('title').text()).toContain('Cookies')
-    expect($('title').text()).toContain(config.get('serviceName'))
+    expect($('head > title').text()).toBe(
+      `Cookies - ${config.get('serviceName')} - GOV.UK`
+    )
   })
 
   test('GET /cookies uses the shared service header chrome', async () => {
