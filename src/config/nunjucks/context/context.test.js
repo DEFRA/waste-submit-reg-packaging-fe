@@ -56,12 +56,12 @@ describe('context and cache', () => {
       })
 
       test('Should provide expected context', () => {
+        expect(contextResult.backLinkHref).toBeUndefined()
         expect(contextResult).toMatchObject({
           assetPath: '/public/assets',
           breadcrumbs: [],
           showBreadcrumbs: false,
           backLinkText: 'Back',
-          backLinkHref: '#',
           getAssetPath: expect.any(Function),
           navigation: [
             {
@@ -205,12 +205,12 @@ describe('context and cache', () => {
       })
 
       test('Should provide expected context', () => {
+        expect(contextResult.backLinkHref).toBeUndefined()
         expect(contextResult).toMatchObject({
           assetPath: '/public/assets',
           breadcrumbs: [],
           showBreadcrumbs: false,
           backLinkText: 'Back',
-          backLinkHref: '#',
           getAssetPath: expect.any(Function),
           navigation: [
             {

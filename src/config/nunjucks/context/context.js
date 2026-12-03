@@ -56,8 +56,10 @@ export function context(request) {
     showBreadcrumbs: false,
     // Leave showBackLink unset. layouts/form.njk defaults it to true, and a
     // page sets false to hide the back link. page.njk treats an unset value as off.
+    // Do not default backLinkHref to "#": Design System examples use that as a
+    // placeholder only. Controllers pass the logical previous-step URL; without
+    // a real href, page.njk hides the back link.
     backLinkText: 'Back',
-    backLinkHref: '#',
     navigation: buildNavigation(request),
     isSignedIn: isSignedIn(request),
     getAssetPath(asset) {

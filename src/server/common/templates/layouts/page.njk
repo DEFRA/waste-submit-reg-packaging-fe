@@ -98,7 +98,8 @@
     {{ govukBreadcrumbs({
       items: breadcrumbs
     }) }}
-  {% elif showBackLink %}
+  {# Real previous-step URL only — never render href="#" as a default #}
+  {% elif showBackLink and backLinkHref and backLinkHref != "#" %}
     {{ govukBackLink({
       text: backLinkText,
       href: backLinkHref

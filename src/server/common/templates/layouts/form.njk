@@ -9,8 +9,10 @@
       appHeading (default when heading is set) — caption + h1 via appHeading
       legend — caption only; page supplies h1 via fieldset legend isPageHeading
       none — neither caption nor appHeading (page owns the full title, e.g. confirmation)
-  - showBackLink defaults to true. The app context leaves it unset; a page sets
-    false to hide the back link (for example a confirmation page).
+  - showBackLink defaults to true. Controllers must pass a real backLinkHref
+    (previous step URL). Without one, page.njk hides the link. A page sets
+    showBackLink false to hide it even when an href is provided (for example a
+    confirmation page).
   - preventDoubleClick defaults to false. Set it true to protect the submit
     button without overriding the formButton block.
 #}
