@@ -22,14 +22,9 @@
 
 {% block govukServiceNavigation %}
   {{ govukServiceNavigation({
-    serviceName: "Report packaging data",
-    serviceUrl: homeUrl,
-    navigation: [
-      {
-        href: homeUrl,
-        text: "Home"
-      }
-    ],
+    serviceName: serviceName,
+    serviceUrl: serviceUrl,
+    navigation: navigation,
     slots: {
       end: {
         html: languageNavigationHtml,

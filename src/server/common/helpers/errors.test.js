@@ -24,7 +24,7 @@ describe('#errors', () => {
     })
 
     expect(result).toEqual(
-      expect.stringContaining('Page not found | waste-submit-reg-packaging-fe')
+      expect.stringContaining('Page not found | Report packaging data')
     )
     expect(statusCode).toBe(statusCodes.notFound)
   })

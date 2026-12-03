@@ -44,7 +44,14 @@ export const config = convict({
   serviceName: {
     doc: 'Applications Service Name',
     format: String,
-    default: 'waste-submit-reg-packaging-fe'
+    default: 'Report packaging data',
+    env: 'SERVICE_NAME'
+  },
+  manageAccountUrl: {
+    doc: 'Where the Manage account link in the header goes',
+    format: String,
+    default: 'http://manage-waste-account.defra.gov.uk/',
+    env: 'MANAGE_ACCOUNT_URL'
   },
   manageAccountUrl: {
     doc: 'Where the Manage account link in the service navigation goes',

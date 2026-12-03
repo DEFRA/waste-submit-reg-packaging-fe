@@ -74,11 +74,11 @@ describe('context and cache', () => {
               href: 'http://manage-waste-account.defra.gov.uk/'
             }
           ],
-          serviceName: 'waste-submit-reg-packaging-fe',
+          serviceName: 'Report packaging data',
           serviceUrl: '/',
           homeUrl: '/',
           cookiesHref: '/cookies',
-          manageAccountHref: '#',
+          manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
           signOutHref: '/sign-out',
           isAuthenticated: false,
           isDevelopment: false,
@@ -223,11 +223,11 @@ describe('context and cache', () => {
               href: 'http://manage-waste-account.defra.gov.uk/'
             }
           ],
-          serviceName: 'waste-submit-reg-packaging-fe',
+          serviceName: 'Report packaging data',
           serviceUrl: '/',
           homeUrl: '/',
           cookiesHref: '/cookies',
-          manageAccountHref: '#',
+          manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
           signOutHref: '/sign-out',
           isAuthenticated: false,
           isDevelopment: false,
