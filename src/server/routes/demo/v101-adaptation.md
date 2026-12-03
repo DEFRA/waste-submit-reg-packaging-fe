@@ -6,10 +6,10 @@ Demo routes are prefixed with `/demo/v101-` and templates with `v101-`. Existing
 
 ## Layout mapping (templates are not modified)
 
-| Prototype layout | This service layout | Used for |
-|------------------|---------------------|----------|
-| `layouts/form.html` | `layouts/form.njk` | Questions, uploads, check answers, confirmations with a form wrapper |
-| `layouts/v1-0-1.html` | `layouts/main.njk` | Start page, landing, dashboards, email previews, task list |
+| Prototype layout      | This service layout | Used for                                                             |
+| --------------------- | ------------------- | -------------------------------------------------------------------- |
+| `layouts/form.html`   | `layouts/form.njk`  | Questions, uploads, check answers, confirmations with a form wrapper |
+| `layouts/v1-0-1.html` | `layouts/main.njk`  | Start page, landing, dashboards, email previews, task list           |
 
 ## What stays as-is (from `layouts/form.njk`)
 
@@ -21,16 +21,16 @@ Demo routes are prefixed with `/demo/v101-` and templates with `v101-`. Existing
 
 ## What is overridden per page
 
-| Pattern | Mechanism | Prototype examples |
-|---------|-----------|-------------------|
-| No submit button | `{% block formButton %}{% endblock %}` | Spinner, errors, upload-success, file-not-submitted, awaiting-approval, template-error |
-| Custom submit label / double-click | `buttonText`, `preventDoubleClick` on controller context | Check your answers (`Submit packaging data`) |
-| Custom submit in content | `{% block formButton %}{% endblock %}` + `govukButton` in `formContent` | Upload (Upload), check-your-answers when role cannot submit |
-| Legend as page heading | `headingMode: "legend"` + radios with `isPageHeading: true` | Confirm period |
-| Page-owned title | `headingMode: "none"` + h1 in `formContent` | Upload, warnings summary, error pages, panel confirmation |
-| Start button (not in form) | `layouts/main.njk` + `govukButton` with `isStartButton` in `content` | Start page |
-| Spinner redirect | Hidden `#loading-redirect` + `v101-loading.js` | Checking packaging data file |
-| Breadcrumbs | `showBreadcrumbs`, `breadcrumbs` on landing | Optional on report-packaging landing |
+| Pattern                            | Mechanism                                                               | Prototype examples                                                                     |
+| ---------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| No submit button                   | `{% block formButton %}{% endblock %}`                                  | Spinner, errors, upload-success, file-not-submitted, awaiting-approval, template-error |
+| Custom submit label / double-click | `buttonText`, `preventDoubleClick` on controller context                | Check your answers (`Submit packaging data`)                                           |
+| Custom submit in content           | `{% block formButton %}{% endblock %}` + `govukButton` in `formContent` | Upload (Upload), check-your-answers when role cannot submit                            |
+| Legend as page heading             | `headingMode: "legend"` + radios with `isPageHeading: true`             | Confirm period                                                                         |
+| Page-owned title                   | `headingMode: "none"` + h1 in `formContent`                             | Upload, warnings summary, error pages, panel confirmation                              |
+| Start button (not in form)         | `layouts/main.njk` + `govukButton` with `isStartButton` in `content`    | Start page                                                                             |
+| Spinner redirect                   | Hidden `#loading-redirect` + `v101-loading.js`                          | Checking packaging data file                                                           |
+| Breadcrumbs                        | `showBreadcrumbs`, `breadcrumbs` on landing                             | Optional on report-packaging landing                                                   |
 
 ## Prototype features not ported (demo-only simplifications)
 

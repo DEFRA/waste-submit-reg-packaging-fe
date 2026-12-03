@@ -5,10 +5,7 @@ import {
   exampleQuestionPageController,
   exampleStartPageController
 } from './controller.js'
-import {
-  v101ControllersBySlug,
-  v101PageSlugs
-} from './v101-controller.js'
+import { v101ControllersBySlug, v101PageSlugs } from './v101-controller.js'
 
 /**
  * Sets up the routes used in the /demo pages.

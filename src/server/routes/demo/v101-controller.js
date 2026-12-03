@@ -1,9 +1,4 @@
-import {
-  v101BaseContext,
-  v101Path,
-  v101PeriodCaption,
-  v101PeriodLabel
-} from './v101-shared.js'
+import { v101BaseContext, v101Path, v101PeriodLabel } from './v101-shared.js'
 
 function view(request, h, template, extra = {}) {
   return h.view(template, {
@@ -124,10 +119,7 @@ export const v101CheckingPackagingDataFileController = getHandler(
       heading: 'Checking packaging data file',
       showBackLink: false,
       autoRedirect,
-      nextHref: v101Path(
-        request,
-        request.query.next || 'summary-of-uploads'
-      )
+      nextHref: v101Path(request, request.query.next || 'summary-of-uploads')
     }
   }
 )
@@ -205,7 +197,9 @@ export const v101CheckYourAnswersController = {
     }
 
     return view(request, h, 'demo/v101-check-your-answers', {
-      pageTitle: isBasicTeamMember ? 'Ready for submission' : 'Check and submit',
+      pageTitle: isBasicTeamMember
+        ? 'Ready for submission'
+        : 'Check and submit',
       heading: 'Check your upload',
       backLinkHref: v101Path(request, 'summary-of-uploads'),
       formAction: v101Path(request, 'check-your-answers'),
@@ -364,12 +358,15 @@ export const v101YouDoNotNeedToResubmitController = getHandler(
   })
 )
 
-export const v101HistoryController = getHandler('demo/v101-history', (request) => ({
-  pageTitle: 'Packaging data submission history',
-  showBackLink: true,
-  backLinkHref: v101Path(request, 'report-packaging'),
-  reportPackagingHref: v101Path(request, 'report-packaging')
-}))
+export const v101HistoryController = getHandler(
+  'demo/v101-history',
+  (request) => ({
+    pageTitle: 'Packaging data submission history',
+    showBackLink: true,
+    backLinkHref: v101Path(request, 'report-packaging'),
+    reportPackagingHref: v101Path(request, 'report-packaging')
+  })
+)
 
 export const v101EmailAcceptedController = getHandler(
   'demo/v101-email-accepted',
