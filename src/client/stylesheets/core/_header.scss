@@ -105,12 +105,16 @@ $app-header-sign-out-height: 30px;
   }
 }
 
-.app-header__sign-out {
+// Matches @govuk-one-login/service-header .one-login-header__nav__text
+.app-header__nav-text {
   display: flex;
   align-items: center;
   padding: 0 govuk-spacing(3);
 
   @include govuk-media-query($from: tablet) {
-    height: $app-header-sign-out-height;
+    &--sign-out {
+      height: $app-header-sign-out-height;
+      border-left: 1px solid govuk-colour("white");
+    }
   }
 }

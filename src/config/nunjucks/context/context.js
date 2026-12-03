@@ -46,6 +46,7 @@ export function context(request) {
     serviceUrl: withForwardedPrefix(request, '/'),
     homeUrl: withForwardedPrefix(request, '/'),
     cookiesHref: withForwardedPrefix(request, '/cookies'),
+    manageAccountHref: '#',
     signOutHref: withForwardedPrefix(request, '/sign-out'),
     isAuthenticated: request?.auth?.isAuthenticated === true,
     isDevelopment: config.get('isDevelopment'),
