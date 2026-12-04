@@ -68,10 +68,6 @@ describe('context and cache', () => {
               current: false,
               text: 'Home',
               href: '/report-packaging-data'
-            },
-            {
-              text: 'Manage account',
-              href: 'http://manage-waste-account.defra.gov.uk/'
             }
           ],
           serviceName: 'Report packaging data',
@@ -126,10 +122,7 @@ describe('context and cache', () => {
             serviceUrl: '/submit-packaging/',
             cookiesHref: '/submit-packaging/cookies',
             signOutHref: '/submit-packaging/sign-out',
-            navigation: [
-              { href: '/submit-packaging/report-packaging-data' },
-              { href: 'http://manage-waste-account.defra.gov.uk/' }
-            ]
+            navigation: [{ href: '/submit-packaging/report-packaging-data' }]
           })
         })
 
@@ -204,10 +197,6 @@ describe('context and cache', () => {
               current: false,
               text: 'Home',
               href: '/report-packaging-data'
-            },
-            {
-              text: 'Manage account',
-              href: 'http://manage-waste-account.defra.gov.uk/'
             }
           ],
           serviceName: 'Report packaging data',

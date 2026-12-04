@@ -2,7 +2,6 @@
 @use "../variables/colours" as *;
 
 $app-header-link-underline-thickness: 3px;
-$app-header-sign-out-height: 30px;
 
 .app-header {
   border-bottom-color: $app-light-grey;
@@ -110,11 +109,4 @@ $app-header-sign-out-height: 30px;
   display: flex;
   align-items: center;
   padding: 0 govuk-spacing(3);
-
-  @include govuk-media-query($from: tablet) {
-    &--sign-out {
-      height: $app-header-sign-out-height;
-      border-left: 1px solid govuk-colour("white");
-    }
-  }
 }

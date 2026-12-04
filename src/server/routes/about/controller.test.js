@@ -34,7 +34,7 @@ describe('#aboutController', () => {
     expect(result).toEqual(
       expect.stringContaining('href="/report-packaging-data"')
     )
-    expect(result).toEqual(expect.stringContaining('Manage account'))
+    expect(result).not.toEqual(expect.stringContaining('Manage account'))
     expect(statusCode).toBe(statusCodes.ok)
   })
 })

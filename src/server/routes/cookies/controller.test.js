@@ -86,7 +86,7 @@ describe('Cookies route', () => {
     expect($('.govuk-language-navigation').length).toBe(0)
     expect($('[data-module="govuk-service-navigation"]').length).toBe(1)
     expect($('.govuk-service-navigation__link').text()).toContain('Home')
-    expect($('.govuk-service-navigation__link').text()).toContain(
+    expect($('.govuk-service-navigation__link').text()).not.toContain(
       'Manage account'
     )
   })

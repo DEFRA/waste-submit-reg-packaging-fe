@@ -45,8 +45,7 @@ describe('Shared service header', () => {
       expect(result).toMatch(
         /href="\/report-packaging-data"[^>]*>[\s\S]*?Home[\s\S]*?<\/a>/
       )
-      expect(result).toContain(config.get('manageAccountUrl'))
-      expect(result).toEqual(expect.stringContaining('Manage account'))
+      expect(result).not.toEqual(expect.stringContaining('Manage account'))
       expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
       expect(result).toEqual(expect.stringContaining('Beta'))
       expect(result).toEqual(

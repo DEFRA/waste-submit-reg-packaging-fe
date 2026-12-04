@@ -41,7 +41,7 @@ describe('#homeController', () => {
     expect(result).toEqual(
       expect.stringContaining('href="/report-packaging-data"')
     )
-    expect(result).toEqual(expect.stringContaining('Manage account'))
+    expect(result).not.toEqual(expect.stringContaining('Manage account'))
     expect(result).not.toEqual(
       expect.stringContaining('govuk-service-navigation__item--active')
     )

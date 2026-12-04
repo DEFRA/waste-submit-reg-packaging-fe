@@ -124,7 +124,7 @@ describe('#reportPackagingDataController', () => {
     )
   })
 
-  test('Should show Home and Manage account in the service navigation, with Sign out in the header', async () => {
+  test('Should show Home in the service navigation, with Sign out in the header', async () => {
     const { result } = await server.inject({
       method: 'GET',
       url: '/report-packaging-data',
@@ -136,15 +136,10 @@ describe('#reportPackagingDataController', () => {
       .map((_, a) => ({ text: $(a).text().trim(), href: $(a).attr('href') }))
       .get()
 
-    expect(links).toEqual([
-      { text: 'Home', href: '/report-packaging-data' },
-      {
-        text: 'Manage account',
-        href: 'http://manage-waste-account.defra.gov.uk/'
-      }
-    ])
+    expect(links).toEqual([{ text: 'Home', href: '/report-packaging-data' }])
     expect($('.app-header__nav-link').text()).toContain('Sign out')
     expect($('.app-header a[href="/sign-out"]').length).toBe(1)
+    expect(result).not.toContain('Manage account')
   })
 
   test('Should prefix the links with the forwarded prefix', async () => {
