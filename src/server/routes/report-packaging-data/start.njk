@@ -1,23 +1,12 @@
-{% extends 'layouts/page.njk' %}
+{% extends "layouts/main.njk" %}
 
 {% from "govuk/components/button/macro.njk" import govukButton %}
-{% from "govuk/components/language-navigation/macro.njk" import govukLanguageNavigation %}
 
 {% block content %}
-  <div class="app-language-navigation">
-    {{ govukLanguageNavigation({
-      items: languageNavigationItems
-    }) }}
-  </div>
-
-  {# The design puts the caption above the heading. The appHeading component puts it below until SUB-414's
-     template reorders it; then this can go back to appHeading. #}
-  <div class="govuk-grid-row" data-testid="app-heading">
-    <div class="govuk-grid-column-two-thirds">
-      <span class="govuk-caption-l" data-testid="app-heading-caption">{{ caption }}</span>
-      <h1 class="govuk-heading-xl" data-testid="app-heading-title">{{ heading }}</h1>
-    </div>
-  </div>
+  {{ appHeading({
+    text: heading,
+    caption: caption
+  }) }}
 
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds" data-testid="app-page-body">

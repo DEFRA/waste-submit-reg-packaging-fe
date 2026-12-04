@@ -1,0 +1,13 @@
+{% extends "layouts/form.njk" %}
+
+{% block formContent %}
+  <span class="govuk-caption-l">{{ caption }}</span>
+  <h1 class="govuk-heading-l">You do not need to resubmit packaging data</h1>
+  <p class="govuk-body">The regulator has accepted your packaging data for this period.</p>
+  <p class="govuk-body">You only need to resubmit if something changes or your data was inaccurate.</p>
+  <p class="govuk-body">
+    <a class="govuk-link" href="{{ homePageHref }}">Return to {{ homePageTitle }}</a>
+  </p>
+{% endblock %}
+
+{% block formButton %}{% endblock %}

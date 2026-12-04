@@ -1,0 +1,25 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+
+{% block formContent %}
+  {{ govukRadios({
+    name: "confirm-report-period",
+    fieldset: {
+      legend: {
+        text: "Do you want to report packaging data for " ~ periodLabel ~ "?",
+        isPageHeading: true,
+        classes: "govuk-fieldset__legend--l"
+      }
+    },
+    items: [
+      {
+        value: "yes",
+        text: "Yes"
+      },
+      {
+        value: "no",
+        text: "No"
+      }
+    ]
+  }) }}
+{% endblock %}

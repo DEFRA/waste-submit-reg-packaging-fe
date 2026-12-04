@@ -72,7 +72,7 @@ export function catchAll(request, h) {
 
   return h
     .view('error/index', {
-      pageTitle: errorMessage,
+      pageTitle: `Error: ${errorMessage}`,
       heading: statusCode,
       message: errorMessage
     })

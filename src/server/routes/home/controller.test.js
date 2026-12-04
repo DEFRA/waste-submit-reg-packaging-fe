@@ -33,8 +33,37 @@ describe('#homeController', () => {
       headers: authHeaders
     })
 
-    expect(result).toEqual(expect.stringContaining('Home |'))
+    expect(result).toEqual(
+      expect.stringContaining('Home - Report packaging data - GOV.UK')
+    )
+    expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
+    expect(result).toEqual(expect.stringContaining('Beta'))
+    expect(result).toEqual(
+      expect.stringContaining('href="/report-packaging-data"')
+    )
+    expect(result).not.toEqual(expect.stringContaining('Manage account'))
+    expect(result).not.toEqual(
+      expect.stringContaining('govuk-service-navigation__item--active')
+    )
+    expect(result).not.toEqual(expect.stringContaining('govuk-breadcrumbs'))
+    expect(result).not.toEqual(expect.stringContaining('govuk-back-link'))
+    expect(result).not.toEqual(
+      expect.stringContaining('govuk-language-navigation')
+    )
     expect(statusCode).toBe(statusCodes.ok)
+
+    const headerStart = result.indexOf('<header class="govuk-template__header"')
+    const headerEnd = result.indexOf('</header>')
+    const phaseBanner = result.indexOf('govuk-phase-banner')
+    const serviceNavigation = result.indexOf(
+      'data-module="govuk-service-navigation"'
+    )
+
+    expect(headerStart).toBeGreaterThan(-1)
+    expect(phaseBanner).toBeGreaterThan(headerStart)
+    expect(headerEnd).toBeGreaterThan(phaseBanner)
+    expect(serviceNavigation).toBeGreaterThan(-1)
+    expect(result).not.toEqual(expect.stringContaining('wce-language-toggle'))
   })
 
   test('Should show the backend as healthy when it accepts our credentials', async () => {

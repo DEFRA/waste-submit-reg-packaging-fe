@@ -1,0 +1,41 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/file-upload/macro.njk" import govukFileUpload %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block formContent %}
+  {{ govukErrorSummary({
+    titleText: "There is a problem",
+    errorList: [
+      {
+        text: "Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.",
+        href: "#csv-template-link"
+      }
+    ]
+  }) }}
+
+  <span class="govuk-caption-l">{{ caption }}</span>
+  <h1 class="govuk-heading-l" id="packaging-report-heading">Check your packaging file</h1>
+
+  <p class="govuk-body">
+    You can use the <a class="govuk-link" id="csv-template-link" href="https://www.gov.uk/guidance/report-packaging-data-create-your-reporting-file" rel="noreferrer noopener" target="_blank">packaging data file generator tool (opens in a new tab)</a> with built-in validations to help you create your file.
+  </p>
+
+  {{ govukFileUpload({
+    id: "packaging-report-file",
+    name: "packaging-report-file",
+    label: {
+      text: "Choose packaging data file"
+    },
+    errorMessage: {
+      text: "Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again."
+    },
+    attributes: {
+      accept: ".csv"
+    }
+  }) }}
+
+  {{ govukButton({ text: "Upload" }) }}
+{% endblock %}
+
+{% block formButton %}{% endblock %}

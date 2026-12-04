@@ -7,6 +7,7 @@ export const aboutController = {
     return h.view('about/index', {
       pageTitle: 'About',
       heading: 'About',
+      showBreadcrumbs: true,
       breadcrumbs: [
         {
           text: 'Home',

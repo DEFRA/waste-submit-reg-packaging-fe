@@ -56,24 +56,38 @@ describe('context and cache', () => {
       })
 
       test('Should provide expected context', () => {
+        expect(contextResult.backLinkHref).toBeUndefined()
         expect(contextResult).toMatchObject({
           assetPath: '/public/assets',
           breadcrumbs: [],
+          showBreadcrumbs: false,
+          backLinkText: 'Back',
           getAssetPath: expect.any(Function),
           navigation: [
             {
               current: false,
               text: 'Home',
               href: '/report-packaging-data'
-            },
-            {
-              text: 'Manage account',
-              href: 'http://manage-waste-account.defra.gov.uk/'
             }
           ],
-          serviceName: 'waste-submit-reg-packaging-fe',
-          serviceUrl: '/'
+          serviceName: 'Report packaging data',
+          serviceUrl: '/',
+          cookiesHref: '/cookies',
+          manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
+          signOutHref: '/sign-out',
+          isSignedIn: false
         })
+      })
+
+      test('Should mark the user as signed in when the session has credentials', () => {
+        expect(
+          contextImport.context({
+            path: '/',
+            yar: {
+              get: (key) => (key === 'credentials' ? { token: 'x' } : undefined)
+            }
+          }).isSignedIn
+        ).toBe(true)
       })
 
       describe('With valid asset path', () => {
@@ -108,10 +122,7 @@ describe('context and cache', () => {
             serviceUrl: '/submit-packaging/',
             cookiesHref: '/submit-packaging/cookies',
             signOutHref: '/submit-packaging/sign-out',
-            navigation: [
-              { href: '/submit-packaging/report-packaging-data' },
-              { href: 'http://manage-waste-account.defra.gov.uk/' }
-            ]
+            navigation: [{ href: '/submit-packaging/report-packaging-data' }]
           })
         })
 
@@ -174,23 +185,26 @@ describe('context and cache', () => {
       })
 
       test('Should provide expected context', () => {
+        expect(contextResult.backLinkHref).toBeUndefined()
         expect(contextResult).toMatchObject({
           assetPath: '/public/assets',
           breadcrumbs: [],
+          showBreadcrumbs: false,
+          backLinkText: 'Back',
           getAssetPath: expect.any(Function),
           navigation: [
             {
               current: false,
               text: 'Home',
               href: '/report-packaging-data'
-            },
-            {
-              text: 'Manage account',
-              href: 'http://manage-waste-account.defra.gov.uk/'
             }
           ],
-          serviceName: 'waste-submit-reg-packaging-fe',
-          serviceUrl: '/'
+          serviceName: 'Report packaging data',
+          serviceUrl: '/',
+          cookiesHref: '/cookies',
+          manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
+          signOutHref: '/sign-out',
+          isSignedIn: false
         })
       })
     })

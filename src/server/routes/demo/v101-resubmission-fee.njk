@@ -1,0 +1,22 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+
+{% block formContent %}
+  <p class="govuk-body">A packaging data resubmission fee of <strong>£807.00</strong> is due.</p>
+  <p class="govuk-body">Resubmission fees are calculated from the information you have supplied.</p>
+  <p class="govuk-body">Payment reference: <strong>RSB/011025/1</strong></p>
+
+  {{ govukRadios({
+    name: "pay-now",
+    fieldset: {
+      legend: {
+        text: "Do you want to pay now?",
+        classes: "govuk-fieldset__legend--m"
+      }
+    },
+    items: [
+      { value: "yes", text: "Yes" },
+      { value: "no", text: "No" }
+    ]
+  }) }}
+{% endblock %}

@@ -21,7 +21,7 @@ export function signInFailed(request, h, reason) {
 
   return h
     .view('error/index', {
-      pageTitle: SIGN_IN_FAILED,
+      pageTitle: `Error: ${SIGN_IN_FAILED}`,
       heading: SIGN_IN_FAILED,
       message: 'Try again later.'
     })

@@ -13,10 +13,6 @@ describe('#buildNavigation', () => {
         current: false,
         text: 'Home',
         href: '/report-packaging-data'
-      },
-      {
-        text: 'Manage account',
-        href: 'http://manage-waste-account.defra.gov.uk/'
       }
     ])
   })
@@ -29,15 +25,11 @@ describe('#buildNavigation', () => {
         current: true,
         text: 'Home',
         href: '/report-packaging-data'
-      },
-      {
-        text: 'Manage account',
-        href: 'http://manage-waste-account.defra.gov.uk/'
       }
     ])
   })
 
-  test('Should prefix service links, but not the Manage account link, with the forwarded prefix', () => {
+  test('Should prefix service links with the forwarded prefix', () => {
     expect(
       buildNavigation(
         mockRequest({
@@ -50,10 +42,6 @@ describe('#buildNavigation', () => {
         current: true,
         text: 'Home',
         href: '/submit-packaging/report-packaging-data'
-      },
-      {
-        text: 'Manage account',
-        href: 'http://manage-waste-account.defra.gov.uk/'
       }
     ])
   })

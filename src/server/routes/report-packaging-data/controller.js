@@ -79,6 +79,7 @@ export const reportPackagingDataStartController = {
       pageTitle: t('pageTitle'),
       heading: t('heading'),
       caption: translate(locale, period.textKey),
+      showBreadcrumbs: true,
       breadcrumbs: [
         {
           text: t('breadcrumbPackagingEpr'),
@@ -131,7 +132,8 @@ export const reportPackagingDataConfirmPeriodController = {
 
     return h.view('report-packaging-data/confirm-period', {
       pageTitle: heading,
-      heading
+      heading,
+      showBackLink: false
     })
   }
 }
