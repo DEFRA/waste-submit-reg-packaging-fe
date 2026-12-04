@@ -485,7 +485,8 @@ describe('#reportPackagingDataStartController', () => {
 
     expect(statusCode).toBe(statusCodes.notFound)
     expect(result).toContain('Page not found')
-    expect(result).not.toContain('2026-H1')
+    // Not the start page. The period is still in the cookie banner's returnUrl, as on any page.
+    expect(result).not.toContain('Start now')
   })
 
   test('Should not start the journey for a period that is not open', async () => {
