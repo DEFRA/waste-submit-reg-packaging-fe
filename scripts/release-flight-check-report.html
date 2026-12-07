@@ -1,0 +1,627 @@
+<!doctype html>
+<!--
+  Template for the page `npm run release-check` opens. It is filled in by
+  scripts/release-flight-check-report.mjs, which replaces the placeholders
+  below wherever they appear in double curly braces. Values are HTML-escaped
+  before they go in.
+
+  The page has two lists: the tickets waiting to be released, and the tickets
+  still being tested. In both, a ticket is a row, followed by a hidden row of
+  detail that the script at the bottom of this page shows when the ticket row
+  is clicked.
+
+  For the whole page:
+
+    generated      when the page was made
+    count          tickets waiting to be released, e.g. "3 tickets"
+    total          that number on its own, e.g. "3"
+    heading        what was searched for them, e.g. 'Ready to Deploy' (project SUB)
+    testingCount, testingTotal, testingHeading
+                   the same three for the tickets still being tested
+    flaggedTotal   how many tickets still being tested have work already merged
+                   into main
+    flaggedText    a sentence naming them; empty when there are none
+
+  SUGGESTED FOR THE NEXT FIX VERSION. The card at the top lists the tickets
+  waiting to be released that have passed the checks (every pull request
+  merged), then any ticket still being tested whose work is already in main:
+  it will go out with the release, but it is not ready. For the card:
+
+    suggestedTotal    how many tickets are on the card
+    suggestedSummary  a phrase counting them, e.g. "4 tickets passed the checks
+                      (all pull requests merged), and 1 ticket not yet ready
+                      but already in main"
+    leftOutTotal      how many tickets waiting to be released are not on the
+                      card because their pull requests are not all merged
+    leftOutText       those tickets and why, e.g. "SUB-123 (Some merged (1 of 2))"
+
+  The markup between the "suggested" comments is repeated once per ticket on
+  the card, with these placeholders:
+
+    key, url, summary, ready, readyStatus, note
+
+  ready is "yes" or "no"; readyStatus is "Ready" or "Not ready". note explains
+  it, e.g. "3 of 3 pull requests merged".
+
+  WAITING TO BE RELEASED. The markup between the "ticket" comments is repeated
+  once per ticket, with these placeholders:
+
+    key, url, type, fixVersions, assignee, summary,
+    mergeStatus, mergeState, mergeCount, prSummary
+
+  url is empty when the Jira site address is not known.
+  mergeStatus says how far the ticket's pull requests are merged: "All merged",
+  "Some merged", "None merged", "No pull requests" or "Not available".
+  mergeState is the same as one word for a class name: all, some, none, empty
+  or unknown. mergeCount is e.g. "2 of 3", or empty when there is nothing to
+  count. prSummary counts the pull requests by state, e.g. "1 open, 2 merged".
+
+  Inside the ticket, the markup between the "pr" comments is repeated once per
+  pull request, with these placeholders:
+
+    prUrl, prRepo, prNumber, prTitle, prStatus, prState
+
+  prStatus is the state in words, e.g. "merged"; prState is the same with only
+  letters, for use in a class name.
+
+  STILL BEING TESTED. The markup between the "testing-ticket" comments is
+  repeated once per ticket, with these placeholders:
+
+    key, url, type, assignee, summary, mainStatus, mainState, mainCount,
+    branchSummary
+
+  mainStatus says whether any of the ticket's branches is already merged into
+  main: "Merged to main", "Not merged", "No branches" or "Not available".
+  mainState is the same as one word: merged, clear, empty or unknown.
+  mainCount is e.g. "2 of 3" branches merged into main, or empty.
+  branchSummary says the same as a phrase, e.g. "2 of 3 merged into main".
+
+  Inside the ticket, the markup between the "branch" comments is repeated once
+  per branch, with these placeholders:
+
+    branchUrl, branchRepo, branchNumber, branchFlow, branchTitle,
+    branchStatus, branchState
+
+  branchNumber and branchTitle are the branch's pull request, empty when it has
+  none. branchFlow is the branch and where its pull request goes, e.g.
+  "SUB-123-fix → main". branchStatus is "in main", "open", "merged" (into a
+  branch other than main) or "no pull request"; branchState is the same as one
+  word: inmain, open, merged or nopr.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Release flight check</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --text: #1b1f23;
+        --muted: #5b6570;
+        --line: #d9dee3;
+        --surface: #ffffff;
+        --inset: #f7f9fa;
+        --hover: #f0f4f7;
+        --page: #f4f6f8;
+        --accent: #1d70b8;
+        --good: #1a7f37;
+        --warn: #a15c00;
+        --bad: #b3261e;
+        --bad-tint: #fdf0ef;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --text: #e6e9ec;
+          --muted: #9aa5b1;
+          --line: #333b44;
+          --surface: #1c2128;
+          --inset: #171b21;
+          --hover: #232a32;
+          --page: #13171c;
+          --accent: #6cb4f0;
+          --good: #57c26f;
+          --warn: #f0a94e;
+          --bad: #f2867f;
+          --bad-tint: #2b1d1f;
+        }
+      }
+      body {
+        margin: 0;
+        padding: 2.5rem 1.5rem;
+        background: var(--page);
+        color: var(--text);
+        font:
+          16px/1.5 system-ui,
+          -apple-system,
+          'Segoe UI',
+          sans-serif;
+      }
+      main {
+        max-width: 85rem;
+        margin: 0 auto;
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+        font-size: 1.75rem;
+      }
+      h2 {
+        margin: 2.25rem 0 0.15rem;
+        font-size: 1.25rem;
+      }
+      .meta {
+        margin: 0 0 1rem;
+        color: var(--muted);
+      }
+
+      /* The warning at the top, shown only when there is something to flag. */
+      .alert {
+        margin: 1.25rem 0 0;
+        padding: 0.85rem 1rem;
+        border: 1px solid var(--bad);
+        border-left-width: 6px;
+        border-radius: 8px;
+        background: var(--bad-tint);
+        font-weight: 600;
+      }
+      .alert[data-total='0'] {
+        display: none;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      th,
+      td {
+        padding: 0.7rem 1rem;
+        text-align: left;
+        vertical-align: top;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        font-size: 0.8rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      td.key,
+      td.type,
+      td.fix-versions,
+      td.assignee,
+      td.merge {
+        white-space: nowrap;
+      }
+      td.summary {
+        min-width: 16rem;
+      }
+      td.key {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      a {
+        color: var(--accent);
+      }
+      /* Nothing to link to, so plain text rather than a link. */
+      a[href=''] {
+        color: inherit;
+        text-decoration: none;
+        pointer-events: none;
+      }
+      .badge {
+        padding: 0.1rem 0.5rem;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        font-size: 0.85rem;
+        white-space: nowrap;
+      }
+
+      /* A ticket row opens and closes the row of detail beneath it. */
+      tr.ticket {
+        cursor: pointer;
+      }
+      tr.ticket:hover {
+        background: var(--hover);
+      }
+      tr.ticket.open td {
+        border-bottom-color: transparent;
+      }
+      /* The last ticket, closed: its hidden row of detail is the last child. */
+      tr.ticket:nth-last-child(2):not(.open) td {
+        border-bottom: 0;
+      }
+      td.toggle,
+      th.toggle {
+        width: 1.5rem;
+        padding-right: 0;
+      }
+      .toggle button {
+        width: 1.5rem;
+        height: 1.5rem;
+        padding: 0;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .toggle button::before {
+        content: '';
+        display: inline-block;
+        width: 0.45rem;
+        height: 0.45rem;
+        border-right: 2px solid currentColor;
+        border-bottom: 2px solid currentColor;
+        transform: translate(-2px, -1px) rotate(-45deg);
+        transition: transform 0.12s;
+      }
+      tr.open .toggle button::before {
+        transform: translate(0, -3px) rotate(45deg);
+      }
+      .toggle button:focus-visible {
+        outline: 2px solid var(--accent);
+      }
+
+      /* Waiting to be released: how far the ticket's pull requests are merged. */
+      .merge-all {
+        color: var(--good);
+        border-color: var(--good);
+      }
+      .merge-some {
+        color: var(--warn);
+        border-color: var(--warn);
+      }
+      .merge-none {
+        color: var(--bad);
+        border-color: var(--bad);
+      }
+      .merge-empty,
+      .merge-unknown {
+        color: var(--muted);
+      }
+      .merge-count {
+        margin-left: 0.35rem;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      /* Still being tested: a ticket with work already in main stands out. */
+      tr.ticket[data-main='merged'],
+      tr.ticket[data-main='merged']:hover {
+        background: var(--bad-tint);
+      }
+      tr.ticket[data-main='merged'] td.toggle {
+        box-shadow: inset 6px 0 0 var(--bad);
+      }
+      .main-merged {
+        color: var(--bad);
+        border-color: var(--bad);
+        font-weight: 600;
+      }
+      .main-clear {
+        color: var(--good);
+        border-color: var(--good);
+      }
+      .main-empty,
+      .main-unknown {
+        color: var(--muted);
+      }
+
+      /* The detail under a ticket: its pull requests or branches. */
+      tr.details td {
+        background: var(--inset);
+      }
+      tr.details td.work {
+        padding-top: 0.25rem;
+        padding-bottom: 1rem;
+      }
+      .work-summary {
+        margin: 0.5rem 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .work ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .work li {
+        display: grid;
+        grid-template-columns: 19rem 5rem 1fr;
+        gap: 0.75rem;
+        align-items: baseline;
+        padding: 0.3rem 0;
+        font-size: 0.9rem;
+      }
+      .work.branches li {
+        grid-template-columns: 17rem 8rem minmax(12rem, 24rem) 1fr;
+      }
+      .work li .badge {
+        justify-self: start;
+      }
+      .branch-flow {
+        font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        font-size: 0.85rem;
+        overflow-wrap: anywhere;
+      }
+      .branch-title {
+        color: var(--muted);
+      }
+      .state-merged {
+        color: var(--good);
+        border-color: var(--good);
+      }
+      .state-open {
+        color: var(--warn);
+        border-color: var(--warn);
+      }
+      .state-inmain {
+        color: var(--bad);
+        border-color: var(--bad);
+        font-weight: 600;
+      }
+      .state-nopr {
+        color: var(--muted);
+      }
+
+      /* The card at the top: what the next fix version should include. */
+      .card {
+        margin-top: 1.25rem;
+        padding: 1.25rem 1.5rem;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--accent);
+        border-radius: 8px;
+      }
+      .card h2 {
+        margin-top: 0;
+      }
+      .card .empty {
+        padding: 0;
+        border: 0;
+        margin: 0;
+      }
+      .suggested {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .suggested li {
+        display: grid;
+        grid-template-columns: 5.5rem 6.5rem minmax(14rem, 1fr) minmax(14rem, 1fr);
+        gap: 1rem;
+        align-items: baseline;
+        padding: 0.5rem 0.75rem;
+        border-top: 1px solid var(--line);
+      }
+      .suggested li a {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .suggested li .badge {
+        justify-self: start;
+      }
+      .suggested-note {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .ready-yes {
+        color: var(--good);
+        border-color: var(--good);
+      }
+      /* Not ready: in main already, so it will go out, but still being tested. */
+      .suggested li[data-ready='no'] {
+        background: var(--bad-tint);
+        box-shadow: inset 6px 0 0 var(--bad);
+      }
+      .ready-no {
+        color: var(--bad);
+        border-color: var(--bad);
+        font-weight: 600;
+      }
+      .suggested li[data-ready='no'] .suggested-note {
+        color: var(--text);
+      }
+      .left-out {
+        margin: 0.85rem 0 0;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .left-out[data-total='0'],
+      section[data-total='0'] .suggested {
+        display: none;
+      }
+
+      .empty {
+        padding: 2rem;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      /* Show a list's table when it has tickets, its message when it has none. */
+      section[data-total='0'] table,
+      section:not([data-total='0']) .empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Release flight check</h1>
+      <p class="meta">Generated {{generated}}</p>
+
+      <section class="card" data-total="{{suggestedTotal}}">
+        <h2>Suggested for the next fix version</h2>
+        <p class="meta">{{suggestedSummary}}</p>
+
+        <ul class="suggested">
+          <!-- suggested -->
+          <li data-ready="{{ready}}">
+            <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
+            <span class="badge ready-{{ready}}">{{readyStatus}}</span>
+            <span>{{summary}}</span>
+            <span class="suggested-note">{{note}}</span>
+          </li>
+          <!-- /suggested -->
+        </ul>
+
+        <p class="empty">No tickets have passed the checks yet.</p>
+        <p class="left-out" data-total="{{leftOutTotal}}">
+          Left out because their pull requests are not all merged:
+          {{leftOutText}}
+        </p>
+      </section>
+
+      <p class="alert" data-total="{{flaggedTotal}}">{{flaggedText}}</p>
+
+      <section data-total="{{total}}">
+        <h2>Waiting to be released</h2>
+        <p class="meta">{{count}} in {{heading}}</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th class="toggle"></th>
+              <th scope="col">Key</th>
+              <th scope="col">Type</th>
+              <th scope="col">Fix version</th>
+              <th scope="col">Assignee</th>
+              <th scope="col">PR status</th>
+              <th scope="col">Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- ticket -->
+            <tr class="ticket">
+              <td class="toggle">
+                <button
+                  type="button"
+                  aria-expanded="false"
+                  aria-label="Show the pull requests for {{key}}"
+                ></button>
+              </td>
+              <td class="key">
+                <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
+              </td>
+              <td class="type"><span class="badge">{{type}}</span></td>
+              <td class="fix-versions">{{fixVersions}}</td>
+              <td class="assignee">{{assignee}}</td>
+              <td class="merge">
+                <span class="badge merge-{{mergeState}}">{{mergeStatus}}</span>
+                <span class="merge-count">{{mergeCount}}</span>
+              </td>
+              <td class="summary">{{summary}}</td>
+            </tr>
+            <tr class="details" hidden>
+              <td></td>
+              <td class="work" colspan="6">
+                <p class="work-summary">Pull requests: {{prSummary}}</p>
+                <ul>
+                  <!-- pr -->
+                  <li>
+                    <a href="{{prUrl}}" target="_blank" rel="noopener">{{prRepo}} {{prNumber}}</a>
+                    <span class="badge state-{{prState}}">{{prStatus}}</span>
+                    <span>{{prTitle}}</span>
+                  </li>
+                  <!-- /pr -->
+                </ul>
+              </td>
+            </tr>
+            <!-- /ticket -->
+          </tbody>
+        </table>
+
+        <p class="empty">Nothing is waiting to be released.</p>
+      </section>
+
+      <section data-total="{{testingTotal}}">
+        <h2>Still being tested</h2>
+        <p class="meta">
+          {{testingCount}} in {{testingHeading}}. A ticket is highlighted when
+          one of its branches is already merged into main, so its work would go
+          out with a release before testing has finished.
+        </p>
+
+        <table>
+          <thead>
+            <tr>
+              <th class="toggle"></th>
+              <th scope="col">Key</th>
+              <th scope="col">Type</th>
+              <th scope="col">Assignee</th>
+              <th scope="col">Branches</th>
+              <th scope="col">Summary</th>
+            </tr>
+          </thead>
+          <tbody>
+            <!-- testing-ticket -->
+            <tr class="ticket" data-main="{{mainState}}">
+              <td class="toggle">
+                <button
+                  type="button"
+                  aria-expanded="false"
+                  aria-label="Show the branches for {{key}}"
+                ></button>
+              </td>
+              <td class="key">
+                <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
+              </td>
+              <td class="type"><span class="badge">{{type}}</span></td>
+              <td class="assignee">{{assignee}}</td>
+              <td class="merge">
+                <span class="badge main-{{mainState}}">{{mainStatus}}</span>
+                <span class="merge-count">{{mainCount}}</span>
+              </td>
+              <td class="summary">{{summary}}</td>
+            </tr>
+            <tr class="details" hidden>
+              <td></td>
+              <td class="work branches" colspan="5">
+                <p class="work-summary">Branches: {{branchSummary}}</p>
+                <ul>
+                  <!-- branch -->
+                  <li>
+                    <a href="{{branchUrl}}" target="_blank" rel="noopener">{{branchRepo}} {{branchNumber}}</a>
+                    <span class="badge state-{{branchState}}">{{branchStatus}}</span>
+                    <span class="branch-flow">{{branchFlow}}</span>
+                    <span class="branch-title">{{branchTitle}}</span>
+                  </li>
+                  <!-- /branch -->
+                </ul>
+              </td>
+            </tr>
+            <!-- /testing-ticket -->
+          </tbody>
+        </table>
+
+        <p class="empty">No tickets are being tested.</p>
+      </section>
+    </main>
+
+    <script>
+      // Clicking a ticket row shows or hides the row of detail under it.
+      for (const row of document.querySelectorAll('tr.ticket')) {
+        const button = row.querySelector('.toggle button')
+        const details = row.nextElementSibling
+
+        row.addEventListener('click', (event) => {
+          // Leave links and text selection alone.
+          if (event.target.closest('a') || String(getSelection())) return
+
+          const open = details.hidden
+          details.hidden = !open
+          row.classList.toggle('open', open)
+          button.setAttribute('aria-expanded', String(open))
+        })
+      }
+    </script>
+  </body>
+</html>
