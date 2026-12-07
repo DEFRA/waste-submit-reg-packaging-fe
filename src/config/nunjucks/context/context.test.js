@@ -27,6 +27,33 @@ vi.mock(import('#/config/config.js'), async (importOriginal) => {
   }
 })
 
+// The context for a signed-out request to '/', with no proxy prefix.
+const expectedContext = {
+  assetPath: '/public/assets',
+  breadcrumbs: [],
+  showBreadcrumbs: true,
+  breadcrumbHome: null,
+  languageNavigationItems: [
+    { text: 'English', lang: 'en', href: '/?lang=en', current: true },
+    { text: 'Cymraeg', lang: 'cy', href: '/?lang=cy', current: false }
+  ],
+  backLinkText: 'Back',
+  getAssetPath: expect.any(Function),
+  navigation: [
+    {
+      current: false,
+      text: 'Home',
+      href: '/report-packaging-data'
+    }
+  ],
+  serviceName: 'Report packaging data',
+  serviceUrl: '/',
+  cookiesHref: '/cookies',
+  manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
+  signOutHref: '/sign-out',
+  isSignedIn: false
+}
+
 describe('context and cache', () => {
   beforeEach(() => {
     mockReadFileSync.mockReset()
@@ -57,31 +84,7 @@ describe('context and cache', () => {
 
       test('Should provide expected context', () => {
         expect(contextResult.backLinkHref).toBeUndefined()
-        expect(contextResult).toMatchObject({
-          assetPath: '/public/assets',
-          breadcrumbs: [],
-          showBreadcrumbs: true,
-          breadcrumbHome: null,
-          languageNavigationItems: [
-            { text: 'English', lang: 'en', href: '/?lang=en', current: true },
-            { text: 'Cymraeg', lang: 'cy', href: '/?lang=cy', current: false }
-          ],
-          backLinkText: 'Back',
-          getAssetPath: expect.any(Function),
-          navigation: [
-            {
-              current: false,
-              text: 'Home',
-              href: '/report-packaging-data'
-            }
-          ],
-          serviceName: 'Report packaging data',
-          serviceUrl: '/',
-          cookiesHref: '/cookies',
-          manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
-          signOutHref: '/sign-out',
-          isSignedIn: false
-        })
+        expect(contextResult).toMatchObject(expectedContext)
       })
 
       test.each(['/', '/report-packaging-data'])(
@@ -231,31 +234,7 @@ describe('context and cache', () => {
 
       test('Should provide expected context', () => {
         expect(contextResult.backLinkHref).toBeUndefined()
-        expect(contextResult).toMatchObject({
-          assetPath: '/public/assets',
-          breadcrumbs: [],
-          showBreadcrumbs: true,
-          breadcrumbHome: null,
-          languageNavigationItems: [
-            { text: 'English', lang: 'en', href: '/?lang=en', current: true },
-            { text: 'Cymraeg', lang: 'cy', href: '/?lang=cy', current: false }
-          ],
-          backLinkText: 'Back',
-          getAssetPath: expect.any(Function),
-          navigation: [
-            {
-              current: false,
-              text: 'Home',
-              href: '/report-packaging-data'
-            }
-          ],
-          serviceName: 'Report packaging data',
-          serviceUrl: '/',
-          cookiesHref: '/cookies',
-          manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
-          signOutHref: '/sign-out',
-          isSignedIn: false
-        })
+        expect(contextResult).toMatchObject(expectedContext)
       })
     })
   })
