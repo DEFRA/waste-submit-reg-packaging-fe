@@ -6,6 +6,11 @@
 # because that work would go out with a release before its testing has
 # finished. It only reads from Jira (GET requests); it never changes a ticket.
 #
+# Each ticket waiting to be released also gets a ticket status: incomplete when
+# one of the fields that must be filled in before a release (by default
+# 'Release Impact' and 'Test Exit Summary') is not set. The ticket is read with
+# scripts/pr-review-jira.sh for this.
+#
 #   npm run release-check                 list the tickets and open the page
 #   npm run release-check -- --no-open    list the tickets in the terminal only
 #
@@ -23,6 +28,10 @@
 #   JIRA_JQL             optional JQL to use instead of the project and status above
 #   JIRA_TESTING_STATUS  optional status of the tickets still being tested (default
 #                        "In Review", the status behind the board's Testing column)
+#   JIRA_REQUIRED_FIELDS optional comma-separated fields a ticket waiting to be
+#                        released must have set, each a field's name as Jira
+#                        shows it or its id, e.g. customfield_10100 (default
+#                        "Release Impact,Test Exit Summary")
 #   JIRA_SITE_URL        optional address you browse Jira at, for the page's ticket
 #                        links, e.g. https://<your-site>.atlassian.net (default: asked
 #                        from Jira)
@@ -71,6 +80,7 @@ email=$JIRA_EMAIL
 project=${JIRA_PROJECT:-SUB}
 status=${JIRA_RELEASE_STATUS:-Ready to Deploy}
 testing_status=${JIRA_TESTING_STATUS:-In Review}
+required_fields=${JIRA_REQUIRED_FIELDS:-Release Impact,Test Exit Summary}
 if [ -n "$JIRA_JQL" ]; then
   jql=$JIRA_JQL
   heading="JQL: $jql"
@@ -86,7 +96,7 @@ if [ -z "$base_url" ] || [ -z "$JIRA_API_TOKEN" ]; then
   exit 1
 fi
 
-fields="summary,status,issuetype,assignee,fixVersions"
+fields="summary,status,issuetype,assignee,fixVersions,components"
 
 # Jira Cloud pages with nextPageToken on /rest/api/3/search/jql; Data Center
 # still uses startAt on /rest/api/2/search.
@@ -126,6 +136,8 @@ for (const { id, key, fields = {} } of issues) {
     status: flat(fields.status?.name),
     assignee: flat(fields.assignee?.displayName) || "Unassigned",
     fixVersions: (fields.fixVersions ?? []).map((v) => flat(v.name)).join(", ") || "-",
+    components: (fields.components ?? []).map((c) => flat(c.name)).join(", ") || "-",
+    versions: (fields.fixVersions ?? []).map((v) => ({ name: flat(v.name), open: !v.released && !v.archived })),
     summary: flat(fields.summary)
   }))
 }
@@ -265,9 +277,99 @@ lookup_development() {
   done
 }
 
-# 1. The tickets waiting to be released, with their pull requests.
+# The fields a ticket must have set before a release. They are asked for by
+# name, but Jira reads a custom field by its id, so the ids are looked up in
+# Jira's list of fields. Prints the ids, comma-separated, then the fields as
+# JSON: each one's name and the Jira fields with that name (Jira allows several
+# fields to share a name; none means Jira has no field called that).
+read_required='
+let input = ""
+for await (const chunk of process.stdin) input += chunk
+const known = JSON.parse(input)
+if (!Array.isArray(known)) process.exit(1)
+const flat = (value) => String(value ?? "").replace(/\s+/g, " ").trim()
+const required = flat(process.argv[1]).split(",").map(flat).filter(Boolean).map((wanted) => {
+  const fields = known
+    .filter(({ id, name }) => id === wanted || flat(name).toLowerCase() === wanted.toLowerCase())
+    .filter(({ id }) => /^\w+$/.test(id))
+    .map(({ id, name }) => ({ id, name: String(name) }))
+  return { name: flat(fields[0]?.name ?? wanted), fields }
+})
+const ids = new Set(required.flatMap(({ fields }) => fields.map(({ id }) => id)))
+process.stdout.write([...ids].join(",") + "\n" + JSON.stringify(required) + "\n")
+'
+
+# Reads a ticket as printed by pr-review-jira.sh and prints one JSON line
+# saying whether each required field is set, missing or unknown. Takes the
+# ticket key and the fields as JSON from above. The ticket text ends with one
+# section per field asked for, in the order asked: a blank line, the field's
+# name and a colon, then its value, which is "(none)" when the field is empty.
+read_fields='
+let input = ""
+for await (const chunk of process.stdin) input += chunk
+const [key, spec] = process.argv.slice(1)
+const required = JSON.parse(spec)
+const asked = [...new Map(required.flatMap(({ fields }) => fields).map((field) => [field.id, field])).values()]
+let text = input.replace(/\r/g, "").trimEnd() + "\n"
+const values = new Map()
+for (const { id, name } of asked.reverse()) {
+  const [{ label, at }] = [name, id]
+    .map((label) => ({ label, at: text.lastIndexOf("\n\n" + label + ":\n") }))
+    .sort((a, b) => b.at - a.at)
+  if (at < 0) break
+  values.set(id, text.slice(at + label.length + 4).trim())
+  text = text.slice(0, at)
+}
+const empty = ["", "(none)", "[]", "{}", "null"]
+const fields = required.map(({ name, fields }) => {
+  const read = fields.filter(({ id }) => values.has(id))
+  const state = !read.length
+    ? "unknown"
+    : read.some(({ id }) => !empty.includes(values.get(id)))
+      ? "set"
+      : "missing"
+  return { name, state }
+})
+console.log(JSON.stringify({ checkFor: key, fields }))
+'
+
+# check_fields <tickets>: puts one JSON line per ticket in $field_checks, saying
+# whether its required fields are set. Each ticket is read with
+# pr-review-jira.sh, with the required fields as its extra fields. A ticket
+# that cannot be read is marked as unknown rather than stopping the check.
+check_fields() {
+  field_checks=""
+  [ -n "$field_ids" ] || return 0
+  for key in $(printf '%s\n' "$1" | sed -n 's/^{"id":"[^"]*","key":"\([A-Za-z0-9_-]*\)".*/\1/p'); do
+    if issue=$(JIRA_EXTRA_FIELDS=$field_ids sh "$(dirname "$0")/pr-review-jira.sh" "$key" 2>/dev/null) &&
+      row=$(printf '%s\n' "$issue" | node --input-type=module -e "$read_fields" "$key" "$field_spec"); then
+      :
+    else
+      row="{\"checkFor\":\"$key\",\"unknown\":true}"
+    fi
+    field_checks="${field_checks:+$field_checks
+}$row"
+  done
+}
+
+# 1. The tickets waiting to be released, with their pull requests and whether
+#    their required fields are set.
 search_tickets "$jql"
 release_tickets=$tickets
+field_ids=""
+if [ -n "$release_tickets" ]; then
+  if required=$(jira_get "$base_url/rest/api/2/field" |
+    node --input-type=module -e "$read_required" "$required_fields" 2>/dev/null); then
+    field_ids=$(printf '%s\n' "$required" | head -n 1)
+    field_spec=$(printf '%s\n' "$required" | tail -n +2)
+  fi
+  if [ -z "$field_ids" ]; then
+    echo "release-flight-check: could not find the fields '$required_fields' in Jira, so ticket status is not available" >&2
+  else
+    echo "release-flight-check: checking the fields '$required_fields' on each ticket in $heading ..." >&2
+  fi
+fi
+check_fields "$release_tickets"
 if [ -n "$release_tickets" ]; then
   echo "release-flight-check: looking up the pull requests linked to each ticket in $heading ..." >&2
 fi
@@ -284,6 +386,23 @@ if [ -n "$testing_tickets" ]; then
 fi
 lookup_development "$testing_tickets" "pullrequest branch"
 testing_development=$development
+
+# 3. The fix versions that already exist in the project and are not released
+#    yet, to warn about before another one is made. Prints one JSON line per
+#    fix version. A failure here is not fatal: the report still names the fix
+#    versions it finds on the tickets themselves.
+read_versions='
+let input = ""
+for await (const chunk of process.stdin) input += chunk
+const versions = JSON.parse(input)
+if (!Array.isArray(versions)) process.exit(1)
+const flat = (value) => String(value ?? "").replace(/\s+/g, " ").trim()
+for (const { name, released, archived } of versions) {
+  if (!released && !archived) console.log(JSON.stringify({ fixVersion: flat(name) }))
+}
+'
+open_versions=$(jira_get "$base_url/rest/api/2/project/$project/versions" |
+  node --input-type=module -e "$read_versions" 2>/dev/null) || open_versions=""
 
 # Ticket links need the address people browse Jira at, which is not the API
 # address when using a scoped token. JIRA_SITE_URL sets it; otherwise ask Jira.
@@ -311,8 +430,10 @@ process.stdin.on("end", () => {
 fi
 
 # The report reads the release tickets, then a line marking where the tickets
-# in testing start, then every pull request and branch.
+# in testing start, then every pull request and branch, then the field checks
+# and the fix versions not released yet.
 printf '%s\n' "$release_tickets" '{"group":"testing"}' "$testing_tickets" \
-  "$release_development" "$testing_development" |
+  "$release_development" "$testing_development" "$field_checks" \
+  "$open_versions" |
   node "$(dirname "$0")/release-flight-check-report.mjs" \
     "$heading" "$open_page" "$site_url" "$testing_heading"

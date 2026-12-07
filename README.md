@@ -335,12 +335,21 @@ each one. A **PR status** column says whether all, some or none of a ticket's pu
 the page you can click a ticket to see its pull requests. Pull requests closed without merging are left out.
 It only reads from Jira and never changes a ticket.
 
+Each of those tickets also shows a **Ticket status**: `Incomplete` when its **Release Impact**
+or **Test Exit Summary** field is not set.
+
 It also lists the tickets in the board's **Testing** column and highlights any whose branches are already
 merged into `main`, because that work would go out with a release before its testing has finished. A branch
 counts as merged when its pull request into `main` is merged.
 
-Finally it suggests what the next fix version should include: the Ready to Deploy tickets whose pull requests
-are all merged, plus any ticket still in Testing whose work is already in `main`, marked as not ready.
+Finally it suggests what the next fix version should include, in two groups. **Ready** holds the Ready to
+Deploy tickets whose pull requests are all merged and whose ticket status is OK. **Needs attention** holds the
+other Ready to Deploy tickets and any ticket still in Testing whose work is already in `main`, each with what
+is left to do. Below that, a warning names any fix version that already exists in the project and is
+not released yet, with the listed tickets it holds, so you can check it before making another.
+
+A ticket's components are in the terminal table and, on the page, in the section that opens when you click the
+ticket.
 
 The pull requests are the ones in the ticket's Development panel in Jira. A pull request is linked there
 automatically when the ticket key (for example `SUB-123`) is in its title, branch name or a commit message.
@@ -356,16 +365,17 @@ To change how it looks, edit the template `scripts/release-flight-check-report.h
 It uses the same Jira settings as `scripts/pr-review-jira.sh`. Set them as environment variables or as
 `JIRA_*` lines in your `.env` file (an environment variable wins over `.env`):
 
-| Variable              | Required | Description                                                                        |
-| --------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `JIRA_BASE_URL`       | Yes      | `https://api.atlassian.com/ex/jira/<cloudId>` for a scoped token, or your site URL |
-| `JIRA_API_TOKEN`      | Yes      | Your [Jira API token](https://id.atlassian.com/manage-profile/security/api-tokens) |
-| `JIRA_EMAIL`          | Cloud    | Your Jira account email (leave unset for a Data Center personal access token)      |
-| `JIRA_PROJECT`        | No       | Project key to search (default `SUB`)                                              |
-| `JIRA_RELEASE_STATUS` | No       | Status to list (default `Ready to Deploy`)                                         |
-| `JIRA_JQL`            | No       | Your own JQL, used instead of the project and status                               |
-| `JIRA_TESTING_STATUS` | No       | Status behind the Testing column (default `In Review`)                             |
-| `JIRA_SITE_URL`       | No       | Address you browse Jira at, for the page's ticket links (default: asked from Jira) |
+| Variable               | Required | Description                                                                               |
+| ---------------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `JIRA_BASE_URL`        | Yes      | `https://api.atlassian.com/ex/jira/<cloudId>` for a scoped token, or your site URL        |
+| `JIRA_API_TOKEN`       | Yes      | Your [Jira API token](https://id.atlassian.com/manage-profile/security/api-tokens)        |
+| `JIRA_EMAIL`           | Cloud    | Your Jira account email (leave unset for a Data Center personal access token)             |
+| `JIRA_PROJECT`         | No       | Project key to search (default `SUB`)                                                     |
+| `JIRA_RELEASE_STATUS`  | No       | Status to list (default `Ready to Deploy`)                                                |
+| `JIRA_JQL`             | No       | Your own JQL, used instead of the project and status                                      |
+| `JIRA_TESTING_STATUS`  | No       | Status behind the Testing column (default `In Review`)                                    |
+| `JIRA_REQUIRED_FIELDS` | No       | Fields a ticket must have set, by name or id (default `Release Impact,Test Exit Summary`) |
+| `JIRA_SITE_URL`        | No       | Address you browse Jira at, for the page's ticket links (default: asked from Jira)        |
 
 A scoped token needs only the `read:jira-work` scope. To fetch a single ticket: `sh scripts/pr-review-jira.sh SUB-123`.
 

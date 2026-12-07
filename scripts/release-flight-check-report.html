@@ -21,35 +21,55 @@
     flaggedTotal   how many tickets still being tested have work already merged
                    into main
     flaggedText    a sentence naming them; empty when there are none
+    incompleteTotal  how many tickets waiting to be released have a required
+                     field not set
+    incompleteText   a sentence naming them and the fields; empty when there
+                     are none
 
-  SUGGESTED FOR THE NEXT FIX VERSION. The card at the top lists the tickets
-  waiting to be released that have passed the checks (every pull request
-  merged), then any ticket still being tested whose work is already in main:
-  it will go out with the release, but it is not ready. For the card:
+    versionTotal     how many fix versions already exist and are not released
+                     yet
+    versionText      a sentence naming them, each with the listed tickets it
+                     holds; empty when there are none
+
+  SUGGESTED FOR THE NEXT FIX VERSION. The card at the top has two groups.
+  Ready: the tickets waiting to be released with every pull request merged and
+  every required field set. Needs attention: the other tickets waiting to be
+  released, and any ticket still being tested whose work is already in main (it
+  will go out with the release, but it is not ready). For the card:
 
     suggestedTotal    how many tickets are on the card
-    suggestedSummary  a phrase counting them, e.g. "4 tickets passed the checks
-                      (all pull requests merged), and 1 ticket not yet ready
-                      but already in main"
-    leftOutTotal      how many tickets waiting to be released are not on the
-                      card because their pull requests are not all merged
-    leftOutText       those tickets and why, e.g. "SUB-123 (Some merged (1 of 2))"
+    suggestedSummary  a phrase counting them, e.g. "2 tickets ready, 4 tickets
+                      with something still to do"
+    readyTotal        how many tickets are in the ready group
+    attentionTotal    how many tickets are in the needs attention group
 
-  The markup between the "suggested" comments is repeated once per ticket on
-  the card, with these placeholders:
+  The markup between the "ready" comments is repeated once per ticket in the
+  ready group, and the markup between the "attention" comments once per ticket
+  in the needs attention group, both with these placeholders:
 
     key, url, summary, ready, readyStatus, note
 
-  ready is "yes" or "no"; readyStatus is "Ready" or "Not ready". note explains
-  it, e.g. "3 of 3 pull requests merged".
+  ready is "yes" in the ready group; in the needs attention group it is "todo"
+  for a ticket waiting to be released and "no" for one still being tested.
+  readyStatus is the same in words: "Ready", "Action needed" or "Not ready".
+  note explains it: for a ready ticket e.g. "3 of 3 pull requests merged ·
+  ticket fields set", otherwise what is left to do, e.g. "1 pull request not
+  merged · Release Impact not set".
 
   WAITING TO BE RELEASED. The markup between the "ticket" comments is repeated
   once per ticket, with these placeholders:
 
-    key, url, type, fixVersions, assignee, summary,
-    mergeStatus, mergeState, mergeCount, prSummary
+    key, url, type, fixVersions, componentList, assignee, summary,
+    mergeStatus, mergeState, mergeCount, prSummary,
+    ticketStatus, ticketState, ticketNote
 
-  url is empty when the Jira site address is not known.
+  url is empty when the Jira site address is not known. componentList is the
+  ticket's components, comma-separated, or "none"; it is shown in the detail
+  under the ticket.
+  ticketStatus says whether the fields that must be filled in before a release
+  are set: "OK", "Incomplete" (one is not set) or "Not available". ticketState
+  is the same as one word for a class name: ok, incomplete or unknown. ticketNote
+  explains it, e.g. "all set" or "Release Impact not set".
   mergeStatus says how far the ticket's pull requests are merged: "All merged",
   "Some merged", "None merged", "No pull requests" or "Not available".
   mergeState is the same as one word for a class name: all, some, none, empty
@@ -64,11 +84,19 @@
   prStatus is the state in words, e.g. "merged"; prState is the same with only
   letters, for use in a class name.
 
+  Also inside the ticket, the markup between the "field" comments is repeated
+  once per required field, with these placeholders:
+
+    fieldName, fieldStatus, fieldState
+
+  fieldStatus is "set", "not set" or "not available"; fieldState is the same
+  as one word: set, missing or unknown.
+
   STILL BEING TESTED. The markup between the "testing-ticket" comments is
   repeated once per ticket, with these placeholders:
 
-    key, url, type, assignee, summary, mainStatus, mainState, mainCount,
-    branchSummary
+    key, url, type, componentList, assignee, summary, mainStatus, mainState,
+    mainCount, branchSummary
 
   mainStatus says whether any of the ticket's branches is already merged into
   main: "Merged to main", "Not merged", "No branches" or "Not available".
@@ -108,6 +136,7 @@
         --warn: #a15c00;
         --bad: #b3261e;
         --bad-tint: #fdf0ef;
+        --warn-tint: #fdf6e7;
       }
       @media (prefers-color-scheme: dark) {
         :root {
@@ -123,6 +152,7 @@
           --warn: #f0a94e;
           --bad: #f2867f;
           --bad-tint: #2b1d1f;
+          --warn-tint: #2a2318;
         }
       }
       body {
@@ -165,6 +195,11 @@
       }
       .alert[data-total='0'] {
         display: none;
+      }
+      /* Something to finish rather than a problem: a ticket field not set. */
+      .alert.warning {
+        border-color: var(--warn);
+        background: var(--warn-tint);
       }
 
       table {
@@ -291,6 +326,26 @@
         font-size: 0.85rem;
       }
 
+      /* Waiting to be released: whether the ticket's required fields are set. */
+      td.ticket-status {
+        white-space: nowrap;
+      }
+      .ticket-ok,
+      .field-set {
+        color: var(--good);
+        border-color: var(--good);
+      }
+      .ticket-incomplete,
+      .field-missing {
+        color: var(--warn);
+        border-color: var(--warn);
+        font-weight: 600;
+      }
+      .ticket-unknown,
+      .field-unknown {
+        color: var(--muted);
+      }
+
       /* Still being tested: a ticket with work already in main stands out. */
       tr.ticket[data-main='merged'],
       tr.ticket[data-main='merged']:hover {
@@ -341,6 +396,12 @@
       }
       .work.branches li {
         grid-template-columns: 17rem 8rem minmax(12rem, 24rem) 1fr;
+      }
+      .work ul.fields {
+        margin-bottom: 0.75rem;
+      }
+      .work ul.fields li {
+        grid-template-columns: 19rem 1fr;
       }
       .work li .badge {
         justify-self: start;
@@ -394,7 +455,7 @@
       }
       .suggested li {
         display: grid;
-        grid-template-columns: 5.5rem 6.5rem minmax(14rem, 1fr) minmax(14rem, 1fr);
+        grid-template-columns: 5.5rem 8rem minmax(14rem, 1fr) minmax(14rem, 1fr);
         gap: 1rem;
         align-items: baseline;
         padding: 0.5rem 0.75rem;
@@ -425,19 +486,47 @@
         border-color: var(--bad);
         font-weight: 600;
       }
+      /* Action needed: waiting to be released, with something left to do. */
+      .suggested li[data-ready='todo'] {
+        background: var(--warn-tint);
+        box-shadow: inset 6px 0 0 var(--warn);
+      }
+      .ready-todo {
+        color: var(--warn);
+        border-color: var(--warn);
+        font-weight: 600;
+      }
+      .suggested li[data-ready='todo'] .suggested-note,
       .suggested li[data-ready='no'] .suggested-note {
         color: var(--text);
       }
-      .left-out {
-        margin: 0.85rem 0 0;
-        padding-top: 0.85rem;
-        border-top: 1px solid var(--line);
+
+      /* The card's two groups: ready, and needs attention. */
+      .group {
+        margin-top: 1.25rem;
+      }
+      .group[data-total='0'] {
+        display: none;
+      }
+      .group:not([data-total='0']) + .group {
+        margin-top: 1.75rem;
+        padding-top: 1.25rem;
+        border-top: 2px solid var(--line);
+      }
+      .group h3 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+      .group-ready h3 {
+        color: var(--good);
+      }
+      .group-attention h3 {
+        color: var(--warn);
+      }
+      .group-note {
+        margin: 0 0 0.6rem;
         color: var(--muted);
         font-size: 0.9rem;
-      }
-      .left-out[data-total='0'],
-      section[data-total='0'] .suggested {
-        display: none;
       }
 
       .empty {
@@ -462,25 +551,46 @@
         <h2>Suggested for the next fix version</h2>
         <p class="meta">{{suggestedSummary}}</p>
 
-        <ul class="suggested">
-          <!-- suggested -->
-          <li data-ready="{{ready}}">
-            <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
-            <span class="badge ready-{{ready}}">{{readyStatus}}</span>
-            <span>{{summary}}</span>
-            <span class="suggested-note">{{note}}</span>
-          </li>
-          <!-- /suggested -->
-        </ul>
+        <div class="group group-ready" data-total="{{readyTotal}}">
+          <h3>Ready</h3>
+          <p class="group-note">
+            All pull requests merged and ticket fields set.
+          </p>
+          <ul class="suggested">
+            <!-- ready -->
+            <li data-ready="{{ready}}">
+              <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
+              <span class="badge ready-{{ready}}">{{readyStatus}}</span>
+              <span>{{summary}}</span>
+              <span class="suggested-note">{{note}}</span>
+            </li>
+            <!-- /ready -->
+          </ul>
+        </div>
 
-        <p class="empty">No tickets have passed the checks yet.</p>
-        <p class="left-out" data-total="{{leftOutTotal}}">
-          Left out because their pull requests are not all merged:
-          {{leftOutText}}
-        </p>
+        <div class="group group-attention" data-total="{{attentionTotal}}">
+          <h3>Needs attention</h3>
+          <p class="group-note">
+            Something is still to be done before these are ready.
+          </p>
+          <ul class="suggested">
+            <!-- attention -->
+            <li data-ready="{{ready}}">
+              <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
+              <span class="badge ready-{{ready}}">{{readyStatus}}</span>
+              <span>{{summary}}</span>
+              <span class="suggested-note">{{note}}</span>
+            </li>
+            <!-- /attention -->
+          </ul>
+        </div>
+
+        <p class="empty">There are no tickets to suggest yet.</p>
       </section>
 
       <p class="alert" data-total="{{flaggedTotal}}">{{flaggedText}}</p>
+      <p class="alert warning" data-total="{{versionTotal}}">{{versionText}}</p>
+      <p class="alert warning" data-total="{{incompleteTotal}}">{{incompleteText}}</p>
 
       <section data-total="{{total}}">
         <h2>Waiting to be released</h2>
@@ -495,6 +605,7 @@
               <th scope="col">Fix version</th>
               <th scope="col">Assignee</th>
               <th scope="col">PR status</th>
+              <th scope="col">Ticket status</th>
               <th scope="col">Summary</th>
             </tr>
           </thead>
@@ -505,7 +616,7 @@
                 <button
                   type="button"
                   aria-expanded="false"
-                  aria-label="Show the pull requests for {{key}}"
+                  aria-label="Show the ticket fields and pull requests for {{key}}"
                 ></button>
               </td>
               <td class="key">
@@ -518,11 +629,24 @@
                 <span class="badge merge-{{mergeState}}">{{mergeStatus}}</span>
                 <span class="merge-count">{{mergeCount}}</span>
               </td>
+              <td class="ticket-status">
+                <span class="badge ticket-{{ticketState}}" title="{{ticketNote}}">{{ticketStatus}}</span>
+              </td>
               <td class="summary">{{summary}}</td>
             </tr>
             <tr class="details" hidden>
               <td></td>
-              <td class="work" colspan="6">
+              <td class="work" colspan="7">
+                <p class="work-summary">Components: {{componentList}}</p>
+                <p class="work-summary">Ticket fields: {{ticketNote}}</p>
+                <ul class="fields">
+                  <!-- field -->
+                  <li>
+                    <span>{{fieldName}}</span>
+                    <span class="badge field-{{fieldState}}">{{fieldStatus}}</span>
+                  </li>
+                  <!-- /field -->
+                </ul>
                 <p class="work-summary">Pull requests: {{prSummary}}</p>
                 <ul>
                   <!-- pr -->
@@ -585,6 +709,7 @@
             <tr class="details" hidden>
               <td></td>
               <td class="work branches" colspan="5">
+                <p class="work-summary">Components: {{componentList}}</p>
                 <p class="work-summary">Branches: {{branchSummary}}</p>
                 <ul>
                   <!-- branch -->
