@@ -80,9 +80,9 @@ jobs:
           profile: frontend
           b2c: ${{ matrix.b2c }}
           # A composite action can't read secrets, so they go in as inputs. The stub doesn't use them.
-          b2c-client-secret: ${{ secrets.WASTE_SUBMIT_REG_PACKAGING_FE_B2C_CLIENT_SECRET }}
-          user-email: ${{ secrets.EPR_USER_EMAIL }}
-          user-password: ${{ secrets.EPR_USER_PASSWORD }}
+          b2c-client-secret: ''  # SUB-471 probe: empty, as a Dependabot PR sees it
+          user-email: ''  # SUB-471 probe: empty, as a Dependabot PR sees it
+          user-password: ''  # SUB-471 probe: empty, as a Dependabot PR sees it
 
   pr-validator:
     name: Run Pull Request Checks
