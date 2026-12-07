@@ -1,5 +1,8 @@
 {% extends 'layouts/main.njk' %}
 
+{# No default breadcrumb trail on error pages #}
+{% set showBreadcrumbs = false %}
+
 {% block content %}
   {{ appHeading({
     text: heading

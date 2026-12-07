@@ -47,9 +47,7 @@ describe('#homeController', () => {
     )
     expect(result).not.toEqual(expect.stringContaining('govuk-breadcrumbs'))
     expect(result).not.toEqual(expect.stringContaining('govuk-back-link'))
-    expect(result).not.toEqual(
-      expect.stringContaining('govuk-language-navigation')
-    )
+    expect(result).toEqual(expect.stringContaining('govuk-language-navigation'))
     expect(statusCode).toBe(statusCodes.ok)
 
     const headerStart = result.indexOf('<header class="govuk-template__header"')

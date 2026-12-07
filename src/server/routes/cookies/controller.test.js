@@ -83,7 +83,7 @@ describe('Cookies route', () => {
     expect(response.payload).toContain(config.get('serviceName'))
     expect($('.govuk-phase-banner').length).toBe(1)
     expect($('.govuk-phase-banner').text()).toContain('Beta')
-    expect($('.govuk-language-navigation').length).toBe(0)
+    expect($('.govuk-language-navigation').length).toBe(1)
     expect($('[data-module="govuk-service-navigation"]').length).toBe(1)
     expect($('.govuk-service-navigation__link').text()).toContain('Home')
     expect($('.govuk-service-navigation__link').text()).not.toContain(

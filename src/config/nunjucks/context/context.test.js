@@ -27,6 +27,33 @@ vi.mock(import('#/config/config.js'), async (importOriginal) => {
   }
 })
 
+// The context for a signed-out request to '/', with no proxy prefix.
+const expectedContext = {
+  assetPath: '/public/assets',
+  breadcrumbs: [],
+  showBreadcrumbs: true,
+  breadcrumbHome: null,
+  languageNavigationItems: [
+    { text: 'English', lang: 'en', href: '/?lang=en', current: true },
+    { text: 'Cymraeg', lang: 'cy', href: '/?lang=cy', current: false }
+  ],
+  backLinkText: 'Back',
+  getAssetPath: expect.any(Function),
+  navigation: [
+    {
+      current: false,
+      text: 'Home',
+      href: '/report-packaging-data'
+    }
+  ],
+  serviceName: 'Report packaging data',
+  serviceUrl: '/',
+  cookiesHref: '/cookies',
+  manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
+  signOutHref: '/sign-out',
+  isSignedIn: false
+}
+
 describe('context and cache', () => {
   beforeEach(() => {
     mockReadFileSync.mockReset()
@@ -57,26 +84,32 @@ describe('context and cache', () => {
 
       test('Should provide expected context', () => {
         expect(contextResult.backLinkHref).toBeUndefined()
-        expect(contextResult).toMatchObject({
-          assetPath: '/public/assets',
-          breadcrumbs: [],
-          showBreadcrumbs: false,
-          backLinkText: 'Back',
-          getAssetPath: expect.any(Function),
-          navigation: [
-            {
-              current: false,
-              text: 'Home',
-              href: '/report-packaging-data'
-            }
-          ],
-          serviceName: 'Report packaging data',
-          serviceUrl: '/',
-          cookiesHref: '/cookies',
-          manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
-          signOutHref: '/sign-out',
-          isSignedIn: false
-        })
+        expect(contextResult).toMatchObject(expectedContext)
+      })
+
+      test.each(['/', '/report-packaging-data'])(
+        'Should give %s no default breadcrumb trail, as it is home',
+        (path) => {
+          expect(contextImport.context({ path }).breadcrumbHome).toBeNull()
+        }
+      )
+
+      test('Should start the default breadcrumb trail at Home on other pages', () => {
+        expect(
+          contextImport.context({ path: '/about' }).breadcrumbHome
+        ).toEqual({ text: 'Home', href: '/report-packaging-data' })
+      })
+
+      test('Should mark the language the user chose as current', () => {
+        const items = contextImport.context({
+          path: '/about',
+          query: { lang: 'cy' }
+        }).languageNavigationItems
+
+        expect(items.map(({ lang, current }) => ({ lang, current }))).toEqual([
+          { lang: 'en', current: false },
+          { lang: 'cy', current: true }
+        ])
       })
 
       test('Should mark the user as signed in when the session has credentials', () => {
@@ -124,6 +157,21 @@ describe('context and cache', () => {
             signOutHref: '/submit-packaging/sign-out',
             navigation: [{ href: '/submit-packaging/report-packaging-data' }]
           })
+        })
+
+        test('Should prefix the breadcrumb home link and language links', () => {
+          const result = contextImport.context({
+            path: '/about',
+            headers: { 'x-forwarded-prefix': '/submit-packaging' }
+          })
+
+          expect(result.breadcrumbHome).toEqual({
+            text: 'Home',
+            href: '/submit-packaging/report-packaging-data'
+          })
+          expect(result.languageNavigationItems[1].href).toBe(
+            '/submit-packaging/about?lang=cy'
+          )
         })
 
         test('Should prefix asset paths', () => {
@@ -186,26 +234,7 @@ describe('context and cache', () => {
 
       test('Should provide expected context', () => {
         expect(contextResult.backLinkHref).toBeUndefined()
-        expect(contextResult).toMatchObject({
-          assetPath: '/public/assets',
-          breadcrumbs: [],
-          showBreadcrumbs: false,
-          backLinkText: 'Back',
-          getAssetPath: expect.any(Function),
-          navigation: [
-            {
-              current: false,
-              text: 'Home',
-              href: '/report-packaging-data'
-            }
-          ],
-          serviceName: 'Report packaging data',
-          serviceUrl: '/',
-          cookiesHref: '/cookies',
-          manageAccountHref: 'http://manage-waste-account.defra.gov.uk/',
-          signOutHref: '/sign-out',
-          isSignedIn: false
-        })
+        expect(contextResult).toMatchObject(expectedContext)
       })
     })
   })

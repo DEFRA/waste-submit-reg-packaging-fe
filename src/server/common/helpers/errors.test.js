@@ -30,9 +30,8 @@ describe('#errors', () => {
     )
     expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
     expect(result).toEqual(expect.stringContaining('Beta'))
-    expect(result).not.toEqual(
-      expect.stringContaining('govuk-language-navigation')
-    )
+    expect(result).toEqual(expect.stringContaining('govuk-language-navigation'))
+    expect(result).not.toEqual(expect.stringContaining('govuk-breadcrumbs'))
     expect(statusCode).toBe(statusCodes.notFound)
   })
 })
