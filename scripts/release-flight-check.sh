@@ -6,10 +6,25 @@
 # because that work would go out with a release before its testing has
 # finished. It only reads from Jira (GET requests); it never changes a ticket.
 #
+# It then reads the history of the main branch of every repository those pull
+# requests belong to, from GitHub (scripts/release-flight-check-git.mjs), to
+# show when each pull request was merged into main and what was merged around
+# it: work that is not ready and is already in main goes out with anything
+# merged after it. Tickets named by those commits that are on neither list are
+# looked up in Jira, to catch work in main for a ticket that is not done.
+#
 # Each ticket waiting to be released also gets a ticket status: incomplete when
 # one of the fields that must be filled in before a release (by default
 # 'Release Impact' and 'Test Exit Summary') is not set. The ticket is read with
 # scripts/pr-review-jira.sh for this.
+#
+# From all of that each ticket waiting to be released gets a release status:
+#   Ready      every pull request is merged, every required field is set, and
+#              none of its commits in main is ahead of a commit for a ticket
+#              that is not ready
+#   Warning    the same, but some of its commits are ahead of such a commit, so
+#              releasing it releases that work too
+#   Not ready  a pull request is not merged or a required field is not set
 #
 #   npm run release-check                 list the tickets and open the page
 #   npm run release-check -- --no-open    list the tickets in the terminal only
@@ -17,8 +32,8 @@
 # The page is written to .cache/release-flight-check.html.
 #
 # Settings (the same ones scripts/pr-review-jira.sh uses). Set them as
-# environment variables or as JIRA_* lines in the repo's .env file; an
-# environment variable wins over .env.
+# environment variables or as JIRA_*, GIT_* and GITHUB_* lines in the repo's
+# .env file; an environment variable wins over .env.
 #   JIRA_BASE_URL        https://api.atlassian.com/ex/jira/<cloudId> for a scoped
 #                        read:jira-work token, or your Jira site URL
 #   JIRA_API_TOKEN       your Jira API token (or a Data Center personal access token)
@@ -35,6 +50,16 @@
 #   JIRA_SITE_URL        optional address you browse Jira at, for the page's ticket
 #                        links, e.g. https://<your-site>.atlassian.net (default: asked
 #                        from Jira)
+#   GITHUB_TOKEN         optional GitHub token for reading main's history; needed
+#                        for private repositories, and lifts GitHub's limit of 60
+#                        requests an hour (a fine-grained token needs read access
+#                        to Contents and Pull requests)
+#   GITHUB_API_URL       optional GitHub API address (default https://api.github.com)
+#   GIT_MAIN_BRANCH      optional branch releases are made from (default main;
+#                        master is tried when a repository does not have it)
+#   GIT_HISTORY_LIMIT    optional number of commits to read from each repository's
+#                        main branch (default 100, at most 500)
+#   GIT_HISTORY          optional; set to off to skip reading GitHub
 #
 # Exit codes: 0 printed the lists (even if empty, and even if tickets are
 # flagged), 1 missing settings or an unknown option, 2 request failed.
@@ -50,8 +75,9 @@ for arg in "$@"; do
   esac
 done
 
-# Pick up JIRA_* lines from .env. Only those lines are read and nothing in the
-# file is executed, so the app's other settings stay out of this script.
+# Pick up JIRA_*, GIT_* and GITHUB_* lines from .env. Only those lines are read
+# and nothing in the file is executed, so the app's other settings stay out of
+# this script.
 env_file="$(dirname "$0")/../.env"
 if [ -f "$env_file" ]; then
   carriage_return=$(printf '\r')
@@ -59,7 +85,7 @@ if [ -f "$env_file" ]; then
     line=${line%"$carriage_return"}
     line=${line#export }
     case "$line" in
-      JIRA_*=*) ;;
+      JIRA_*=* | GIT_*=* | GITHUB_*=*) ;;
       *) continue ;;
     esac
     name=${line%%=*}
@@ -134,9 +160,11 @@ for (const { id, key, fields = {} } of issues) {
     key,
     type: flat(fields.issuetype?.name),
     status: flat(fields.status?.name),
+    category: flat(fields.status?.statusCategory?.key),
     assignee: flat(fields.assignee?.displayName) || "Unassigned",
     fixVersions: (fields.fixVersions ?? []).map((v) => flat(v.name)).join(", ") || "-",
     components: (fields.components ?? []).map((c) => flat(c.name)).join(", ") || "-",
+    componentNames: (fields.components ?? []).map((c) => flat(c.name)).filter(Boolean),
     versions: (fields.fixVersions ?? []).map((v) => ({ name: flat(v.name), open: !v.released && !v.archived })),
     summary: flat(fields.summary)
   }))
@@ -144,10 +172,13 @@ for (const { id, key, fields = {} } of issues) {
 process.stdout.write(lines.join("\n") + "\n")
 '
 
-# search_tickets <jql>: puts one JSON line per matching ticket in $tickets.
+# search_tickets <jql> [quiet]: puts one JSON line per matching ticket in
+# $tickets. Returns 2 when the search fails, saying so unless asked to be quiet.
 search_tickets() {
   tickets=""
   cursor=""
+  # Where curl's own error message goes: nowhere when asked to be quiet.
+  if [ -n "$2" ]; then exec 3>/dev/null; else exec 3>&2; fi
   while :; do
     case "$url" in
       */search/jql) page_param=${cursor:+nextPageToken=$cursor} ;;
@@ -161,14 +192,14 @@ search_tickets() {
         --data-urlencode "fields=$fields" \
         --data-urlencode "maxResults=100" \
         ${page_param:+--data-urlencode "$page_param"} \
-        "$url") || {
-      echo "release-flight-check: Jira search failed for: $1" >&2
-      exit 2
+        "$url" 2>&3) || {
+      [ -n "$2" ] || echo "release-flight-check: Jira search failed for: $1" >&2
+      return 2
     }
 
     page=$(printf '%s' "$response" | node --input-type=module -e "$read_page") || {
-      echo "release-flight-check: could not read the Jira response" >&2
-      exit 2
+      [ -n "$2" ] || echo "release-flight-check: could not read the Jira response" >&2
+      return 2
     }
 
     cursor=$(printf '%s\n' "$page" | head -n 1)
@@ -354,7 +385,7 @@ check_fields() {
 
 # 1. The tickets waiting to be released, with their pull requests and whether
 #    their required fields are set.
-search_tickets "$jql"
+search_tickets "$jql" || exit 2
 release_tickets=$tickets
 field_ids=""
 if [ -n "$release_tickets" ]; then
@@ -379,7 +410,7 @@ release_development=$development
 # 2. The tickets still being tested, with their pull requests and branches, to
 #    spot work that is already merged into main and so would go out with a
 #    release before its testing has finished.
-search_tickets "$testing_jql"
+search_tickets "$testing_jql" || exit 2
 testing_tickets=$tickets
 if [ -n "$testing_tickets" ]; then
   echo "release-flight-check: looking up the branches linked to each ticket in $testing_heading ..." >&2
@@ -387,7 +418,41 @@ fi
 lookup_development "$testing_tickets" "pullrequest branch"
 testing_development=$development
 
-# 3. The fix versions that already exist in the project and are not released
+# 3. The history of main in every repository those pull requests belong to,
+#    read from GitHub, and the tickets its commits name that are on neither
+#    list above, looked up in Jira. A failure here is not fatal: the report is
+#    made without the history, or with those tickets' status not known.
+git_history=""
+other_tickets=""
+if [ "${GIT_HISTORY:-on}" != off ] && [ -n "$release_development$testing_development" ]; then
+  echo "release-flight-check: reading the history of ${GIT_MAIN_BRANCH:-main} from GitHub ..." >&2
+  git_history=$(printf '%s\n' "$release_tickets" "$testing_tickets" \
+    "$release_development" "$testing_development" |
+    node "$(dirname "$0")/release-flight-check-git.mjs" "$project") || {
+    echo "release-flight-check: could not read GitHub, so the history of main is not shown" >&2
+    git_history=""
+  }
+
+  other_keys=$(printf '%s\n' "$git_history" |
+    sed -n 's/^{"git":"lookup","keys":"\([A-Za-z0-9_,-]*\)"}$/\1/p')
+  if [ -n "$other_keys" ]; then
+    echo "release-flight-check: looking up the other tickets named in that history ..." >&2
+    # One search for them all; Jira refuses it when any one of the keys does
+    # not exist, so then they are looked up one at a time.
+    if search_tickets "key in ($other_keys)" quiet; then
+      other_tickets=$tickets
+    else
+      for key in $(printf '%s' "$other_keys" | tr ',' ' '); do
+        if search_tickets "key = $key" quiet && [ -n "$tickets" ]; then
+          other_tickets="${other_tickets:+$other_tickets
+}$tickets"
+        fi
+      done
+    fi
+  fi
+fi
+
+# 4. The fix versions that already exist in the project and are not released
 #    yet, to warn about before another one is made. Prints one JSON line per
 #    fix version. A failure here is not fatal: the report still names the fix
 #    versions it finds on the tickets themselves.
@@ -430,10 +495,12 @@ process.stdin.on("end", () => {
 fi
 
 # The report reads the release tickets, then a line marking where the tickets
-# in testing start, then every pull request and branch, then the field checks
-# and the fix versions not released yet.
+# in testing start, then one marking where the other tickets named in main's
+# history start, then every pull request and branch, then the field checks,
+# the fix versions not released yet and main's history.
 printf '%s\n' "$release_tickets" '{"group":"testing"}' "$testing_tickets" \
+  '{"group":"other"}' "$other_tickets" \
   "$release_development" "$testing_development" "$field_checks" \
-  "$open_versions" |
+  "$open_versions" "$git_history" |
   node "$(dirname "$0")/release-flight-check-report.mjs" \
     "$heading" "$open_page" "$site_url" "$testing_heading"

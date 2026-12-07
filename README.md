@@ -342,14 +342,87 @@ It also lists the tickets in the board's **Testing** column and highlights any w
 merged into `main`, because that work would go out with a release before its testing has finished. A branch
 counts as merged when its pull request into `main` is merged.
 
-Finally it suggests what the next fix version should include, in two groups. **Ready** holds the Ready to
-Deploy tickets whose pull requests are all merged and whose ticket status is OK. **Needs attention** holds the
-other Ready to Deploy tickets and any ticket still in Testing whose work is already in `main`, each with what
-is left to do. Below that, a warning names any fix version that already exists in the project and is
+From all of that, each Ready to Deploy ticket gets a **Release status**:
+
+| Release status | Meaning                                                                                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ready          | Every pull request is merged, the ticket status is OK, and none of its commits in `main` is ahead of a commit for a ticket that is not ready                                |
+| Warning        | Every pull request is merged and the ticket status is OK, but some of its commits are ahead of a commit for a ticket that is not ready: releasing it releases that work too |
+| Not ready      | A pull request is not merged, or the ticket status is not OK                                                                                                                |
+
+Finally it suggests what the next fix version should include, in three groups. **Ready** and **Warning** hold
+the Ready to Deploy tickets with those release statuses; each ticket with a warning names the work it was
+merged after. **Needs attention** holds the Ready to Deploy tickets that are not ready and any ticket still in
+Testing whose work is already in `main`, each with what is left to do. Below that, a warning names any fix version that already exists in the project and is
 not released yet, with the listed tickets it holds, so you can check it before making another.
 
 A ticket's components are in the terminal table and, on the page, in the section that opens when you click the
-ticket.
+ticket, each as a pill.
+
+On the page the PR status, the ticket status and the release status are icons. Hover over one for the status
+in words and the reason; the ticket status and release status are also written out in the section that opens
+under the ticket. The terminal table keeps the words.
+
+| Icon               | PR status        | Ticket status | Release status |
+| ------------------ | ---------------- | ------------- | -------------- |
+| Green tick         | All merged       | OK            | Ready          |
+| Amber half circle  | Some merged      |               |                |
+| Amber triangle     |                  | Incomplete    | Warning        |
+| Red cross          | None merged      |               | Not ready      |
+| Grey circled dash  | No pull requests |               |                |
+| Grey question mark | Not available    | Not available |                |
+
+The PR status keeps its count beside the icon, for example `1 of 2`. In the section that opens under a ticket,
+each required field has a green tick when it is set, a red cross when it is not, and a grey question mark when
+it could not be read.
+
+The release status has the same icon wherever it appears: on the card at the top, and beside each commit in
+the **Merged into main** graph, where a commit for a ticket that is not ready also says why in words.
+
+The **Branches** column of the tickets still in Testing uses the PR status icons for how many of a ticket's
+branches are in `main`: a tick for all of them, a half circle for some, a cross for none. The icon states the
+fact only. For a ticket in Testing, work in `main` is the thing to look at, and it is the red highlight on the
+row that says so, not the colour of the icon.
+
+### What is already in main
+
+The check also reads, from GitHub, the history of the `main` branch of every repository those pull requests
+belong to, and shows it as a graph under **Merged into main**: one row per commit, newest first, with when it
+was merged, its tag, its pull request and the tickets it belongs to. This is there to catch work that is in
+`main` for a ticket that is not ready, because a release of `main` sends it out with everything merged after
+it.
+
+A commit belongs to a ticket when it merged a pull request linked to the ticket in Jira, or when its message
+names the ticket. Each one is marked with where its ticket stands:
+
+| Mark  | Meaning                                                                                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------ |
+| Green | Ready                                                                                                        |
+| Amber | Warning: would be ready, but merged after work that is not ready, in this repository or another              |
+| Red   | Not ready: a pull request not merged or a field not set, still being tested, or on neither list and not done |
+| Grey  | A ticket that is done, or no ticket                                                                          |
+
+Work is treated as **not ready** when its ticket is red. From the oldest such commit upwards the line of the
+graph is red: releasing `main` anywhere on the red releases that work. Each repository says where that work
+starts and names the last commit, and tag, before it. Three warnings come from this:
+
+- a ticket with a **Warning**: it would be ready, but was merged after work that is not ready, so releasing it
+  releases that work too;
+- a ticket **on neither list that is not done** but is named by a commit in `main` (for example one still
+  In Progress). It is also added to **Needs attention**;
+- a ticket's pull request that was **merged into a branch other than `main`**, so is not in `main` at all.
+
+None of these blocks anything: they are there for you to decide on, case by case. On the page, a ticket's pull
+requests also show when each was merged.
+
+On the page each repository is a card you can open and close by clicking its heading. A card starts open when
+its `main` has work that is not ready, and closed otherwise. The edge of the card is red when it has such
+work, amber when it has none but a pull request went into another branch, and green when there is nothing to
+report; the colour shows whether the card is open or closed.
+
+Public repositories are read without a token, up to GitHub's limit of 60 requests an hour (a run makes about
+two per repository). Set `GITHUB_TOKEN` to read private repositories, such as `cdp-app-config`, and to lift
+that limit. A repository that cannot be read says so on its card and the rest of the check carries on.
 
 The pull requests are the ones in the ticket's Development panel in Jira. A pull request is linked there
 automatically when the ticket key (for example `SUB-123`) is in its title, branch name or a commit message.
@@ -362,8 +435,9 @@ npm run release-check -- --no-open    # list the tickets in the terminal only
 The page is written to `.cache/release-flight-check.html` (not committed) and opened in your default browser.
 To change how it looks, edit the template `scripts/release-flight-check-report.html`.
 
-It uses the same Jira settings as `scripts/pr-review-jira.sh`. Set them as environment variables or as
-`JIRA_*` lines in your `.env` file (an environment variable wins over `.env`):
+It uses the same Jira settings as `scripts/pr-review-jira.sh`. Set them, and the GitHub ones, as environment
+variables or as `JIRA_*`, `GIT_*` and `GITHUB_*` lines in your `.env` file (an environment variable wins over
+`.env`):
 
 | Variable               | Required | Description                                                                               |
 | ---------------------- | -------- | ----------------------------------------------------------------------------------------- |
@@ -377,7 +451,18 @@ It uses the same Jira settings as `scripts/pr-review-jira.sh`. Set them as envir
 | `JIRA_REQUIRED_FIELDS` | No       | Fields a ticket must have set, by name or id (default `Release Impact,Test Exit Summary`) |
 | `JIRA_SITE_URL`        | No       | Address you browse Jira at, for the page's ticket links (default: asked from Jira)        |
 
-A scoped token needs only the `read:jira-work` scope. To fetch a single ticket: `sh scripts/pr-review-jira.sh SUB-123`.
+| Variable            | Required | Description                                                                                    |
+| ------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `GITHUB_TOKEN`      | No       | [GitHub token](https://github.com/settings/tokens) for private repositories and a higher limit |
+| `GITHUB_API_URL`    | No       | GitHub API address (default `https://api.github.com`)                                          |
+| `GIT_MAIN_BRANCH`   | No       | Branch releases are made from (default `main`; `master` is tried when a repository lacks it)   |
+| `GIT_HISTORY_LIMIT` | No       | Commits to read from each repository's main branch (default `100`, at most `500`)              |
+| `GIT_HISTORY`       | No       | Set to `off` to skip reading GitHub                                                            |
+
+A fine-grained GitHub token needs read access to **Contents** and **Pull requests** on the repositories; a
+classic token needs the `repo` scope for private ones. The token is only ever sent to the GitHub API address.
+
+A scoped Jira token needs only the `read:jira-work` scope. To fetch a single ticket: `sh scripts/pr-review-jira.sh SUB-123`.
 
 ## Licence
 

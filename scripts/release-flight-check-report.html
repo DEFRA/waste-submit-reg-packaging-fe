@@ -8,7 +8,7 @@
   The page has two lists: the tickets waiting to be released, and the tickets
   still being tested. In both, a ticket is a row, followed by a hidden row of
   detail that the script at the bottom of this page shows when the ticket row
-  is clicked.
+  is clicked. Above them is the history of each repository's main branch.
 
   For the whole page:
 
@@ -26,46 +26,134 @@
     incompleteText   a sentence naming them and the fields; empty when there
                      are none
 
+    strayTotal       how many tickets on neither list are not done but have
+                     commits in main
+    strayText        a sentence naming them; empty when there are none
+    heldTotal        how many tickets have a warning: they would be ready but
+                     were merged after work that is not ready
+    heldText         a sentence naming them and that work; empty when there
+                     are none
+
     versionTotal     how many fix versions already exist and are not released
                      yet
     versionText      a sentence naming them, each with the listed tickets it
                      holds; empty when there are none
 
-  SUGGESTED FOR THE NEXT FIX VERSION. The card at the top has two groups.
-  Ready: the tickets waiting to be released with every pull request merged and
-  every required field set. Needs attention: the other tickets waiting to be
-  released, and any ticket still being tested whose work is already in main (it
-  will go out with the release, but it is not ready). For the card:
+  SUGGESTED FOR THE NEXT FIX VERSION. The card at the top has three groups,
+  one per release status. Ready: the tickets waiting to be released with every
+  pull request merged, every required field set and no work that is not ready
+  merged before them. Warning: those that would be ready, but were merged
+  after work that is not ready, so releasing them releases that work too.
+  Needs attention: the tickets waiting to be released that are not ready (a
+  pull request not merged or a required field not set), and any ticket still
+  being tested, or on neither list and not done, whose work is already in main
+  (it will go out with the release, but it is not ready). For the card:
 
     suggestedTotal    how many tickets are on the card
-    suggestedSummary  a phrase counting them, e.g. "2 tickets ready, 4 tickets
-                      with something still to do"
+    suggestedSummary  a phrase counting them, e.g. "2 tickets ready, 1 ticket
+                      with a warning, 4 tickets with something still to do"
     readyTotal        how many tickets are in the ready group
+    warnedTotal       how many tickets are in the warning group
     attentionTotal    how many tickets are in the needs attention group
 
   The markup between the "ready" comments is repeated once per ticket in the
-  ready group, and the markup between the "attention" comments once per ticket
-  in the needs attention group, both with these placeholders:
+  ready group, the markup between the "warned" comments once per ticket in the
+  warning group, and the markup between the "attention" comments once per
+  ticket in the needs attention group, all with these placeholders:
 
-    key, url, summary, ready, readyStatus, note
+    key, url, summary, ready, readyStatus, readyIcon, note
 
-  ready is "yes" in the ready group; in the needs attention group it is "todo"
-  for a ticket waiting to be released and "no" for one still being tested.
-  readyStatus is the same in words: "Ready", "Action needed" or "Not ready".
+  ready is the ticket's release status as one word: "yes" in the ready group,
+  "warn" in the warning group and "no" in the needs attention group.
+  readyStatus is the same in words: "Ready", "Warning" or "Not ready". It is
+  shown as an icon, named by readyIcon: check, warning or cross, the same
+  icons the release status has in the list of tickets further down.
   note explains it: for a ready ticket e.g. "3 of 3 pull requests merged ·
-  ticket fields set", otherwise what is left to do, e.g. "1 pull request not
-  merged · Release Impact not set".
+  ticket fields set", for a warning the work it was merged after, e.g. "Merged
+  after SUB-125 in my-repo, which is not ready", otherwise what is left to do,
+  e.g. "1 pull request not merged · Release Impact not set".
+
+  MERGED INTO MAIN. The history of the main branch of each repository the
+  tickets' pull requests belong to, read from GitHub. historyTotal is how many
+  repositories there are; the section is hidden when it is 0. The markup
+  between the "repo" comments is repeated once per repository, with these
+  placeholders:
+
+    repoName, repoUrl, repoBranch, repoState, repoHealth, repoOpen, repoNote,
+    repoElsewhere, repoMore
+
+  Each repository is a card that opens and closes to show its graph; its name
+  and notes stay in view when it is closed. repoState is "ok", or
+  "unavailable" when the repository could not be read. repoHealth sets the
+  colour of the card's edge: "alert" (red) when its main has work that is not
+  ready, "elsewhere" (amber) when it has none but a pull request went into
+  another branch, "clear" (green) when there is nothing to report, or
+  "unknown" when it could not be read. repoOpen is the word "open" for a card
+  that starts open, which is one whose main has work that is not ready; it is
+  empty for the rest, which start closed. repoNote says
+  where that work starts and names the last commit before it, or why the
+  repository could not be read. repoElsewhere names the tickets' pull requests
+  that were merged into a branch other than main, so are not in main; empty
+  when there are none. repoMore says that older commits were not read; empty
+  when they all were.
+
+  Inside the repository, the markup between the "commit" comments is repeated
+  once per row of the graph, newest first, with these placeholders:
+
+    commitKind, commitState, commitAbove, commitDate, commitSha, commitUrl,
+    commitTag, commitPr, commitIcon, commitRelease, commitTitle, commitStatus,
+    commitSubject, commitMark, commitNote
+
+  commitKind is "merge" (a merge commit), "commit", "older" (a merged pull
+  request older than the history read) or "gap" (a run of other commits,
+  counted in commitSubject and not listed). commitState is where the commit's
+  ticket stands: yes (ready), warn (warning: it would be ready, but was merged
+  after work that is not ready, in this repository or another), no (not
+  ready), done, unknown or none (no ticket). For yes, warn and no the commit
+  shows the ticket's release status as an icon: commitIcon names it (check,
+  warning or cross), commitRelease is the status in words for its label, and
+  commitTitle is its tooltip, e.g. "Warning" or "Not ready: Still being
+  tested". commitIcon is empty for the rest, which have no icon. commitStatus
+  is the words shown beside it: for "no" the reason, e.g. "1 pull request not
+  merged" or "Still being tested", for done and unknown the ticket's status,
+  and empty for yes, warn and none. commitAbove is "yes" when the commit, or
+  one beneath it, belongs to work that is not ready, so releasing main at this
+  commit releases that work.
+  commitTag is the tag on the commit, commitPr the pull request it merged, e.g.
+  "#12"; both may be empty. commitMark is set on the last commit before the
+  work that is not ready.
+
+  Inside the commit, the markup between the "on" comments is repeated once per
+  ticket the commit belongs to, with these placeholders:
+
+    onKey, onUrl, onState
 
   WAITING TO BE RELEASED. The markup between the "ticket" comments is repeated
   once per ticket, with these placeholders:
 
-    key, url, type, fixVersions, componentList, assignee, summary,
-    mergeStatus, mergeState, mergeCount, prSummary,
-    ticketStatus, ticketState, ticketNote
+    key, url, type, fixVersions, componentNone, assignee, summary,
+    mergeStatus, mergeState, mergeIcon, mergeCount, prSummary,
+    ticketStatus, ticketState, ticketIcon, ticketNote,
+    releaseStatus, releaseState, releaseIcon, releaseNote
 
-  url is empty when the Jira site address is not known. componentList is the
-  ticket's components, comma-separated, or "none"; it is shown in the detail
-  under the ticket.
+  url is empty when the Jira site address is not known.
+  The ticket's components are shown in the detail under the ticket, each as a
+  pill: the markup between the "component" comments is repeated once per
+  component, with the placeholder componentName. componentNone is the word
+  "none" when the ticket has no components, and empty otherwise.
+  The PR status, the ticket status and the release status are shown as icons,
+  with their words as the icon's label and its tooltip. mergeIcon, ticketIcon
+  and releaseIcon name the icon, one of those defined at the top of the page:
+  check, partial, warning, cross, none or unknown. The PR status is a check
+  for all merged, partial for some merged, a cross for none merged, none for
+  no pull requests and unknown for not available.
+  releaseStatus says whether the ticket can be released: "Ready" (every pull
+  request merged, every required field set, and none of its commits in main
+  ahead of a commit for a ticket that is not ready), "Warning" (the same, but
+  some of its commits are ahead of such a commit, so releasing it releases
+  that work too) or "Not ready" (a pull request is not merged or a required
+  field is not set). releaseState is the same as one word for a class name:
+  yes, warn or no. releaseNote explains it, as note does on the card above.
   ticketStatus says whether the fields that must be filled in before a release
   are set: "OK", "Incomplete" (one is not set) or "Not available". ticketState
   is the same as one word for a class name: ok, incomplete or unknown. ticketNote
@@ -79,28 +167,38 @@
   Inside the ticket, the markup between the "pr" comments is repeated once per
   pull request, with these placeholders:
 
-    prUrl, prRepo, prNumber, prTitle, prStatus, prState
+    prUrl, prRepo, prNumber, prTitle, prStatus, prState, prWhen
 
+  prWhen is when a merged pull request went into main and the tag on its
+  commit, e.g. "3 Dec 2026, 14:05 · 0.31.0"; empty when not known.
   prStatus is the state in words, e.g. "merged"; prState is the same with only
   letters, for use in a class name.
 
   Also inside the ticket, the markup between the "field" comments is repeated
   once per required field, with these placeholders:
 
-    fieldName, fieldStatus, fieldState
+    fieldName, fieldStatus, fieldState, fieldIcon
 
   fieldStatus is "set", "not set" or "not available"; fieldState is the same
-  as one word: set, missing or unknown.
+  as one word: set, missing or unknown. It is shown as an icon, named by
+  fieldIcon: check for set, cross for not set, unknown for not available.
 
   STILL BEING TESTED. The markup between the "testing-ticket" comments is
   repeated once per ticket, with these placeholders:
 
-    key, url, type, componentList, assignee, summary, mainStatus, mainState,
-    mainCount, branchSummary
+    key, url, type, componentNone, assignee, summary, mainStatus, mainState,
+    mainMerge, mainIcon, mainCount, branchSummary
+
+  The ticket's components are pills in the detail under the ticket, as above.
 
   mainStatus says whether any of the ticket's branches is already merged into
   main: "Merged to main", "Not merged", "No branches" or "Not available".
   mainState is the same as one word: merged, clear, empty or unknown.
+  It is shown with the icons the PR status has above. mainMerge says how many
+  of the branches are in main, in the words of mergeState: all, some, none,
+  empty or unknown; mainIcon names its icon: check, partial, cross, none or
+  unknown. A ticket that commits in main name, with no branch known to be
+  merged, is "some".
   mainCount is e.g. "2 of 3" branches merged into main, or empty.
   branchSummary says the same as a phrase, e.g. "2 of 3 merged into main".
 
@@ -108,8 +206,9 @@
   per branch, with these placeholders:
 
     branchUrl, branchRepo, branchNumber, branchFlow, branchTitle,
-    branchStatus, branchState
+    branchStatus, branchState, branchWhen
 
+  branchWhen is when the branch's pull request was merged, as prWhen above.
   branchNumber and branchTitle are the branch's pull request, empty when it has
   none. branchFlow is the branch and where its pull request goes, e.g.
   "SUB-123-fix → main". branchStatus is "in main", "open", "merged" (into a
@@ -230,7 +329,8 @@
       td.type,
       td.fix-versions,
       td.assignee,
-      td.merge {
+      td.merge,
+      td.release-status {
         white-space: nowrap;
       }
       td.summary {
@@ -326,6 +426,20 @@
         font-size: 0.85rem;
       }
 
+      /* A status shown as an icon: its words are the icon's label and its
+         tooltip. The icon takes the colour of the status. */
+      .status-icon {
+        display: block;
+        flex: none;
+        width: 1.4rem;
+        height: 1.4rem;
+      }
+      /* The PR status: its icon, then how many pull requests are merged. */
+      .merge-progress {
+        display: flex;
+        align-items: center;
+      }
+
       /* Waiting to be released: whether the ticket's required fields are set. */
       td.ticket-status {
         white-space: nowrap;
@@ -335,11 +449,13 @@
         color: var(--good);
         border-color: var(--good);
       }
-      .ticket-incomplete,
-      .field-missing {
+      .ticket-incomplete {
         color: var(--warn);
         border-color: var(--warn);
         font-weight: 600;
+      }
+      .field-missing {
+        color: var(--bad);
       }
       .ticket-unknown,
       .field-unknown {
@@ -354,19 +470,6 @@
       tr.ticket[data-main='merged'] td.toggle {
         box-shadow: inset 6px 0 0 var(--bad);
       }
-      .main-merged {
-        color: var(--bad);
-        border-color: var(--bad);
-        font-weight: 600;
-      }
-      .main-clear {
-        color: var(--good);
-        border-color: var(--good);
-      }
-      .main-empty,
-      .main-unknown {
-        color: var(--muted);
-      }
 
       /* The detail under a ticket: its pull requests or branches. */
       tr.details td {
@@ -375,6 +478,20 @@
       tr.details td.work {
         padding-top: 0.25rem;
         padding-bottom: 1rem;
+      }
+      /* A ticket's components, each a pill. */
+      .components {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 0.4rem;
+        align-items: baseline;
+      }
+      .components .badge {
+        background: var(--surface);
+        color: var(--text);
+      }
+      .components :empty {
+        display: none;
       }
       .work-summary {
         margin: 0.5rem 0;
@@ -388,20 +505,32 @@
       }
       .work li {
         display: grid;
-        grid-template-columns: 19rem 5rem 1fr;
+        grid-template-columns: 19rem 5rem 13rem 1fr;
         gap: 0.75rem;
         align-items: baseline;
         padding: 0.3rem 0;
         font-size: 0.9rem;
       }
       .work.branches li {
-        grid-template-columns: 17rem 8rem minmax(12rem, 24rem) 1fr;
+        grid-template-columns: 17rem 8rem 13rem minmax(12rem, 20rem) 1fr;
+      }
+      .merged-when {
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
       }
       .work ul.fields {
         margin-bottom: 0.75rem;
       }
+      /* The required fields: an icon saying whether each is set, then its
+         name. */
       .work ul.fields li {
-        grid-template-columns: 19rem 1fr;
+        grid-template-columns: 1.2rem 1fr;
+        gap: 0.5rem;
+        align-items: center;
+      }
+      .work ul.fields .status-icon {
+        width: 1.2rem;
+        height: 1.2rem;
       }
       .work li .badge {
         justify-self: start;
@@ -455,7 +584,10 @@
       }
       .suggested li {
         display: grid;
-        grid-template-columns: 5.5rem 8rem minmax(14rem, 1fr) minmax(14rem, 1fr);
+        grid-template-columns: 5.5rem 1.4rem minmax(14rem, 1fr) minmax(
+            14rem,
+            1fr
+          );
         gap: 1rem;
         align-items: baseline;
         padding: 0.5rem 0.75rem;
@@ -465,18 +597,20 @@
         font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
-      .suggested li .badge {
-        justify-self: start;
+      .suggested li .status-icon {
+        align-self: center;
       }
       .suggested-note {
         color: var(--muted);
         font-size: 0.9rem;
       }
+      /* A ticket's release status, on the card and in the table below. */
       .ready-yes {
         color: var(--good);
         border-color: var(--good);
       }
-      /* Not ready: in main already, so it will go out, but still being tested. */
+      /* Not ready: something is left to do on the ticket, or it is in main
+         already, so it will go out, but is still being tested or not done. */
       .suggested li[data-ready='no'] {
         background: var(--bad-tint);
         box-shadow: inset 6px 0 0 var(--bad);
@@ -486,29 +620,323 @@
         border-color: var(--bad);
         font-weight: 600;
       }
-      /* Action needed: waiting to be released, with something left to do. */
-      .suggested li[data-ready='todo'] {
+      /* Warning: would be ready, but merged after work that is not ready. */
+      .suggested li[data-ready='warn'] {
         background: var(--warn-tint);
         box-shadow: inset 6px 0 0 var(--warn);
       }
-      .ready-todo {
+      .ready-warn {
         color: var(--warn);
         border-color: var(--warn);
         font-weight: 600;
       }
-      .suggested li[data-ready='todo'] .suggested-note,
+      .suggested li[data-ready='warn'] .suggested-note,
       .suggested li[data-ready='no'] .suggested-note {
         color: var(--text);
       }
 
-      /* The card's two groups: ready, and needs attention. */
+      /* Merged into main: one card per repository, holding its graph. */
+      section.history[data-total='0'] {
+        display: none;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem 1.25rem;
+        margin: 0 0 0.5rem;
+        padding: 0;
+        list-style: none;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .legend .dot {
+        display: inline-block;
+        width: 0.7rem;
+        height: 0.7rem;
+        margin-right: 0.35rem;
+        border-radius: 50%;
+        background: var(--dot, var(--muted));
+        vertical-align: -0.05rem;
+      }
+      .legend .line {
+        display: inline-block;
+        width: 1.25rem;
+        height: 3px;
+        margin-right: 0.35rem;
+        background: var(--bad);
+        vertical-align: 0.2rem;
+      }
+      .repo {
+        margin-top: 1rem;
+        padding: 1rem 1.25rem;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      /* The card's edge says how the repository stands, open or closed. */
+      .repo[data-health='alert'] {
+        border-left: 6px solid var(--bad);
+      }
+      .repo[data-health='elsewhere'] {
+        border-left: 6px solid var(--warn);
+      }
+      .repo[data-health='clear'] {
+        border-left: 6px solid var(--good);
+      }
+      /* The card's heading opens and closes it. */
+      .repo summary {
+        position: relative;
+        padding-left: 1.6rem;
+        list-style: none;
+        cursor: pointer;
+      }
+      .repo summary::-webkit-details-marker {
+        display: none;
+      }
+      .repo summary::before {
+        content: '';
+        position: absolute;
+        top: 0.5rem;
+        left: 0.15rem;
+        width: 0.45rem;
+        height: 0.45rem;
+        border-right: 2px solid var(--muted);
+        border-bottom: 2px solid var(--muted);
+        transform: rotate(-45deg);
+        transition: transform 0.12s;
+      }
+      .repo[open] summary::before {
+        transform: translate(2px, -2px) rotate(45deg);
+      }
+      .repo summary:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      /* Nothing to open when the repository could not be read. */
+      .repo[data-state='unavailable'] summary {
+        cursor: default;
+        pointer-events: none;
+      }
+      .repo[data-state='unavailable'] summary a {
+        pointer-events: auto;
+      }
+      .repo[data-state='unavailable'] summary::before {
+        display: none;
+      }
+      .repo > .graph {
+        margin-top: 0.75rem;
+      }
+      .repo h3 {
+        margin: 0;
+        font-size: 1.05rem;
+      }
+      .repo-branch {
+        margin-left: 0.4rem;
+        color: var(--muted);
+        font:
+          0.85rem ui-monospace,
+          'Cascadia Mono',
+          Consolas,
+          monospace;
+      }
+      .repo-note {
+        display: block;
+        margin: 0.25rem 0 0;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .repo[data-health='alert'] .repo-note {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .repo-more,
+      .repo-elsewhere {
+        display: block;
+        margin: 0.5rem 0 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .repo-elsewhere {
+        color: var(--warn);
+        font-weight: 600;
+      }
+      .repo-more:empty,
+      .repo-elsewhere:empty {
+        display: none;
+      }
+
+      /* The graph: a date, the line of main with a dot per commit, and what
+         the commit is. The line is red from the oldest commit that is not
+         ready upwards: releasing main anywhere on the red releases that work. */
+      .graph {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .graph li {
+        display: grid;
+        grid-template-columns: 9.5rem 2.25rem 1fr;
+        font-size: 0.9rem;
+      }
+      .graph .when {
+        padding: 0.4rem 0.75rem 0.4rem 0;
+        color: var(--muted);
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .graph .rail {
+        position: relative;
+      }
+      .graph .rail::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0.6rem;
+        width: 3px;
+        margin-left: -1.5px;
+        background: var(--line);
+      }
+      .graph li:first-child .rail::before {
+        top: 1rem;
+      }
+      .graph li:last-child .rail::before {
+        bottom: calc(100% - 1rem);
+      }
+      .graph li[data-above='yes'] .rail::before {
+        background: var(--bad);
+      }
+      .graph .rail::after {
+        content: '';
+        position: absolute;
+        top: 0.72rem;
+        left: 0.6rem;
+        box-sizing: border-box;
+        width: 0.6rem;
+        height: 0.6rem;
+        margin-left: -0.3rem;
+        border: 2px solid var(--muted);
+        border-radius: 50%;
+        background: var(--surface);
+      }
+      .graph li[data-state='yes'] .rail::after,
+      .graph li[data-state='warn'] .rail::after,
+      .graph li[data-state='no'] .rail::after {
+        top: 0.55rem;
+        width: 0.9rem;
+        height: 0.9rem;
+        margin-left: -0.45rem;
+        border-color: var(--surface);
+        background: var(--dot);
+      }
+      [data-state='yes'] {
+        --dot: var(--good);
+      }
+      [data-state='warn'] {
+        --dot: var(--warn);
+      }
+      [data-state='no'] {
+        --dot: var(--bad);
+      }
+      /* A merge commit: the branch it merged curves in from the right. */
+      .graph li[data-kind='merge'] .joins {
+        position: absolute;
+        top: 1rem;
+        bottom: 0;
+        left: 0.6rem;
+        width: 0.9rem;
+        border-top: 2px solid var(--muted);
+        border-right: 2px solid var(--muted);
+        border-top-right-radius: 0.7rem;
+        opacity: 0.6;
+      }
+      /* A run of commits not listed: a dotted line and no dot. */
+      .graph li[data-kind='gap'] .rail::before {
+        background: none;
+        border-left: 3px dotted var(--line);
+      }
+      .graph li[data-kind='gap'][data-above='yes'] .rail::before {
+        border-left-color: var(--bad);
+      }
+      .graph li[data-kind='gap'] .rail::after {
+        display: none;
+      }
+      .graph .what {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.6rem;
+        align-items: baseline;
+        padding: 0.4rem 0.6rem;
+        border-radius: 6px;
+        color: var(--muted);
+      }
+      .graph li[data-state='yes'] .what,
+      .graph li[data-state='warn'] .what,
+      .graph li[data-state='no'] .what {
+        color: var(--text);
+      }
+      .graph li[data-state='no'] .what {
+        background: var(--bad-tint);
+      }
+      .graph li[data-state='warn'] .what {
+        background: var(--warn-tint);
+      }
+      .graph .sha {
+        font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+        font-size: 0.85rem;
+      }
+      .graph .tag {
+        padding: 0 0.4rem;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        font-size: 0.8rem;
+        white-space: nowrap;
+      }
+      .graph .on {
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      /* The release status of the commit's ticket, as an icon in the colour
+         of the commit's dot; a commit with no release status has none. */
+      .graph .status-icon {
+        align-self: center;
+        width: 1.2rem;
+        height: 1.2rem;
+        color: var(--dot, var(--muted));
+      }
+      .graph .status-icon[data-icon=''] {
+        display: none;
+      }
+      .graph .state-badge {
+        color: var(--dot, var(--muted));
+        border-color: var(--dot, var(--line));
+      }
+      .graph li[data-state='no'] .state-badge,
+      .graph li[data-state='warn'] .state-badge {
+        font-weight: 600;
+      }
+      .graph .mark {
+        color: var(--good);
+        font-weight: 600;
+      }
+      .graph .commit-note {
+        font-style: italic;
+      }
+      .graph .what > :empty {
+        display: none;
+      }
+
+      /* The card's three groups: ready, warning, and needs attention. A
+         group that follows one with tickets in it is ruled off from it. */
       .group {
         margin-top: 1.25rem;
       }
       .group[data-total='0'] {
         display: none;
       }
-      .group:not([data-total='0']) + .group {
+      .group:not([data-total='0']) ~ .group {
         margin-top: 1.75rem;
         padding-top: 1.25rem;
         border-top: 2px solid var(--line);
@@ -520,8 +948,11 @@
       .group-ready h3 {
         color: var(--good);
       }
-      .group-attention h3 {
+      .group-warned h3 {
         color: var(--warn);
+      }
+      .group-attention h3 {
+        color: var(--bad);
       }
       .group-note {
         margin: 0 0 0.6rem;
@@ -543,6 +974,96 @@
     </style>
   </head>
   <body>
+    <!-- The icons a status is shown with, drawn where a status names one.
+         Each takes the colour of the text around it; the mark inside a filled
+         shape is cut out in the colour of the page's surface. -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="icon-check" viewBox="0 0 20 20">
+        <circle cx="10" cy="10" r="9" fill="currentColor" />
+        <path
+          d="M5.9 10.4l2.7 2.7 5.5-5.9"
+          fill="none"
+          style="stroke: var(--surface)"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </symbol>
+      <symbol id="icon-warning" viewBox="0 0 20 20">
+        <path
+          d="M10 2.6l8 14.1H2z"
+          fill="currentColor"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+        />
+        <path
+          d="M10 7.6v4.2"
+          fill="none"
+          style="stroke: var(--surface)"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+        <circle cx="10" cy="14.7" r="1.15" style="fill: var(--surface)" />
+      </symbol>
+      <symbol id="icon-cross" viewBox="0 0 20 20">
+        <circle cx="10" cy="10" r="9" fill="currentColor" />
+        <path
+          d="M6.9 6.9l6.2 6.2M13.1 6.9l-6.2 6.2"
+          fill="none"
+          style="stroke: var(--surface)"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="icon-partial" viewBox="0 0 20 20">
+        <circle
+          cx="10"
+          cy="10"
+          r="8.2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+        />
+        <path d="M10 1.8a8.2 8.2 0 0 0 0 16.4z" fill="currentColor" />
+      </symbol>
+      <symbol id="icon-none" viewBox="0 0 20 20">
+        <circle
+          cx="10"
+          cy="10"
+          r="8.2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+        />
+        <path
+          d="M6.6 10h6.8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+        />
+      </symbol>
+      <symbol id="icon-unknown" viewBox="0 0 20 20">
+        <circle
+          cx="10"
+          cy="10"
+          r="8.2"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+        />
+        <path
+          d="M7.7 8a2.3 2.3 0 1 1 3.5 2c-.8.5-1.2.9-1.2 1.7"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+        />
+        <circle cx="10" cy="14.2" r="1" fill="currentColor" />
+      </symbol>
+    </svg>
+
     <main>
       <h1>Release flight check</h1>
       <p class="meta">Generated {{generated}}</p>
@@ -554,17 +1075,50 @@
         <div class="group group-ready" data-total="{{readyTotal}}">
           <h3>Ready</h3>
           <p class="group-note">
-            All pull requests merged and ticket fields set.
+            All pull requests merged, ticket fields set, and not merged after
+            work that is not ready.
           </p>
           <ul class="suggested">
             <!-- ready -->
             <li data-ready="{{ready}}">
               <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
-              <span class="badge ready-{{ready}}">{{readyStatus}}</span>
+              <svg
+                class="status-icon ready-{{ready}}"
+                role="img"
+                aria-label="{{readyStatus}}"
+              >
+                <title>{{readyStatus}}: {{note}}</title>
+                <use href="#icon-{{readyIcon}}" />
+              </svg>
               <span>{{summary}}</span>
               <span class="suggested-note">{{note}}</span>
             </li>
             <!-- /ready -->
+          </ul>
+        </div>
+
+        <div class="group group-warned" data-total="{{warnedTotal}}">
+          <h3>Warning</h3>
+          <p class="group-note">
+            All pull requests merged and ticket fields set, but merged after
+            work that is not ready: releasing these releases that work too.
+          </p>
+          <ul class="suggested">
+            <!-- warned -->
+            <li data-ready="{{ready}}">
+              <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
+              <svg
+                class="status-icon ready-{{ready}}"
+                role="img"
+                aria-label="{{readyStatus}}"
+              >
+                <title>{{readyStatus}}: {{note}}</title>
+                <use href="#icon-{{readyIcon}}" />
+              </svg>
+              <span>{{summary}}</span>
+              <span class="suggested-note">{{note}}</span>
+            </li>
+            <!-- /warned -->
           </ul>
         </div>
 
@@ -577,7 +1131,14 @@
             <!-- attention -->
             <li data-ready="{{ready}}">
               <a href="{{url}}" target="_blank" rel="noopener">{{key}}</a>
-              <span class="badge ready-{{ready}}">{{readyStatus}}</span>
+              <svg
+                class="status-icon ready-{{ready}}"
+                role="img"
+                aria-label="{{readyStatus}}"
+              >
+                <title>{{readyStatus}}: {{note}}</title>
+                <use href="#icon-{{readyIcon}}" />
+              </svg>
               <span>{{summary}}</span>
               <span class="suggested-note">{{note}}</span>
             </li>
@@ -589,8 +1150,93 @@
       </section>
 
       <p class="alert" data-total="{{flaggedTotal}}">{{flaggedText}}</p>
+      <p class="alert" data-total="{{strayTotal}}">{{strayText}}</p>
+      <p class="alert" data-total="{{heldTotal}}">{{heldText}}</p>
       <p class="alert warning" data-total="{{versionTotal}}">{{versionText}}</p>
-      <p class="alert warning" data-total="{{incompleteTotal}}">{{incompleteText}}</p>
+      <p class="alert warning" data-total="{{incompleteTotal}}">
+        {{incompleteText}}
+      </p>
+
+      <section class="history" data-total="{{historyTotal}}">
+        <h2>Merged into main</h2>
+        <p class="meta">
+          The main branch of each repository these tickets have pull requests
+          in, newest commit first. Work that is not ready and is already in main
+          goes out with everything merged after it.
+        </p>
+        <ul class="legend">
+          <li><span class="dot" data-state="yes"></span>Ready</li>
+          <li>
+            <span class="dot" data-state="warn"></span>Warning: merged after
+            work that is not ready
+          </li>
+          <li><span class="dot" data-state="no"></span>Not ready</li>
+          <li><span class="dot"></span>Done, or no ticket</li>
+          <li><span class="line"></span>Includes work that is not ready</li>
+        </ul>
+
+        <!-- repo -->
+        <details
+          class="repo"
+          data-state="{{repoState}}"
+          data-health="{{repoHealth}}"
+          {{repoOpen}}
+        >
+          <summary>
+            <h3>
+              <a href="{{repoUrl}}" target="_blank" rel="noopener"
+                >{{repoName}}</a
+              >
+              <span class="repo-branch">{{repoBranch}}</span>
+            </h3>
+            <span class="repo-note">{{repoNote}}</span>
+            <span class="repo-elsewhere">{{repoElsewhere}}</span>
+          </summary>
+          <ol class="graph">
+            <!-- commit -->
+            <li
+              data-kind="{{commitKind}}"
+              data-state="{{commitState}}"
+              data-above="{{commitAbove}}"
+            >
+              <span class="when">{{commitDate}}</span>
+              <span class="rail"><span class="joins"></span></span>
+              <span class="what">
+                <a
+                  class="sha"
+                  href="{{commitUrl}}"
+                  target="_blank"
+                  rel="noopener"
+                  >{{commitSha}}</a
+                >
+                <span class="tag">{{commitTag}}</span>
+                <span class="pr">{{commitPr}}</span>
+                <!-- on -->
+                <a class="on" href="{{onUrl}}" target="_blank" rel="noopener"
+                  >{{onKey}}</a
+                >
+                <!-- /on -->
+                <svg
+                  class="status-icon"
+                  role="img"
+                  aria-label="{{commitRelease}}"
+                  data-icon="{{commitIcon}}"
+                >
+                  <title>{{commitTitle}}</title>
+                  <use href="#icon-{{commitIcon}}" />
+                </svg>
+                <span class="badge state-badge">{{commitStatus}}</span>
+                <span class="subject">{{commitSubject}}</span>
+                <span class="commit-note">{{commitNote}}</span>
+                <span class="mark">{{commitMark}}</span>
+              </span>
+            </li>
+            <!-- /commit -->
+          </ol>
+          <p class="repo-more">{{repoMore}}</p>
+        </details>
+        <!-- /repo -->
+      </section>
 
       <section data-total="{{total}}">
         <h2>Waiting to be released</h2>
@@ -606,6 +1252,7 @@
               <th scope="col">Assignee</th>
               <th scope="col">PR status</th>
               <th scope="col">Ticket status</th>
+              <th scope="col">Release status</th>
               <th scope="col">Summary</th>
             </tr>
           </thead>
@@ -626,24 +1273,68 @@
               <td class="fix-versions">{{fixVersions}}</td>
               <td class="assignee">{{assignee}}</td>
               <td class="merge">
-                <span class="badge merge-{{mergeState}}">{{mergeStatus}}</span>
-                <span class="merge-count">{{mergeCount}}</span>
+                <div class="merge-progress">
+                  <svg
+                    class="status-icon merge-{{mergeState}}"
+                    role="img"
+                    aria-label="{{mergeStatus}}"
+                  >
+                    <title>{{mergeStatus}}: {{prSummary}}</title>
+                    <use href="#icon-{{mergeIcon}}" />
+                  </svg>
+                  <span class="merge-count">{{mergeCount}}</span>
+                </div>
               </td>
               <td class="ticket-status">
-                <span class="badge ticket-{{ticketState}}" title="{{ticketNote}}">{{ticketStatus}}</span>
+                <svg
+                  class="status-icon ticket-{{ticketState}}"
+                  role="img"
+                  aria-label="{{ticketStatus}}"
+                >
+                  <title>{{ticketStatus}}: {{ticketNote}}</title>
+                  <use href="#icon-{{ticketIcon}}" />
+                </svg>
+              </td>
+              <td class="release-status">
+                <svg
+                  class="status-icon ready-{{releaseState}}"
+                  role="img"
+                  aria-label="{{releaseStatus}}"
+                >
+                  <title>{{releaseStatus}}: {{releaseNote}}</title>
+                  <use href="#icon-{{releaseIcon}}" />
+                </svg>
               </td>
               <td class="summary">{{summary}}</td>
             </tr>
             <tr class="details" hidden>
               <td></td>
-              <td class="work" colspan="7">
-                <p class="work-summary">Components: {{componentList}}</p>
-                <p class="work-summary">Ticket fields: {{ticketNote}}</p>
+              <td class="work" colspan="8">
+                <p class="work-summary">
+                  Release status: {{releaseStatus}} – {{releaseNote}}
+                </p>
+                <p class="work-summary components">
+                  <span>Components:</span>
+                  <!-- component -->
+                  <span class="badge">{{componentName}}</span>
+                  <!-- /component -->
+                  <span>{{componentNone}}</span>
+                </p>
+                <p class="work-summary">
+                  Ticket status: {{ticketStatus}} – {{ticketNote}}
+                </p>
                 <ul class="fields">
                   <!-- field -->
                   <li>
+                    <svg
+                      class="status-icon field-{{fieldState}}"
+                      role="img"
+                      aria-label="{{fieldStatus}}"
+                    >
+                      <title>{{fieldName}}: {{fieldStatus}}</title>
+                      <use href="#icon-{{fieldIcon}}" />
+                    </svg>
                     <span>{{fieldName}}</span>
-                    <span class="badge field-{{fieldState}}">{{fieldStatus}}</span>
                   </li>
                   <!-- /field -->
                 </ul>
@@ -651,8 +1342,11 @@
                 <ul>
                   <!-- pr -->
                   <li>
-                    <a href="{{prUrl}}" target="_blank" rel="noopener">{{prRepo}} {{prNumber}}</a>
+                    <a href="{{prUrl}}" target="_blank" rel="noopener"
+                      >{{prRepo}} {{prNumber}}</a
+                    >
                     <span class="badge state-{{prState}}">{{prStatus}}</span>
+                    <span class="merged-when">{{prWhen}}</span>
                     <span>{{prTitle}}</span>
                   </li>
                   <!-- /pr -->
@@ -701,21 +1395,41 @@
               <td class="type"><span class="badge">{{type}}</span></td>
               <td class="assignee">{{assignee}}</td>
               <td class="merge">
-                <span class="badge main-{{mainState}}">{{mainStatus}}</span>
-                <span class="merge-count">{{mainCount}}</span>
+                <div class="merge-progress">
+                  <svg
+                    class="status-icon merge-{{mainMerge}}"
+                    role="img"
+                    aria-label="{{mainStatus}}"
+                  >
+                    <title>{{mainStatus}}: {{branchSummary}}</title>
+                    <use href="#icon-{{mainIcon}}" />
+                  </svg>
+                  <span class="merge-count">{{mainCount}}</span>
+                </div>
               </td>
               <td class="summary">{{summary}}</td>
             </tr>
             <tr class="details" hidden>
               <td></td>
               <td class="work branches" colspan="5">
-                <p class="work-summary">Components: {{componentList}}</p>
+                <p class="work-summary components">
+                  <span>Components:</span>
+                  <!-- component -->
+                  <span class="badge">{{componentName}}</span>
+                  <!-- /component -->
+                  <span>{{componentNone}}</span>
+                </p>
                 <p class="work-summary">Branches: {{branchSummary}}</p>
                 <ul>
                   <!-- branch -->
                   <li>
-                    <a href="{{branchUrl}}" target="_blank" rel="noopener">{{branchRepo}} {{branchNumber}}</a>
-                    <span class="badge state-{{branchState}}">{{branchStatus}}</span>
+                    <a href="{{branchUrl}}" target="_blank" rel="noopener"
+                      >{{branchRepo}} {{branchNumber}}</a
+                    >
+                    <span class="badge state-{{branchState}}"
+                      >{{branchStatus}}</span
+                    >
+                    <span class="merged-when">{{branchWhen}}</span>
                     <span class="branch-flow">{{branchFlow}}</span>
                     <span class="branch-title">{{branchTitle}}</span>
                   </li>
