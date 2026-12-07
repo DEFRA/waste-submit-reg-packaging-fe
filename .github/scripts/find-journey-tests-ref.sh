@@ -9,10 +9,17 @@ set -euo pipefail
 
 REPO=https://github.com/DEFRA/waste-submit-journey-tests.git
 
-set +e
-found=$(git ls-remote --exit-code --heads "$REPO" "refs/heads/$BRANCH")
-status=$?
-set -e
+# Dependabot names its branches after the dependency and version (dependabot/npm_and_yarn/undici-8.14.0), so the same
+# update in both repos gives the same name. A Dependabot pull request here runs the tests from main, never from an
+# unmerged Dependabot branch there.
+if [[ "$BRANCH" == dependabot/* ]]; then
+  status=2
+else
+  set +e
+  found=$(git ls-remote --exit-code --heads "$REPO" "refs/heads/$BRANCH")
+  status=$?
+  set -e
+fi
 case "$status" in
   0) ref="$BRANCH" ;;
   2) ref=main ;;

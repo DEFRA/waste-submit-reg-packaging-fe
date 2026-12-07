@@ -10,6 +10,11 @@ on:
       - synchronize
       - ready_for_review
 
+# Read-only for every job. GitHub only makes the token read-only by itself when Dependabot starts the run, not when
+# someone pushes to or updates a Dependabot branch, and these jobs run the pull request's packages.
+permissions:
+  contents: read
+
 jobs:
   # Builds the PR's code into an image and runs waste-submit-journey-tests against it in Docker Compose. The frontend
   # profile: the frontend journeys through OWASP ZAP, without the suite's checks of the backend API.
@@ -18,16 +23,16 @@ jobs:
   # of bad ID tokens a real tenant can't send; tenant proves sign-in through the AZDCUSPOC2 B2C test tenant. See the
   # journey tests' README, Against the B2C stub and On GitHub.
   #
-  # Dependabot pull requests run updated packages' code, so they get no secrets or credentials: the stub job holds none
-  # on any pull request, and the tenant job, which needs the B2C secrets, is skipped for them. They're separate jobs,
-  # not a matrix, because a skipped matrix job reports its unexpanded name and its required check would never pass. A
-  # skipped job counts as passed. Neither job depends on another: a failed dependency would skip them, and pass.
+  # Neither job logs in to Docker Hub (the action's docker-login defaults to false: the images are public), so neither
+  # holds an AWS role or Docker Hub token. Dependabot pull requests run updated packages' code, so they don't get the
+  # B2C secrets either: the tenant job, which needs them, is skipped for them. It checks who opened the pull request,
+  # so a fix someone pushes to a Dependabot branch skips it too; to prove sign-in through the tenant on that fix, open
+  # your own pull request with it. They're separate jobs, not a matrix, because a skipped matrix job reports its
+  # unexpanded name and its required check would never pass. A skipped job counts as passed. Neither job depends on
+  # another: a failed dependency would skip them, and pass.
   journey-tests-stub:
     name: Run Journey Tests (stub)
     runs-on: ubuntu-latest
-    # No id-token: the action doesn't log in to Docker Hub (docker-login false), and the images it pulls are public.
-    permissions:
-      contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -58,15 +63,11 @@ jobs:
           waste-submit-reg-packaging-fe: ${{ github.sha }}
           profile: frontend
           b2c: stub
-          docker-login: false
 
   journey-tests-tenant:
     name: Run Journey Tests (tenant)
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write # the action's Docker Hub login assumes this repo's CDP build role
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

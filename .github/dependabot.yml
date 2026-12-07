@@ -6,14 +6,14 @@ updates:
     directory: /
     open-pull-requests-limit: 10
 
-    # Only versions at least 7 days old, as min-release-age=7 in .npmrc requires: npm ci
-    # rejects anything newer. Security updates don't wait.
+    # Only versions at least 7 days old: the same window as min-release-age=7 in .npmrc, which npm
+    # applies when it picks new versions (npm ci installs the lockfile as it is). Security updates don't wait.
     cooldown:
       default-days: 7
 
     # Group related packages into shared PRs. A package goes in the first group it matches.
     groups:
-      # Security updates in one PR, whichever packages they touch.
+      # Security updates in one PR, whichever packages they touch, once Dependabot security updates are on.
       security:
         applies-to: security-updates
         patterns:
