@@ -485,7 +485,8 @@ describe('#reportPackagingDataStartController', () => {
 
     expect(statusCode).toBe(statusCodes.notFound)
     expect(result).toContain('Page not found')
-    expect(result).not.toContain('2026-H1')
+    // The language links keep the query string, so check the page content only.
+    expect(load(result)('main').text()).not.toContain('2026-H1')
   })
 
   test('Should not start the journey for a period that is not open', async () => {

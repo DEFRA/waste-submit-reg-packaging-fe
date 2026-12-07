@@ -60,7 +60,12 @@ describe('context and cache', () => {
         expect(contextResult).toMatchObject({
           assetPath: '/public/assets',
           breadcrumbs: [],
-          showBreadcrumbs: false,
+          showBreadcrumbs: true,
+          breadcrumbHome: null,
+          languageNavigationItems: [
+            { text: 'English', lang: 'en', href: '/?lang=en', current: true },
+            { text: 'Cymraeg', lang: 'cy', href: '/?lang=cy', current: false }
+          ],
           backLinkText: 'Back',
           getAssetPath: expect.any(Function),
           navigation: [
@@ -77,6 +82,31 @@ describe('context and cache', () => {
           signOutHref: '/sign-out',
           isSignedIn: false
         })
+      })
+
+      test.each(['/', '/report-packaging-data'])(
+        'Should give %s no default breadcrumb trail, as it is home',
+        (path) => {
+          expect(contextImport.context({ path }).breadcrumbHome).toBeNull()
+        }
+      )
+
+      test('Should start the default breadcrumb trail at Home on other pages', () => {
+        expect(
+          contextImport.context({ path: '/about' }).breadcrumbHome
+        ).toEqual({ text: 'Home', href: '/report-packaging-data' })
+      })
+
+      test('Should mark the language the user chose as current', () => {
+        const items = contextImport.context({
+          path: '/about',
+          query: { lang: 'cy' }
+        }).languageNavigationItems
+
+        expect(items.map(({ lang, current }) => ({ lang, current }))).toEqual([
+          { lang: 'en', current: false },
+          { lang: 'cy', current: true }
+        ])
       })
 
       test('Should mark the user as signed in when the session has credentials', () => {
@@ -124,6 +154,21 @@ describe('context and cache', () => {
             signOutHref: '/submit-packaging/sign-out',
             navigation: [{ href: '/submit-packaging/report-packaging-data' }]
           })
+        })
+
+        test('Should prefix the breadcrumb home link and language links', () => {
+          const result = contextImport.context({
+            path: '/about',
+            headers: { 'x-forwarded-prefix': '/submit-packaging' }
+          })
+
+          expect(result.breadcrumbHome).toEqual({
+            text: 'Home',
+            href: '/submit-packaging/report-packaging-data'
+          })
+          expect(result.languageNavigationItems[1].href).toBe(
+            '/submit-packaging/about?lang=cy'
+          )
         })
 
         test('Should prefix asset paths', () => {
@@ -189,7 +234,12 @@ describe('context and cache', () => {
         expect(contextResult).toMatchObject({
           assetPath: '/public/assets',
           breadcrumbs: [],
-          showBreadcrumbs: false,
+          showBreadcrumbs: true,
+          breadcrumbHome: null,
+          languageNavigationItems: [
+            { text: 'English', lang: 'en', href: '/?lang=en', current: true },
+            { text: 'Cymraeg', lang: 'cy', href: '/?lang=cy', current: false }
+          ],
           backLinkText: 'Back',
           getAssetPath: expect.any(Function),
           navigation: [

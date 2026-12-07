@@ -14,7 +14,7 @@ Chain (outer → inner): `govuk/template.njk` → `layouts/page.njk` → `layout
 
 ## Prefer variables from the controller
 
-Pass through `h.view` before overriding markup. On form steps: `pageTitle`, `heading`, `caption`, `headingMode`, `headingSize`, `formAction`, `formMethod`, `buttonText`, `buttonClasses`, `backLinkHref`, `showBackLink`, `preventDoubleClick`. Breadcrumbs: `showBreadcrumbs` + `breadcrumbs` (at least two items). Controllers supply a real previous-step `backLinkHref`; without one, `page.njk` hides the link. Do not default it to `#`.
+Pass through `h.view` before overriding markup. On form steps: `pageTitle`, `heading`, `caption`, `headingMode`, `headingSize`, `formAction`, `formMethod`, `buttonText`, `buttonClasses`, `backLinkHref`, `showBackLink`, `preventDoubleClick`. Breadcrumbs are on by default (`showBreadcrumbs: true` in the global context): a page with no trail gets Home > its `pageTitle`, except `/`, `/report-packaging-data` and pages showing a back link. Pass `breadcrumbs` (at least two items) for a page's own trail, which replaces the back link, or `showBreadcrumbs: false` for none. The English | Cymraeg language toggle is on every page from the global context (`languageNavigationItems`). Controllers supply a real previous-step `backLinkHref`; without one, `page.njk` hides the link. Do not default it to `#`.
 
 **`headingMode`** (form layout owns caption/h1 — pages must not emit `govuk-caption-*` when the layout does):
 

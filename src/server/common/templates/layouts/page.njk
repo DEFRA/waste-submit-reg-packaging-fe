@@ -97,6 +97,11 @@
       text: backLinkText,
       href: backLinkHref
     }) }}
+  {# Default trail for a page with none of its own: Home > this page #}
+  {% elif showBreadcrumbs and breadcrumbHome and pageTitle %}
+    {{ govukBreadcrumbs({
+      items: [breadcrumbHome, { text: pageTitle }]
+    }) }}
   {% endif %}
 {% endblock %}
 

@@ -27,9 +27,7 @@ describe('#aboutController', () => {
     )
     expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
     expect(result).toEqual(expect.stringContaining('Beta'))
-    expect(result).not.toEqual(
-      expect.stringContaining('govuk-language-navigation')
-    )
+    expect(result).toEqual(expect.stringContaining('govuk-language-navigation'))
     expect(result).toEqual(expect.stringContaining('govuk-breadcrumbs'))
     expect(result).toEqual(
       expect.stringContaining('href="/report-packaging-data"')
