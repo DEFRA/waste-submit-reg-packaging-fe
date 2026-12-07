@@ -1,5 +1,6 @@
 import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { config } from '#/config/config.js'
 
 // Each response gets fresh nonces, so compare policies with them blanked out.
 const withoutNonces = (policy) =>
@@ -40,6 +41,16 @@ describe('#contentSecurityPolicy', () => {
     })
 
     expect(resp.headers['content-security-policy']).toBeDefined()
+  })
+
+  // The packaging file upload form posts straight to the CDP uploader, which is on another port
+  // when run locally. In CDP it is a path on this service's own host, which 'self' covers.
+  test('Should let a form post to the CDP uploader as well as to this service', async () => {
+    const resp = await server.inject({ method: 'GET', url: '/cookies' })
+
+    expect(resp.headers['content-security-policy']).toContain(
+      `form-action 'self' ${new URL(config.get('cdpUploader.url')).origin}`
+    )
   })
 
   // SUB-431: catchAll replaces the error with a rendered page, and that page

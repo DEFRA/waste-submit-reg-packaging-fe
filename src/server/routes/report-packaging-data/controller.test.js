@@ -4,12 +4,47 @@ import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { config } from '#/config/config.js'
 import {
+  CHECKING_FILE_REFRESH_SECONDS,
   JOURNEY_SESSION_KEY,
+  PACKAGING_FILE_MAX_BYTES,
+  PACKAGING_FILE_MIME_TYPES,
   reportPackagingDataStartController
 } from './controller.js'
 import { dataCollectionPeriods } from './data-collection-periods.js'
+import { PLACEHOLDER_ORGANISATION_ID } from './data-period.js'
 
-const tilesUrl = `${config.get('wasteSubmitRegPackagingApi.baseUrl')}/submission-periods/packaging-tiles?submitterType=DirectProducer&producerSize=Large`
+const apiUrl = config.get('wasteSubmitRegPackagingApi.baseUrl')
+const uploaderUrl = config.get('cdpUploader.url')
+const tilesUrl = `${apiUrl}/submission-periods/packaging-tiles?submitterType=DirectProducer&producerSize=Large`
+const startUploadUrl = `${apiUrl}/packaging/submissions/file-uploads`
+const initiateUrl = `${uploaderUrl}/initiate`
+const uploadStatusUrl = `${uploaderUrl}/status/upload-1`
+
+const SUBMISSION_ID = '019ae6a0-0000-7000-8000-000000000001'
+const FILE_ID = '019ae6a0-0000-7000-8000-000000000002'
+const CALLBACK_PATH = `/packaging/file-uploads/${FILE_ID}/scan-result/a-secret-token`
+const submissionUrl = `${apiUrl}/packaging/submissions/${SUBMISSION_ID}`
+const UPLOAD_URL = `${uploaderUrl}/upload-and-scan/upload-1`
+
+/** The signed-in user in tests (test-helpers/auth-helper.js). */
+const USER_ID = '00000000-0000-4000-8000-000000000001'
+
+/** A packaging submission, as the backend returns it while or after a file is uploaded. */
+function submission({ nextStep = 'AwaitFileCheck', latestFile } = {}) {
+  return {
+    id: SUBMISSION_ID,
+    status: 'InProgress',
+    nextStep,
+    cycle: {
+      cycleNumber: 1,
+      latestFile: latestFile ?? {
+        id: FILE_ID,
+        status: 'Uploading',
+        rejectionCode: null
+      }
+    }
+  }
+}
 
 /** A packaging submission period tile, as the backend returns it for a large direct producer. */
 function tile({ code = '2026-H1', isOpen = true, name = 'A name' } = {}) {
@@ -32,18 +67,60 @@ function tile({ code = '2026-H1', isOpen = true, name = 'A name' } = {}) {
   }
 }
 
-// The start page asks the backend whether the period is open, so the tests stand in for it.
-// Unless a test says otherwise, the backend offers one open period: 2026 H1.
+// The pages ask the backend and the CDP uploader, so the tests stand in for both.
+// Unless a test says otherwise, the backend offers one open period, 2026 H1, starts an upload when
+// asked, and says the file is still being checked; the uploader gives somewhere to post the file.
 const fetchMock = vi.fn()
 
-function backendReturns(tiles) {
-  fetchMock.mockImplementation(
-    async () =>
-      new Response(JSON.stringify({ items: tiles }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      })
-  )
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' }
+  })
+}
+
+function backendReturns(
+  tiles,
+  {
+    packagingSubmission = submission(),
+    uploadUrl = UPLOAD_URL,
+    // What the uploader says of an upload it has received, with its file still being scanned.
+    uploadStatus = {
+      uploadStatus: 'pending',
+      form: { file: { fileStatus: 'pending' } }
+    }
+  } = {}
+) {
+  fetchMock.mockImplementation(async (url) => {
+    switch (url) {
+      case startUploadUrl:
+        return json({
+          packagingSubmissionId: SUBMISSION_ID,
+          fileId: FILE_ID,
+          callbackPath: CALLBACK_PATH
+        })
+      case initiateUrl:
+        return json(
+          {
+            uploadId: 'upload-1',
+            uploadUrl,
+            statusUrl: uploadStatusUrl
+          },
+          201
+        )
+      case uploadStatusUrl:
+        return json(uploadStatus)
+      case submissionUrl:
+        return json(packagingSubmission)
+      default:
+        return json({ items: tiles })
+    }
+  })
+}
+
+/** The calls made to one URL, as `[url, options]` pairs. */
+function callsTo(url) {
+  return fetchMock.mock.calls.filter(([calledUrl]) => calledUrl === url)
 }
 
 beforeEach(() => {
@@ -327,7 +404,9 @@ describe('#reportPackagingDataStartController', () => {
     const startNow = $('[data-testid="start-now"]')
     expect(startNow.text().trim()).toBe('Start now')
     expect(startNow.hasClass('govuk-button--start')).toBe(true)
-    expect(startNow.attr('href')).toBe('/report-packaging-data/confirm-period')
+    expect(startNow.attr('href')).toBe(
+      '/report-packaging-data/packaging-report-upload?period=2026-H1'
+    )
   })
 
   test('Should show breadcrumbs back to the list of periods', async () => {
@@ -434,7 +513,7 @@ describe('#reportPackagingDataStartController', () => {
     })
 
     expect($('[data-testid="start-now"]').attr('href')).toBe(
-      '/submit-packaging/report-packaging-data/confirm-period'
+      '/submit-packaging/report-packaging-data/packaging-report-upload?period=2026-H1'
     )
     expect($('.govuk-language-navigation__link').attr('href')).toBe(
       '/submit-packaging/report-packaging-data/start?period=2026-H1&lang=cy'
@@ -487,20 +566,6 @@ describe('#reportPackagingDataStartController', () => {
     expect(result).toContain('Page not found')
     // The language links keep the query string, so check the page content only.
     expect(load(result)('main').text()).not.toContain('2026-H1')
-  })
-
-  test('Should not start the journey for a period that is not open', async () => {
-    backendReturns([tile({ isOpen: false })])
-    const headers = await signIn(server)
-    await getPage('/report-packaging-data/start?period=2026-H1', headers)
-
-    // With no period chosen, the next page sends the user back to choose one.
-    const { statusCode } = await getPage(
-      '/report-packaging-data/confirm-period',
-      headers
-    )
-
-    expect(statusCode).toBe(302)
   })
 
   test('Should show the service problem page when the backend cannot be reached', async () => {
@@ -606,7 +671,9 @@ describe('#reportPackagingDataStartController session', () => {
   })
 })
 
-describe('#reportPackagingDataConfirmPeriodController', () => {
+describe('#reportPackagingDataUploadController', () => {
+  const uploadPage =
+    '/report-packaging-data/packaging-report-upload?period=2026-H1'
   let server
 
   beforeAll(async () => {
@@ -618,30 +685,450 @@ describe('#reportPackagingDataConfirmPeriodController', () => {
     await server.stop({ timeout: 0 })
   })
 
-  test('Should ask about the period chosen on the start page', async () => {
+  async function getPage(url, headers) {
+    const response = await server.inject({ method: 'GET', url, headers })
+
+    return { ...response, $: load(response.result) }
+  }
+
+  test('Should show the upload page for the chosen period', async () => {
+    const { statusCode, $ } = await getPage(uploadPage, await signIn(server))
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect($('title').text()).toContain('Upload packaging data')
+    expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
+      'January to June 2026 (H1)'
+    )
+    expect($('h1').text().trim()).toBe('Upload packaging data')
+    expect($('label[for="packaging-report-file"]').text().trim()).toBe(
+      'Choose packaging data file'
+    )
+    expect($('main form button[type="submit"]').text().trim()).toBe('Upload')
+    expect($('.govuk-error-summary')).toHaveLength(0)
+    expect($('.govuk-back-link').attr('href')).toBe(
+      '/report-packaging-data/start?period=2026-H1'
+    )
+  })
+
+  test('Should post the file straight to the CDP uploader, as a file named "file"', async () => {
+    const { $ } = await getPage(uploadPage, await signIn(server))
+
+    const form = $('main form')
+    expect(form.attr('action')).toBe(UPLOAD_URL)
+    expect(form.attr('method')).toBe('post')
+    expect(form.attr('enctype')).toBe('multipart/form-data')
+
+    const file = $('main form input[type="file"]')
+    expect(file).toHaveLength(1)
+    expect(file.attr('name')).toBe('file')
+    expect(file.attr('accept')).toBe('.csv')
+  })
+
+  test('Should not send the uploader our CSRF token', async () => {
+    const { $ } = await getPage(uploadPage, await signIn(server))
+
+    expect($('main form input[name="crumb"]')).toHaveLength(0)
+  })
+
+  test("Should use the path the uploader gives in CDP, where it is on this service's own host", async () => {
+    backendReturns([tile()], { uploadUrl: '/upload-and-scan/upload-1' })
+
+    const { $ } = await getPage(uploadPage, await signIn(server))
+
+    expect($('main form').attr('action')).toBe('/upload-and-scan/upload-1')
+  })
+
+  test('Should link to the CSV format guidance in a new tab', async () => {
+    const { $ } = await getPage(uploadPage, await signIn(server))
+
+    const link = $('main form p a')
+    expect(link.text().trim()).toBe(
+      'CSV (comma-separated values) format (opens in a new tab)'
+    )
+    expect(link.attr('href')).toBe(
+      'https://www.gov.uk/guidance/report-packaging-data-create-your-reporting-file'
+    )
+    expect(link.attr('target')).toBe('_blank')
+    expect(link.attr('rel')).toBe('noreferrer noopener')
+  })
+
+  test("Should start the upload with the backend, for the signed-in user and the period's submission period", async () => {
+    backendReturns([tile({ name: 'January to June 2026' })])
+
+    await getPage(uploadPage, await signIn(server))
+
+    const calls = callsTo(startUploadUrl)
+    expect(calls).toHaveLength(1)
+    const [, options] = calls[0]
+    expect(options.method).toBe('POST')
+    expect(JSON.parse(options.body)).toEqual({
+      organisationId: PLACEHOLDER_ORGANISATION_ID,
+      submissionPeriod: 'January to June 2026'
+    })
+    expect(options.headers).toMatchObject({
+      'X-User-Id': USER_ID,
+      'X-User-Type': 'Producer',
+      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID,
+      'Content-Type': 'application/json'
+    })
+    expect(options.headers.Authorization).toMatch(/^Basic /)
+  })
+
+  test('Should ask the uploader for somewhere to post the file, with where to go next and where to report', async () => {
+    await getPage(uploadPage, await signIn(server))
+
+    const calls = callsTo(initiateUrl)
+    expect(calls).toHaveLength(1)
+    const [, options] = calls[0]
+    expect(options.method).toBe('POST')
+    expect(JSON.parse(options.body)).toEqual({
+      redirect: '/report-packaging-data/checking-packaging-data-file',
+      callback: `${apiUrl}${CALLBACK_PATH}`,
+      s3Bucket: config.get('cdpUploader.bucket'),
+      mimeTypes: PACKAGING_FILE_MIME_TYPES,
+      maxFileSize: PACKAGING_FILE_MAX_BYTES
+    })
+    // The uploader takes no API key, and ours for the backend must not be sent to it.
+    expect(options.headers.Authorization).toBeUndefined()
+  })
+
+  test('Should keep the callback path, which holds a secret, out of the page', async () => {
+    const { result } = await getPage(uploadPage, await signIn(server))
+
+    expect(result).not.toContain('a-secret-token')
+    expect(result).not.toContain('scan-result')
+  })
+
+  test('Should prefix the links with the forwarded prefix', async () => {
+    const { $ } = await getPage(uploadPage, {
+      ...(await signIn(server)),
+      'x-forwarded-prefix': '/submit-packaging'
+    })
+
+    expect($('.govuk-back-link').attr('href')).toBe(
+      '/submit-packaging/report-packaging-data/start?period=2026-H1'
+    )
+    expect(JSON.parse(callsTo(initiateUrl)[0][1].body).redirect).toBe(
+      '/submit-packaging/report-packaging-data/checking-packaging-data-file'
+    )
+  })
+
+  test('Should show the page in Welsh, marking text whose Welsh is awaited', async () => {
+    const { $ } = await getPage(`${uploadPage}&lang=cy`, await signIn(server))
+
+    expect($('html').attr('lang')).toBe('cy')
+    expect($('h1').text().trim()).toBe('Upload packaging data (welsh)')
+    expect($('main form button[type="submit"]').text().trim()).toBe(
+      'Upload (welsh)'
+    )
+  })
+
+  test.each([
+    ['no period', '/report-packaging-data/packaging-report-upload'],
+    [
+      'a period that is not a code',
+      '/report-packaging-data/packaging-report-upload?period=abc'
+    ]
+  ])(
+    'Should show page not found for %s, without asking the backend',
+    async (_, url) => {
+      const { statusCode } = await getPage(url, await signIn(server))
+
+      expect(statusCode).toBe(statusCodes.notFound)
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
+
+  test('Should show page not found for a period that is not open, without starting an upload', async () => {
+    backendReturns([tile({ isOpen: false })])
+
+    const { statusCode } = await getPage(uploadPage, await signIn(server))
+
+    expect(statusCode).toBe(statusCodes.notFound)
+    expect(callsTo(startUploadUrl)).toHaveLength(0)
+    expect(callsTo(initiateUrl)).toHaveLength(0)
+  })
+
+  test('Should show the service problem page when the uploader cannot be reached', async () => {
+    const reachable = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation(async (url, options) => {
+      if (url === initiateUrl) {
+        throw new TypeError('fetch failed')
+      }
+      return reachable(url, options)
+    })
+
+    const { result, statusCode } = await getPage(
+      uploadPage,
+      await signIn(server)
+    )
+
+    expect(statusCode).toBe(statusCodes.serviceUnavailable)
+    expect(result).toContain('Sorry, there is a problem with the service')
+  })
+
+  test('Should show the something went wrong page when the backend refuses the upload', async () => {
+    const answering = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation(async (url, options) =>
+      url === startUploadUrl
+        ? json({ errorCode: 'packaging.upload_not_allowed' }, 409)
+        : answering(url, options)
+    )
+
+    const { statusCode } = await getPage(uploadPage, await signIn(server))
+
+    expect(statusCode).toBe(statusCodes.internalServerError)
+    expect(callsTo(initiateUrl)).toHaveLength(0)
+  })
+})
+
+describe('#reportPackagingDataCheckingFileController', () => {
+  const uploadPage =
+    '/report-packaging-data/packaging-report-upload?period=2026-H1'
+  const checkingPage = '/report-packaging-data/checking-packaging-data-file'
+  let server
+
+  beforeAll(async () => {
+    server = await createTestServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  async function getPage(url, headers) {
+    const response = await server.inject({ method: 'GET', url, headers })
+
+    return { ...response, $: load(response.result) }
+  }
+
+  /** A signed-in user who has been shown the upload page, so an upload has started. */
+  async function userWhoStartedAnUpload() {
+    const headers = await signIn(server)
+    await getPage(uploadPage, headers)
+
+    return headers
+  }
+
+  function rejectedWith(rejectionCode) {
+    return {
+      packagingSubmission: submission({
+        nextStep: 'UploadFile',
+        latestFile: { id: FILE_ID, status: 'Rejected', rejectionCode }
+      })
+    }
+  }
+
+  test('Should show the spinner and reload itself while the file is being checked', async () => {
+    const { statusCode, $ } = await getPage(
+      checkingPage,
+      await userWhoStartedAnUpload()
+    )
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect($('h1').text().trim()).toBe('Checking packaging data file')
+    expect($('[data-testid="app-page-body"]').text()).toContain(
+      'This will take a few seconds.'
+    )
+    expect($('[data-testid="app-page-body"]').text()).toContain(
+      'Do not close the page and do not refresh it yourself.'
+    )
+    expect($('img[alt="Loading"]')).toHaveLength(1)
+    expect($('meta[http-equiv="refresh"]').attr('content')).toBe(
+      String(CHECKING_FILE_REFRESH_SECONDS)
+    )
+  })
+
+  test('Should ask the backend about the submission the upload started, for the signed-in user', async () => {
+    await getPage(checkingPage, await userWhoStartedAnUpload())
+
+    const calls = callsTo(submissionUrl)
+    expect(calls).toHaveLength(1)
+    const [, options] = calls[0]
+    expect(options.method).toBe('GET')
+    expect(options.headers).toMatchObject({
+      'X-User-Id': USER_ID,
+      'X-User-Type': 'Producer',
+      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+    })
+  })
+
+  test.each(['SubmitToRegulator', 'FixErrors', 'PayResubmissionFee'])(
+    'Should go on to check your answers when the next step is %s',
+    async (nextStep) => {
+      const headers = await userWhoStartedAnUpload()
+      backendReturns([tile()], {
+        packagingSubmission: submission({ nextStep })
+      })
+
+      const response = await getPage(checkingPage, headers)
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(
+        '/report-packaging-data/check-your-answers'
+      )
+    }
+  )
+
+  test.each([
+    ['FILE_VIRUS', 'The selected file contains a virus'],
+    ['FILE_EMPTY', 'The selected file is empty'],
+    ['FILE_TOO_LARGE', 'The selected file must be smaller than 256MB'],
+    ['FILE_INVALID_TYPE', 'The selected file must be a CSV'],
+    [
+      'FILE_UPLOAD_FAILED',
+      'The selected file could not be uploaded – try again'
+    ],
+    // No code: the upload was sent without choosing a file.
+    [null, 'Select a CSV file'],
+    // A code the uploader adds later, which has no text of its own yet.
+    [
+      'FILE_SOMETHING_NEW',
+      'The selected file could not be uploaded – try again'
+    ]
+  ])(
+    'Should send the user back to upload again when the file was rejected (%s)',
+    async (rejectionCode, message) => {
+      const headers = await userWhoStartedAnUpload()
+      backendReturns([tile()], rejectedWith(rejectionCode))
+
+      const response = await getPage(checkingPage, headers)
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(uploadPage)
+
+      const { $ } = await getPage(uploadPage, headers)
+      expect($('title').text().trim()).toMatch(/^Error: Upload packaging data/)
+      expect($('.govuk-error-summary__title').text().trim()).toBe(
+        'There is a problem'
+      )
+      const summaryLink = $('.govuk-error-summary__list a')
+      expect(summaryLink.text().trim()).toBe(message)
+      expect(summaryLink.attr('href')).toBe('#packaging-report-file')
+      expect($('#packaging-report-file-error').text()).toContain(message)
+    }
+  )
+
+  test('Should send the user back to choose a file when the form was sent without one', async () => {
+    // The uploader tells the backend nothing in this case, so the backend still says "wait".
+    const headers = await userWhoStartedAnUpload()
+    backendReturns([tile()], {
+      uploadStatus: {
+        uploadStatus: 'ready',
+        form: {},
+        numberOfRejectedFiles: 0
+      }
+    })
+
+    const response = await getPage(checkingPage, headers)
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(uploadPage)
+    expect(callsTo(uploadStatusUrl)).toHaveLength(1)
+
+    const { $ } = await getPage(uploadPage, headers)
+    expect($('.govuk-error-summary__list a').text().trim()).toBe(
+      'Select a CSV file'
+    )
+  })
+
+  test.each([
+    ['has not received the form yet', { uploadStatus: 'initiated', form: {} }],
+    [
+      'has a file that is scanned and on its way to the backend',
+      { uploadStatus: 'ready', form: { file: { fileStatus: 'complete' } } }
+    ]
+  ])('Should keep waiting when the uploader %s', async (_, uploadStatus) => {
+    const headers = await userWhoStartedAnUpload()
+    backendReturns([tile()], { uploadStatus })
+
+    const { statusCode, $ } = await getPage(checkingPage, headers)
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+  })
+
+  test('Should show why a file was rejected only once', async () => {
+    const headers = await userWhoStartedAnUpload()
+    backendReturns([tile()], rejectedWith('FILE_VIRUS'))
+    await getPage(checkingPage, headers)
+    await getPage(uploadPage, headers)
+
+    const { $ } = await getPage(uploadPage, headers)
+
+    expect($('.govuk-error-summary')).toHaveLength(0)
+  })
+
+  test('Should prefix where it sends the user with the forwarded prefix', async () => {
+    const headers = await userWhoStartedAnUpload()
+    backendReturns([tile()], {
+      packagingSubmission: submission({ nextStep: 'SubmitToRegulator' })
+    })
+
+    const response = await getPage(checkingPage, {
+      ...headers,
+      'x-forwarded-prefix': '/submit-packaging'
+    })
+
+    expect(response.headers.location).toBe(
+      '/submit-packaging/report-packaging-data/check-your-answers'
+    )
+  })
+
+  test('Should send the user to choose a period when they have not started an upload', async () => {
+    const response = await getPage(checkingPage, await signIn(server))
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe('/report-packaging-data')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('Should show the service problem page when the backend cannot be reached', async () => {
+    const headers = await userWhoStartedAnUpload()
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+
+    const { statusCode } = await getPage(checkingPage, headers)
+
+    expect(statusCode).toBe(statusCodes.serviceUnavailable)
+  })
+})
+
+describe('#reportPackagingDataCheckYourAnswersController', () => {
+  const checkYourAnswers = '/report-packaging-data/check-your-answers'
+  let server
+
+  beforeAll(async () => {
+    server = await createTestServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  test('Should show the placeholder page after an upload', async () => {
     const headers = await signIn(server)
     await server.inject({
       method: 'GET',
-      url: '/report-packaging-data/start?period=2026-H1',
+      url: '/report-packaging-data/packaging-report-upload?period=2026-H1',
       headers
     })
 
     const { result, statusCode } = await server.inject({
       method: 'GET',
-      url: '/report-packaging-data/confirm-period',
+      url: checkYourAnswers,
       headers
     })
 
     expect(statusCode).toBe(statusCodes.ok)
-    expect(load(result)('h1').text().trim()).toBe(
-      'Do you want to report packaging data for January to June 2026 (H1)?'
-    )
+    expect(load(result)('h1').text().trim()).toBe('Check your upload')
   })
 
-  test('Should send the user to choose a period when they have not chosen one', async () => {
+  test('Should send the user to choose a period when they have not started an upload', async () => {
     const { statusCode, headers } = await server.inject({
       method: 'GET',
-      url: '/report-packaging-data/confirm-period',
+      url: checkYourAnswers,
       headers: await signIn(server)
     })
 
