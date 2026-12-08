@@ -88,9 +88,14 @@ export async function createServer({ authPlugin = azureAdB2cAuth } = {}) {
   ])
 
   // catchAll replaces an error with a rendered error page. It must run before
-  // blankie, which adds the Content-Security-Policy header (and the nonces the
-  // view uses) to whatever response it finds; otherwise error pages have no CSP.
-  server.ext('onPreResponse', catchAll, { before: ['blankie'] })
+  // the hooks that fill in every page: blankie adds the Content-Security-Policy
+  // header (and the nonces the view uses), crumb adds the anti-CSRF token, and
+  // cookie-consent adds the user's cookie choice. Each only acts on a rendered
+  // page, so after them an error page would have no CSP, and a cookie banner
+  // that shows after the user has chosen and can't be submitted.
+  server.ext('onPreResponse', catchAll, {
+    before: ['blankie', '@hapi/crumb', 'cookie-consent']
+  })
 
   return server
 }

@@ -1,0 +1,170 @@
+import { vi } from 'vitest'
+
+import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
+
+// The layout only adds Google Tag Manager when a container is configured, and the config is read on import.
+vi.hoisted(() => {
+  process.env.GOOGLE_TAG_MANAGER_KEY = 'GTM-TEST123'
+})
+
+// What the cookie banner does across pages: it shows until the user accepts or rejects analytics cookies, from the
+// banner (with or without JavaScript) or the cookies page, and then it's gone. Google Tag Manager is only on the page
+// once they've accepted. The banner's own script (src/client/javascripts/cookies.js) runs in the browser, so the
+// journey tests cover it.
+
+/** The cookies a browser would hold, updated from each response's Set-Cookie headers. */
+function cookieJar(initial = '') {
+  const cookies = new Map(
+    initial
+      .split('; ')
+      .filter(Boolean)
+      .map((pair) => pair.split(/=(.*)/s).slice(0, 2))
+  )
+
+  return {
+    update(response) {
+      for (const header of [response.headers['set-cookie'] ?? []].flat()) {
+        const [name, value] = header.split(';')[0].split(/=(.*)/s)
+        cookies.set(name, value)
+      }
+    },
+    get header() {
+      return [...cookies].map(([name, value]) => `${name}=${value}`).join('; ')
+    }
+  }
+}
+
+const bannerShown = (page) => page.includes('js-cookies-banner')
+const tagManagerLoaded = (page) =>
+  page.includes('https://www.googletagmanager.com/gtm.js')
+const crumbFrom = (page) => /name="crumb" value="([^"]*)"/.exec(page)?.[1]
+
+describe('#cookieConsent', () => {
+  let server
+
+  beforeAll(async () => {
+    server = await createTestServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  async function signedIn() {
+    return cookieJar((await signIn(server)).cookie)
+  }
+
+  async function get(url, jar) {
+    const response = await server.inject({
+      method: 'GET',
+      url,
+      headers: { cookie: jar.header }
+    })
+    jar.update(response)
+    return response
+  }
+
+  // As the banner's script sends it: JSON, with the crumb in the body.
+  async function chooseWithScript(jar, page, analytics) {
+    const response = await server.inject({
+      method: 'POST',
+      url: '/cookies',
+      headers: { cookie: jar.header },
+      payload: { crumb: crumbFrom(page), analytics, async: true }
+    })
+    jar.update(response)
+    return response
+  }
+
+  // As the browser submits the banner's or the cookies page's form without JavaScript.
+  async function chooseWithForm(jar, page, fields) {
+    const response = await server.inject({
+      method: 'POST',
+      url: '/cookies',
+      headers: {
+        cookie: jar.header,
+        'content-type': 'application/x-www-form-urlencoded'
+      },
+      payload: new URLSearchParams({
+        crumb: crumbFrom(page),
+        ...fields
+      }).toString()
+    })
+    jar.update(response)
+    return response
+  }
+
+  test('Should show the banner, and not load Google Tag Manager, before the user has chosen', async () => {
+    const { payload } = await get('/about', await signedIn())
+
+    expect(bannerShown(payload)).toBe(true)
+    expect(tagManagerLoaded(payload)).toBe(false)
+  })
+
+  test.each([
+    ['accepting', true],
+    ['rejecting', false]
+  ])(
+    'Should hide the banner on the next page after %s analytics cookies from the banner',
+    async (_, analytics) => {
+      const jar = await signedIn()
+      const about = await get('/about', jar)
+
+      const saved = await chooseWithScript(jar, about.payload, analytics)
+      const next = await get('/', jar)
+
+      expect(saved.statusCode).toBe(200)
+      expect(bannerShown(next.payload)).toBe(false)
+      expect(tagManagerLoaded(next.payload)).toBe(analytics)
+    }
+  )
+
+  test.each([
+    ['accepting', 'true'],
+    ['rejecting', 'false']
+  ])(
+    'Should return to the page with the banner gone after %s analytics cookies from the banner without JavaScript',
+    async (_, analytics) => {
+      const jar = await signedIn()
+      const about = await get('/about', jar)
+
+      const saved = await chooseWithForm(jar, about.payload, {
+        analytics,
+        async: 'false',
+        returnUrl: '/about'
+      })
+
+      expect(saved.statusCode).toBe(302)
+      expect(saved.headers.location).toBe('/about')
+      expect(bannerShown((await get('/about', jar)).payload)).toBe(false)
+    }
+  )
+
+  test('Should hide the banner after the user chooses on the cookies page', async () => {
+    const jar = cookieJar()
+    const cookiesPage = await get('/cookies', jar)
+
+    const saved = await chooseWithForm(jar, cookiesPage.payload, {
+      analytics: 'true'
+    })
+    const updated = await get(saved.headers.location, jar)
+
+    expect(saved.headers.location).toBe('/cookies?updated=true')
+    expect(bannerShown(updated.payload)).toBe(false)
+    expect(tagManagerLoaded(updated.payload)).toBe(true)
+  })
+
+  test('Should stop loading Google Tag Manager, and keep the banner hidden, when the user changes to reject', async () => {
+    const jar = await signedIn()
+    const about = await get('/about', jar)
+    await chooseWithScript(jar, about.payload, true)
+
+    const cookiesPage = await get('/cookies', jar)
+    await chooseWithForm(jar, cookiesPage.payload, { analytics: 'false' })
+    const next = await get('/about', jar)
+
+    expect(bannerShown(next.payload)).toBe(false)
+    expect(tagManagerLoaded(next.payload)).toBe(false)
+  })
+})
