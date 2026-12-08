@@ -49,11 +49,21 @@ export const PACKAGING_FILE_MAX_BYTES = 268435456
 /** How often the "checking your file" page asks again, in seconds. */
 export const CHECKING_FILE_REFRESH_SECONDS = 3
 
+/**
+ * How long the "checking your file" page waits for a result before giving up, in seconds. The CDP
+ * uploader tries to report a file to the backend for 3 minutes, so after that no result will come.
+ * The wait starts before the scan, so this is those 3 minutes and 1 more for the scan.
+ */
+export const CHECKING_FILE_TIMEOUT_SECONDS = 240
+
 /** The session flash holding why the last file was rejected, for the upload page to show once. */
 const UPLOAD_ERROR_FLASH = 'reportPackagingDataUploadError'
 
 /** Our own code for a form sent without choosing a file, which the uploader gives no code for. */
 const NO_FILE_SELECTED = 'NO_FILE_SELECTED'
+
+/** The uploader's code for a file it could not take. Also what the user is told when no result came in time. */
+const FILE_UPLOAD_FAILED = 'FILE_UPLOAD_FAILED'
 
 export const GUIDANCE_LINKS = {
   eprForPackaging:
@@ -254,6 +264,10 @@ export const reportPackagingDataUploadController = {
  *
  * One case the backend never hears about: the form sent without a file. The uploader says so when
  * asked, and the user is sent back to choose one.
+ *
+ * The wait has a limit (CHECKING_FILE_TIMEOUT_SECONDS), counted from the first time the page is
+ * shown for an upload. Past it, the user is sent back to upload again, told the file could not be
+ * uploaded. Showing the upload page starts the journey's session entry afresh, and so the wait.
  */
 export const reportPackagingDataCheckingFileController = {
   async handler(request, h) {
@@ -281,6 +295,19 @@ export const reportPackagingDataCheckingFileController = {
         request.yar.flash(UPLOAD_ERROR_FLASH, NO_FILE_SELECTED)
 
         return h.redirect(uploadPath)
+      }
+
+      const now = Date.now()
+      const checkingSince = journey.checkingSince ?? now
+
+      if (now - checkingSince >= CHECKING_FILE_TIMEOUT_SECONDS * 1000) {
+        request.yar.flash(UPLOAD_ERROR_FLASH, FILE_UPLOAD_FAILED)
+
+        return h.redirect(uploadPath)
+      }
+
+      if (journey.checkingSince === undefined) {
+        request.yar.set(JOURNEY_SESSION_KEY, { ...journey, checkingSince })
       }
 
       const locale = getLocale(request)

@@ -5,6 +5,7 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { config } from '#/config/config.js'
 import {
   CHECKING_FILE_REFRESH_SECONDS,
+  CHECKING_FILE_TIMEOUT_SECONDS,
   JOURNEY_SESSION_KEY,
   PACKAGING_FILE_MAX_BYTES,
   PACKAGING_FILE_MIME_TYPES,
@@ -1047,6 +1048,73 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
     expect(statusCode).toBe(statusCodes.ok)
     expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+  })
+
+  describe('when no result comes', () => {
+    const START = new Date('2026-12-08T10:00:00Z').getTime()
+    const LIMIT_MS = CHECKING_FILE_TIMEOUT_SECONDS * 1000
+
+    // Only the clock is faked, and the tests move it: none of them waits.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: START })
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    test('Should keep waiting until the time limit', async () => {
+      const headers = await userWhoStartedAnUpload()
+      await getPage(checkingPage, headers)
+      vi.setSystemTime(START + LIMIT_MS - 1000)
+
+      const { statusCode, $ } = await getPage(checkingPage, headers)
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+    })
+
+    test('Should send the user back to upload again once the time limit has passed', async () => {
+      const headers = await userWhoStartedAnUpload()
+      await getPage(checkingPage, headers)
+      vi.setSystemTime(START + LIMIT_MS)
+
+      const response = await getPage(checkingPage, headers)
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(uploadPage)
+
+      const { $ } = await getPage(uploadPage, headers)
+      expect($('.govuk-error-summary__list a').text().trim()).toBe(
+        'The selected file could not be uploaded – try again'
+      )
+      expect($('.govuk-error-message').text()).toContain(
+        'The selected file could not be uploaded – try again'
+      )
+    })
+
+    test('Should count the time limit from when the checking page is first shown, not the upload page', async () => {
+      // A user may take as long as they like to choose a file.
+      const headers = await userWhoStartedAnUpload()
+      vi.setSystemTime(START + LIMIT_MS * 2)
+
+      const { statusCode } = await getPage(checkingPage, headers)
+
+      expect(statusCode).toBe(statusCodes.ok)
+    })
+
+    test('Should start the time limit again for the next upload', async () => {
+      const headers = await userWhoStartedAnUpload()
+      await getPage(checkingPage, headers)
+      vi.setSystemTime(START + LIMIT_MS)
+      await getPage(checkingPage, headers)
+      await getPage(uploadPage, headers)
+
+      const { statusCode, $ } = await getPage(checkingPage, headers)
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+    })
   })
 
   test('Should show why a file was rejected only once', async () => {
