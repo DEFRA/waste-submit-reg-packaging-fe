@@ -48,7 +48,9 @@ describe('#catchAll', () => {
         statusCode
       }
     },
-    logger: { error: mockErrorLogger }
+    logger: { error: mockErrorLogger },
+    state: {},
+    plugins: {}
   })
   const mockToolkitView = vi.fn()
   const mockToolkitCode = vi.fn()
@@ -57,8 +59,8 @@ describe('#catchAll', () => {
     code: mockToolkitCode.mockReturnThis()
   }
 
-  test('Should provide expected "Not Found" page', () => {
-    catchAll(mockRequest(statusCodes.notFound), mockToolkit)
+  test('Should provide expected "Not Found" page', async () => {
+    await catchAll(mockRequest(statusCodes.notFound), mockToolkit)
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
@@ -69,8 +71,8 @@ describe('#catchAll', () => {
     expect(mockToolkitCode).toHaveBeenCalledWith(statusCodes.notFound)
   })
 
-  test('Should provide expected "Forbidden" page', () => {
-    catchAll(mockRequest(statusCodes.forbidden), mockToolkit)
+  test('Should provide expected "Forbidden" page', async () => {
+    await catchAll(mockRequest(statusCodes.forbidden), mockToolkit)
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
@@ -81,8 +83,8 @@ describe('#catchAll', () => {
     expect(mockToolkitCode).toHaveBeenCalledWith(statusCodes.forbidden)
   })
 
-  test('Should provide expected "Unauthorized" page', () => {
-    catchAll(mockRequest(statusCodes.unauthorized), mockToolkit)
+  test('Should provide expected "Unauthorized" page', async () => {
+    await catchAll(mockRequest(statusCodes.unauthorized), mockToolkit)
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
@@ -93,8 +95,8 @@ describe('#catchAll', () => {
     expect(mockToolkitCode).toHaveBeenCalledWith(statusCodes.unauthorized)
   })
 
-  test('Should provide expected "Bad Request" page', () => {
-    catchAll(mockRequest(statusCodes.badRequest), mockToolkit)
+  test('Should provide expected "Bad Request" page', async () => {
+    await catchAll(mockRequest(statusCodes.badRequest), mockToolkit)
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
@@ -105,8 +107,8 @@ describe('#catchAll', () => {
     expect(mockToolkitCode).toHaveBeenCalledWith(statusCodes.badRequest)
   })
 
-  test('Should provide expected default page', () => {
-    catchAll(mockRequest(statusCodes.imATeapot), mockToolkit)
+  test('Should provide expected default page', async () => {
+    await catchAll(mockRequest(statusCodes.imATeapot), mockToolkit)
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
@@ -127,7 +129,9 @@ describe('#catchAll', () => {
       }),
       { isBoom: true, output: { statusCode: statusCodes.internalServerError } }
     ),
-    logger: { error: mockErrorLogger }
+    logger: { error: mockErrorLogger },
+    state: {},
+    plugins: {}
   })
 
   test.each([
@@ -136,8 +140,8 @@ describe('#catchAll', () => {
     ['fails', { status: 502 }]
   ])(
     'Should provide the service problem page when the backend %s',
-    (_, details) => {
-      catchAll(uncaughtApiError(details), mockToolkit)
+    async (_, details) => {
+      await catchAll(uncaughtApiError(details), mockToolkit)
 
       const message =
         'Sorry, there is a problem with the service. Try again later.'
@@ -158,8 +162,8 @@ describe('#catchAll', () => {
     ['sends a response we cannot use', {}]
   ])(
     'Should provide the "Something went wrong" page when the backend %s',
-    (_, details) => {
-      catchAll(uncaughtApiError(details), mockToolkit)
+    async (_, details) => {
+      await catchAll(uncaughtApiError(details), mockToolkit)
 
       expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
         pageTitle: 'Error: Something went wrong',
@@ -172,10 +176,10 @@ describe('#catchAll', () => {
     }
   )
 
-  test('Should log a failed backend call once, with its path, status and errorCode', () => {
+  test('Should log a failed backend call once, with its path, status and errorCode', async () => {
     mockErrorLogger.mockClear()
 
-    catchAll(
+    await catchAll(
       uncaughtApiError({
         status: 409,
         errorCode: 'packaging.step_not_available'
@@ -196,13 +200,13 @@ describe('#catchAll', () => {
     )
   })
 
-  test('Should log the cause of a backend call that could not be made', () => {
+  test('Should log the cause of a backend call that could not be made', async () => {
     mockErrorLogger.mockClear()
     const cause = Object.assign(new TypeError('fetch failed'), {
       code: 'ECONNREFUSED'
     })
 
-    catchAll(uncaughtApiError({ cause }), mockToolkit)
+    await catchAll(uncaughtApiError({ cause }), mockToolkit)
 
     expect(mockErrorLogger).toHaveBeenCalledWith(
       {
@@ -216,8 +220,8 @@ describe('#catchAll', () => {
     )
   })
 
-  test('Should provide expected "Something went wrong" page and log error for internalServerError', () => {
-    catchAll(mockRequest(statusCodes.internalServerError), mockToolkit)
+  test('Should provide expected "Something went wrong" page and log error for internalServerError', async () => {
+    await catchAll(mockRequest(statusCodes.internalServerError), mockToolkit)
 
     expect(mockErrorLogger).toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
