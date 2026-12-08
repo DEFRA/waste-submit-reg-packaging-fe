@@ -35,16 +35,18 @@ export function createCdpUploaderService(options = config.get('cdpUploader')) {
      * @param {object} upload
      * @param {string} upload.redirect - where the uploader sends the browser once it has the file
      * @param {string} upload.callback - the backend URL the uploader reports the scan result to
+     * @param {Record<string, string>} [upload.metadata] - sent back to `callback` with the result, as it is
      * @param {string[]} upload.mimeTypes - the file types it accepts
      * @param {number} upload.maxFileSize - in bytes
      * @returns {Promise<{ uploadId: string, uploadUrl: string }>} `uploadUrl` is a path on this
      *   service's own host in CDP, and a full URL to the uploader when run locally
      */
-    async initiate({ redirect, callback, mimeTypes, maxFileSize }) {
+    async initiate({ redirect, callback, metadata, mimeTypes, maxFileSize }) {
       const path = '/initiate'
       const body = await api.postJson(path, {
         redirect,
         callback,
+        metadata,
         s3Bucket: bucket,
         mimeTypes,
         maxFileSize

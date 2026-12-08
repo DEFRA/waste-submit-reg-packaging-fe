@@ -782,15 +782,32 @@ describe('#reportPackagingDataUploadController', () => {
     expect(calls).toHaveLength(1)
     const [, options] = calls[0]
     expect(options.method).toBe('POST')
-    expect(JSON.parse(options.body)).toEqual({
-      redirect: '/report-packaging-data/checking-packaging-data-file',
+    const body = JSON.parse(options.body)
+    // Its own reference for this upload: sent back to the backend with the result, and in the
+    // address of the "checking" page, so that page knows which upload it is waiting for.
+    const { uploadReference } = body.metadata
+    expect(uploadReference).toMatch(/^[0-9a-f-]{36}$/)
+    expect(body).toEqual({
+      redirect: `/report-packaging-data/checking-packaging-data-file?upload=${uploadReference}`,
       callback: `${apiUrl}${CALLBACK_PATH}`,
+      metadata: { uploadReference },
       s3Bucket: config.get('cdpUploader.bucket'),
       mimeTypes: PACKAGING_FILE_MIME_TYPES,
       maxFileSize: PACKAGING_FILE_MAX_BYTES
     })
     // The uploader takes no API key, and ours for the backend must not be sent to it.
     expect(options.headers.Authorization).toBeUndefined()
+  })
+
+  test('Should make a new reference each time the page is shown', async () => {
+    const headers = await signIn(server)
+    await getPage(uploadPage, headers)
+    await getPage(uploadPage, headers)
+
+    const [first, second] = callsTo(initiateUrl).map(
+      ([, options]) => JSON.parse(options.body).metadata.uploadReference
+    )
+    expect(first).not.toBe(second)
   })
 
   test('Should keep the callback path, which holds a secret, out of the page', async () => {
@@ -809,8 +826,8 @@ describe('#reportPackagingDataUploadController', () => {
     expect($('.govuk-back-link').attr('href')).toBe(
       '/submit-packaging/report-packaging-data/start?period=2026-H1'
     )
-    expect(JSON.parse(callsTo(initiateUrl)[0][1].body).redirect).toBe(
-      '/submit-packaging/report-packaging-data/checking-packaging-data-file'
+    expect(JSON.parse(callsTo(initiateUrl)[0][1].body).redirect).toMatch(
+      /^\/submit-packaging\/report-packaging-data\/checking-packaging-data-file\?upload=[0-9a-f-]{36}$/
     )
   })
 
@@ -1048,6 +1065,124 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
     expect(statusCode).toBe(statusCodes.ok)
     expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+  })
+
+  describe('when two uploads are under way for one submission', () => {
+    const OTHER_UPLOAD = '11111111-2222-4333-8444-555555555555'
+
+    /** The reference the upload page last gave the uploader, as it is in the checking page's address. */
+    function lastUploadReference() {
+      return JSON.parse(callsTo(initiateUrl).at(-1)[1].body).metadata
+        .uploadReference
+    }
+
+    function kept(uploadReference, nextStep = 'SubmitToRegulator') {
+      return {
+        packagingSubmission: submission({
+          nextStep,
+          latestFile: {
+            id: FILE_ID,
+            status: nextStep === 'UploadFile' ? 'Rejected' : 'Valid',
+            rejectionCode: nextStep === 'UploadFile' ? 'FILE_VIRUS' : null,
+            uploadReference
+          }
+        })
+      }
+    }
+
+    test("Should go on to check your upload when the file kept is this page's", async () => {
+      const headers = await userWhoStartedAnUpload()
+      const own = lastUploadReference()
+      backendReturns([tile()], kept(own))
+
+      const response = await getPage(`${checkingPage}?upload=${own}`, headers)
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(
+        '/report-packaging-data/check-your-answers'
+      )
+    })
+
+    test("Should send the user back to upload again when the file kept is another upload's", async () => {
+      const headers = await userWhoStartedAnUpload()
+      const own = lastUploadReference()
+      backendReturns([tile()], kept(OTHER_UPLOAD))
+
+      const response = await getPage(`${checkingPage}?upload=${own}`, headers)
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(uploadPage)
+
+      const { $ } = await getPage(uploadPage, headers)
+      expect($('.govuk-error-summary__list a').text().trim()).toBe(
+        'The selected file could not be uploaded – try again'
+      )
+    })
+
+    test("Should not show another upload's rejection as this one's", async () => {
+      const headers = await userWhoStartedAnUpload()
+      const own = lastUploadReference()
+      backendReturns([tile()], kept(OTHER_UPLOAD, 'UploadFile'))
+
+      await getPage(`${checkingPage}?upload=${own}`, headers)
+
+      const { $ } = await getPage(uploadPage, headers)
+      expect($('.govuk-error-summary__list a').text().trim()).toBe(
+        'The selected file could not be uploaded – try again'
+      )
+    })
+
+    test('Should keep waiting while neither file has a result', async () => {
+      const headers = await userWhoStartedAnUpload()
+      const own = lastUploadReference()
+
+      const { statusCode, $ } = await getPage(
+        `${checkingPage}?upload=${own}`,
+        headers
+      )
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+    })
+
+    test('Should believe a backend that does not say which upload it kept', async () => {
+      const headers = await userWhoStartedAnUpload()
+      backendReturns([tile()], kept(undefined))
+
+      const response = await getPage(
+        `${checkingPage}?upload=${lastUploadReference()}`,
+        headers
+      )
+
+      expect(response.headers.location).toBe(
+        '/report-packaging-data/check-your-answers'
+      )
+    })
+
+    test("Should not take a newer upload sent without a file as this page's", async () => {
+      // The session holds the newest upload's id. An older tab must not ask the uploader about it.
+      const headers = await userWhoStartedAnUpload()
+      backendReturns([tile()], {
+        uploadStatus: { uploadStatus: 'ready', form: {} }
+      })
+
+      const { statusCode } = await getPage(
+        `${checkingPage}?upload=${OTHER_UPLOAD}`,
+        headers
+      )
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(callsTo(uploadStatusUrl)).toHaveLength(0)
+    })
+
+    test('Should show page not found for a reference that is not one', async () => {
+      const { statusCode } = await getPage(
+        `${checkingPage}?upload=not-a-reference`,
+        await userWhoStartedAnUpload()
+      )
+
+      expect(statusCode).toBe(statusCodes.notFound)
+    })
   })
 
   describe('when no result comes', () => {

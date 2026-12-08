@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
 import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
 import {
@@ -195,6 +197,12 @@ export const reportPackagingDataStartController = {
  * uploader is then asked for somewhere to post the file. The form posts straight to the uploader,
  * never to this service; the uploader sends the browser on to the "checking your file" page.
  *
+ * Each showing of the page makes its own reference for the upload. It goes to the uploader, which
+ * sends it back to the backend with the file's result, and into the address of the "checking" page.
+ * Two uploads can be under way for one submission at once (a second tab, or another user of the
+ * organisation) and the backend keeps only the first to finish: the reference is how the "checking"
+ * page knows whether the file kept is the one this page sent.
+ *
  * The route has already checked the period (`requireOpenDataPeriod`, in index.js).
  */
 export const reportPackagingDataUploadController = {
@@ -207,12 +215,15 @@ export const reportPackagingDataUploadController = {
       submissionPeriod: period.submissionPeriod
     })
 
+    const uploadReference = randomUUID()
+
     const { uploadId, uploadUrl } = await createCdpUploaderService().initiate({
       redirect: withForwardedPrefix(
         request,
-        REPORT_PACKAGING_DATA_CHECKING_FILE_PATH
+        `${REPORT_PACKAGING_DATA_CHECKING_FILE_PATH}?${new URLSearchParams({ upload: uploadReference })}`
       ),
       callback: callbackUrl(upload.callbackPath),
+      metadata: { uploadReference },
       mimeTypes: PACKAGING_FILE_MIME_TYPES,
       maxFileSize: PACKAGING_FILE_MAX_BYTES
     })
@@ -220,7 +231,8 @@ export const reportPackagingDataUploadController = {
     request.yar.set(JOURNEY_SESSION_KEY, {
       dataCollectionPeriod: period.id,
       packagingSubmissionId: upload.packagingSubmissionId,
-      uploadId
+      uploadId,
+      uploadReference
     })
 
     const locale = getLocale(request)
@@ -265,6 +277,10 @@ export const reportPackagingDataUploadController = {
  * One case the backend never hears about: the form sent without a file. The uploader says so when
  * asked, and the user is sent back to choose one.
  *
+ * The page's address names the upload it is waiting for (`?upload=`, the reference the upload page
+ * made). When the backend has kept the file of another upload, this one's file was not uploaded,
+ * and the user is sent back to upload again, told so. A backend that names no upload is believed.
+ *
  * The wait has a limit (CHECKING_FILE_TIMEOUT_SECONDS), counted from the first time the page is
  * shown for an upload. Past it, the user is sent back to upload again, told the file could not be
  * uploaded. Showing the upload page starts the journey's session entry afresh, and so the wait.
@@ -288,9 +304,14 @@ export const reportPackagingDataCheckingFileController = {
       journey.dataCollectionPeriod
     )
 
+    // The session knows the newest upload only. An older one, in another tab, has `?upload=` to go by.
+    const ownUpload = request.query.upload
+    const isNewestUpload = !ownUpload || ownUpload === journey.uploadReference
+
     if (submission.nextStep === 'AwaitFileCheck') {
       if (
-        await createCdpUploaderService().wasSentWithoutAFile(journey.uploadId)
+        isNewestUpload &&
+        (await createCdpUploaderService().wasSentWithoutAFile(journey.uploadId))
       ) {
         request.yar.flash(UPLOAD_ERROR_FLASH, NO_FILE_SELECTED)
 
@@ -322,6 +343,16 @@ export const reportPackagingDataCheckingFileController = {
         loading: t('loading'),
         refreshSeconds: CHECKING_FILE_REFRESH_SECONDS
       })
+    }
+
+    // The backend has a file's result, but for another upload than this page's: this one's file was
+    // sent second and was not kept.
+    const keptUpload = submission.cycle?.latestFile?.uploadReference
+
+    if (ownUpload && keptUpload && keptUpload !== ownUpload) {
+      request.yar.flash(UPLOAD_ERROR_FLASH, FILE_UPLOAD_FAILED)
+
+      return h.redirect(uploadPath)
     }
 
     // The uploader didn't store the file: it was rejected, or none was chosen. Upload again.

@@ -201,7 +201,12 @@ uploader scans the file and puts a clean one in an S3 bucket.
 3. **A rejected file sends the user back to the upload page** with our own text for the uploader's error code
    (`reportPackagingData.upload.errors` in the locale files). The uploader's text is never shown.
 4. **A form sent with no file is found by asking the uploader**, which tells the backend nothing in that case.
-5. **The "checking" page gives up after 4 minutes** (`CHECKING_FILE_TIMEOUT_SECONDS`), counted from when it is first
+5. **Each showing of the upload page has its own reference** (`?upload=` on the "checking" page's address, and
+   `metadata.uploadReference` to the uploader, which sends it on to the backend with the file's result). Two uploads
+   can be under way for one submission, in two tabs or by two users of an organisation, and the backend keeps the
+   first to finish. A "checking" page whose reference is not the one the backend kept sends the user back to the
+   upload page, told the file could not be uploaded.
+6. **The "checking" page gives up after 4 minutes** (`CHECKING_FILE_TIMEOUT_SECONDS`), counted from when it is first
    shown for an upload. The user goes back to the upload page, told the file could not be uploaded. The uploader
    tries to report a file to the backend for 3 minutes, so by then no result will come.
 

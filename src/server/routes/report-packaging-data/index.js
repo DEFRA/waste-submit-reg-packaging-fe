@@ -5,6 +5,8 @@ import {
   reportPackagingDataStartController,
   reportPackagingDataUploadController
 } from './controller.js'
+import Joi from 'joi'
+
 import { pageQuery } from '#/server/common/helpers/validation/page-parameters.js'
 import { dataPeriodCode, requireOpenDataPeriod } from './data-period.js'
 import {
@@ -58,6 +60,10 @@ export const reportPackagingData = {
         {
           method: 'GET',
           path: REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
+          // `?upload=` is the reference the upload page made for the upload this page waits for.
+          options: {
+            validate: { query: pageQuery({ upload: Joi.string().guid() }) }
+          },
           ...reportPackagingDataCheckingFileController
         },
         {

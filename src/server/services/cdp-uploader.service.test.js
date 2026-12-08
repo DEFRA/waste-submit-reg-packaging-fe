@@ -4,6 +4,7 @@ const upload = {
   redirect: '/report-packaging-data/checking-packaging-data-file',
   callback:
     'http://backend.test/packaging/file-uploads/file-1/scan-result/token',
+  metadata: { uploadReference: 'an-upload' },
   mimeTypes: ['text/csv'],
   maxFileSize: 1000
 }
