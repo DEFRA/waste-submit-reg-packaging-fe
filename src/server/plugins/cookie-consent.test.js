@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 
+import { config } from '#/config/config.js'
 import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
 
 // The layout only adds Google Tag Manager when a container is configured, and the config is read on import.
@@ -37,6 +38,7 @@ function cookieJar(initial = '') {
 const bannerShown = (page) => page.includes('js-cookies-banner')
 const tagManagerLoaded = (page) =>
   page.includes('https://www.googletagmanager.com/gtm.js')
+const cookieNamePolicy = config.get('cookieConsent.name')
 const crumbFrom = (page) => /name="crumb" value="([^"]*)"/.exec(page)?.[1]
 
 describe('#cookieConsent', () => {
@@ -166,5 +168,21 @@ describe('#cookieConsent', () => {
 
     expect(bannerShown(next.payload)).toBe(false)
     expect(tagManagerLoaded(next.payload)).toBe(false)
+  })
+
+  // Without Path=/ a browser keeps the cookie to the folder of the page that set it, so a first visit to a deeper page
+  // leaves an unconfirmed copy there that's sent alongside the user's choice, and the banner comes back on those pages.
+  test('Should set the cookie choice for the whole site, wherever the user first lands', async () => {
+    const policyCookie = (response) =>
+      [response.headers['set-cookie'] ?? []]
+        .flat()
+        .find((header) => header.startsWith(`${cookieNamePolicy}=`))
+
+    const jar = await signedIn()
+    const firstPage = await get('/a/deeper/page', jar)
+    const saved = await chooseWithScript(jar, firstPage.payload, true)
+
+    expect(policyCookie(firstPage)).toContain('; Path=/')
+    expect(policyCookie(saved)).toContain('; Path=/')
   })
 })
