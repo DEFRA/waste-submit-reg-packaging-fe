@@ -24,8 +24,14 @@ describe('#errors', () => {
     })
 
     expect(result).toEqual(
-      expect.stringContaining('Page not found | waste-submit-reg-packaging-fe')
+      expect.stringContaining(
+        'Error: Page not found - Report packaging data - GOV.UK'
+      )
     )
+    expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
+    expect(result).toEqual(expect.stringContaining('Beta'))
+    expect(result).toEqual(expect.stringContaining('govuk-language-navigation'))
+    expect(result).not.toEqual(expect.stringContaining('govuk-breadcrumbs'))
     expect(statusCode).toBe(statusCodes.notFound)
   })
 })
@@ -58,7 +64,7 @@ describe('#catchAll', () => {
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
-      pageTitle: 'Page not found',
+      pageTitle: 'Error: Page not found',
       heading: statusCodes.notFound,
       message: 'Page not found'
     })
@@ -70,7 +76,7 @@ describe('#catchAll', () => {
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
-      pageTitle: 'Forbidden',
+      pageTitle: 'Error: Forbidden',
       heading: statusCodes.forbidden,
       message: 'Forbidden'
     })
@@ -82,7 +88,7 @@ describe('#catchAll', () => {
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
-      pageTitle: 'Unauthorized',
+      pageTitle: 'Error: Unauthorized',
       heading: statusCodes.unauthorized,
       message: 'Unauthorized'
     })
@@ -94,7 +100,7 @@ describe('#catchAll', () => {
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
-      pageTitle: 'Bad Request',
+      pageTitle: 'Error: Bad Request',
       heading: statusCodes.badRequest,
       message: 'Bad Request'
     })
@@ -106,7 +112,7 @@ describe('#catchAll', () => {
 
     expect(mockErrorLogger).not.toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
-      pageTitle: 'Something went wrong',
+      pageTitle: 'Error: Something went wrong',
       heading: statusCodes.imATeapot,
       message: 'Something went wrong'
     })
@@ -140,7 +146,7 @@ describe('#catchAll', () => {
       const message =
         'Sorry, there is a problem with the service. Try again later.'
       expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
-        pageTitle: message,
+        pageTitle: `Error: ${message}`,
         heading: statusCodes.serviceUnavailable,
         message
       })
@@ -160,7 +166,7 @@ describe('#catchAll', () => {
       await catchAll(uncaughtApiError(details), mockToolkit)
 
       expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
-        pageTitle: 'Something went wrong',
+        pageTitle: 'Error: Something went wrong',
         heading: statusCodes.internalServerError,
         message: 'Something went wrong'
       })
@@ -219,7 +225,7 @@ describe('#catchAll', () => {
 
     expect(mockErrorLogger).toHaveBeenCalledWith(mockStack)
     expect(mockToolkitView).toHaveBeenCalledWith(errorPage, {
-      pageTitle: 'Something went wrong',
+      pageTitle: 'Error: Something went wrong',
       heading: statusCodes.internalServerError,
       message: 'Something went wrong'
     })

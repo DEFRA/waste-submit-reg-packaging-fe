@@ -1,0 +1,33 @@
+{% extends "layouts/main.njk" %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-full">
+      <h1 class="govuk-heading-xl">Your history</h1>
+
+      <h2 class="govuk-heading-m">{{ periodLabel }}</h2>
+      <table class="govuk-table">
+        <thead class="govuk-table__head">
+          <tr class="govuk-table__row">
+            <th scope="col" class="govuk-table__header">File name</th>
+            <th scope="col" class="govuk-table__header">Date and time submitted</th>
+            <th scope="col" class="govuk-table__header">Submitted by</th>
+            <th scope="col" class="govuk-table__header">Status</th>
+          </tr>
+        </thead>
+        <tbody class="govuk-table__body">
+          <tr class="govuk-table__row">
+            <td class="govuk-table__cell">packaging_data_example_file_v2.0 (3).csv</td>
+            <td class="govuk-table__cell">27 November 2024, 7:05pm</td>
+            <td class="govuk-table__cell">Adele Smith</td>
+            <td class="govuk-table__cell">Submitted on 27 November 2024, 7:05pm</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p class="govuk-body">
+        <a class="govuk-link" href="{{ homePageHref }}">Return to {{ homePageTitle }}</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

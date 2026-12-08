@@ -97,7 +97,7 @@ export async function catchAll(request, h) {
 
   return h
     .view('error/index', {
-      pageTitle: errorMessage,
+      pageTitle: `Error: ${errorMessage}`,
       heading: statusCode,
       message: errorMessage,
       // crumb adds it to a matched route's page itself; the not-found route needs it set here.

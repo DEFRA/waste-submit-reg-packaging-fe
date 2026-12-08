@@ -1,0 +1,13 @@
+{% extends "layouts/form.njk" %}
+
+{% block formContent %}
+  <p class="govuk-body">How do you want to pay the resubmission fee of <strong>£807.00</strong>?</p>
+  <ul class="govuk-list govuk-list--bullet">
+    <li><a class="govuk-link" href="{{ payBankHref }}">Pay by bank transfer</a></li>
+    <li><a class="govuk-link" href="{{ payCardHref }}">Pay by debit or credit card</a></li>
+    <li><a class="govuk-link" href="{{ payChequeHref }}">Pay by cheque</a></li>
+    <li><a class="govuk-link" href="{{ payPhoneHref }}">Pay by phone</a></li>
+  </ul>
+{% endblock %}
+
+{% block formButton %}{% endblock %}

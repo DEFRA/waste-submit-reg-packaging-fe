@@ -1,0 +1,32 @@
+{% extends "layouts/form.njk" %}
+
+{% block formContent %}
+  <span class="govuk-caption-l">{{ caption }}</span>
+  <h1 class="govuk-heading-l">Packaging data warnings</h1>
+
+  <p class="govuk-body">Warnings show values that might be wrong but do not stop you uploading your file.</p>
+
+  <table class="govuk-table">
+    <caption class="govuk-table__caption govuk-table__caption--m">Warning details</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">Warning</th>
+        <th scope="col" class="govuk-table__header">Column</th>
+        <th scope="col" class="govuk-table__header">Rows</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      <tr class="govuk-table__row">
+        <td class="govuk-table__cell">Packaging weight looks unusually high</td>
+        <td class="govuk-table__cell">packaging_material_weight</td>
+        <td class="govuk-table__cell">12, 45</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="govuk-body govuk-!-margin-top-4">
+    <a class="govuk-link" href="{{ errorSummaryHref }}">Back to error summary</a>
+  </p>
+{% endblock %}
+
+{% block formButton %}{% endblock %}

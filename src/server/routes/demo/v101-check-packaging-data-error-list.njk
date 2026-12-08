@@ -1,0 +1,56 @@
+{% extends "layouts/form.njk" %}
+
+{% block formContent %}
+  <span class="govuk-caption-l">{{ caption }}</span>
+  <h1 class="govuk-heading-l">Packaging data errors</h1>
+
+  <dl class="govuk-summary-list">
+    <div class="govuk-summary-list__row">
+      <dt class="govuk-summary-list__key">File name</dt>
+      <dd class="govuk-summary-list__value"><a class="govuk-link" href="#">2026-packaging-data.csv</a></dd>
+    </div>
+    <div class="govuk-summary-list__row">
+      <dt class="govuk-summary-list__key">Date uploaded</dt>
+      <dd class="govuk-summary-list__value">9 June 2026, 2:00pm</dd>
+    </div>
+    <div class="govuk-summary-list__row">
+      <dt class="govuk-summary-list__key">Uploaded by</dt>
+      <dd class="govuk-summary-list__value">John Smith</dd>
+    </div>
+  </dl>
+
+  <table class="govuk-table">
+    <caption class="govuk-table__caption govuk-table__caption--m">Error details</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">Error</th>
+        <th scope="col" class="govuk-table__header">Column</th>
+        <th scope="col" class="govuk-table__header">Rows</th>
+        <th scope="col" class="govuk-table__header">How to fix</th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      <tr class="govuk-table__row">
+        <td class="govuk-table__cell">Organisation ID is required</td>
+        <td class="govuk-table__cell">organisation_id</td>
+        <td class="govuk-table__cell">234, 8765</td>
+        <td class="govuk-table__cell">Enter the 6-digit organisation ID for your producer organisation.</td>
+      </tr>
+      <tr class="govuk-table__row">
+        <td class="govuk-table__cell">Packaging activity is required</td>
+        <td class="govuk-table__cell">packaging_activity</td>
+        <td class="govuk-table__cell">42 rows</td>
+        <td class="govuk-table__cell">Use a valid packaging activity code from the CSV guidance.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="govuk-body govuk-!-margin-top-4">
+    <a class="govuk-link" href="#">Download error file (CSV)</a>
+  </p>
+  <p class="govuk-body">
+    <a class="govuk-link" href="{{ errorListBackHref }}">Back to error summary</a>
+  </p>
+{% endblock %}
+
+{% block formButton %}{% endblock %}

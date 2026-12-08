@@ -3,8 +3,11 @@ import { readFileSync } from 'node:fs'
 
 import { config } from '#/config/config.js'
 import { buildNavigation } from './build-navigation.js'
+import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
+import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
+import { REPORT_PACKAGING_DATA_PATH } from '#/server/routes/report-packaging-data/paths.js'
 
 const logger = createLogger()
 const assetPath = config.get('assetPath')
@@ -19,6 +22,9 @@ if (!googleTagManagerKey && config.get('isProduction')) {
 }
 
 let viteManifest
+
+// Pages that are the start of the breadcrumb trail, so get no default trail of their own.
+const BREADCRUMB_HOME_PATHS = new Set(['/', REPORT_PACKAGING_DATA_PATH])
 
 function isSignedIn(request) {
   try {
@@ -39,16 +45,38 @@ export function context(request) {
   }
 
   const externalAssetPath = withForwardedPrefix(request, assetPath)
+  const locale = getLocale(request)
 
   return {
     assetPath: `${externalAssetPath}/assets`,
     serviceName: config.get('serviceName'),
     serviceUrl: withForwardedPrefix(request, '/'),
     cookiesHref: withForwardedPrefix(request, '/cookies'),
+    manageAccountHref: config.get('manageAccountUrl'),
     signOutHref: withForwardedPrefix(request, '/sign-out'),
     cookieName: config.get('cookieConsent.name'),
     googleTagManagerKey,
+    // Breadcrumbs are on by default. A page with no trail of its own gets Home > its pageTitle
+    // (built in layouts/page.njk from breadcrumbHome), unless it shows a back link. A page
+    // passes breadcrumbs (two or more items) for its own trail, or showBreadcrumbs: false
+    // for none.
     breadcrumbs: [],
+    showBreadcrumbs: true,
+    breadcrumbHome: BREADCRUMB_HOME_PATHS.has(request?.path)
+      ? null
+      : {
+          text: 'Home',
+          href: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)
+        },
+    // The English | Cymraeg toggle, on every page. A page whose text isn't translated yet
+    // still shows English after switching.
+    languageNavigationItems: buildLanguageNavigationItems(request, locale),
+    // Leave showBackLink unset. layouts/form.njk defaults it to true, and a
+    // page sets false to hide the back link. page.njk treats an unset value as off.
+    // Do not default backLinkHref to "#": Design System examples use that as a
+    // placeholder only. Controllers pass the logical previous-step URL; without
+    // a real href, page.njk hides the back link.
+    backLinkText: 'Back',
     navigation: buildNavigation(request),
     isSignedIn: isSignedIn(request),
     getAssetPath(asset) {

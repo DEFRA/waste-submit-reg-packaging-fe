@@ -1,0 +1,14 @@
+{% extends "layouts/form.njk" %}
+
+{% block formContent %}
+  <p class="govuk-body">This will take a few seconds.</p>
+  <p class="govuk-body">Do not close the page and do not refresh it yourself.</p>
+  <p>
+    <img src="{{ getAssetPath('src/client/images/spinner.gif') }}" width="50" alt="Loading">
+  </p>
+  {% if autoRedirect %}
+    <span id="loading-redirect" data-next="{{ nextHref }}" data-delay="1200" hidden></span>
+  {% endif %}
+{% endblock %}
+
+{% block formButton %}{% endblock %}

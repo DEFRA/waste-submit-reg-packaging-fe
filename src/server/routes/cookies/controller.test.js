@@ -71,8 +71,24 @@ describe('Cookies route', () => {
     const response = await server.inject({ method: 'GET', url: '/cookies' })
     const $ = cheerio.load(response.payload)
 
-    expect($('title').text()).toContain('Cookies')
-    expect($('title').text()).toContain(config.get('serviceName'))
+    expect($('head > title').text()).toBe(
+      `Cookies - ${config.get('serviceName')} - GOV.UK`
+    )
+  })
+
+  test('GET /cookies uses the shared service header chrome', async () => {
+    const response = await server.inject({ method: 'GET', url: '/cookies' })
+    const $ = cheerio.load(response.payload)
+
+    expect(response.payload).toContain(config.get('serviceName'))
+    expect($('.govuk-phase-banner').length).toBe(1)
+    expect($('.govuk-phase-banner').text()).toContain('Beta')
+    expect($('.govuk-language-navigation').length).toBe(1)
+    expect($('[data-module="govuk-service-navigation"]').length).toBe(1)
+    expect($('.govuk-service-navigation__link').text()).toContain('Home')
+    expect($('.govuk-service-navigation__link').text()).not.toContain(
+      'Manage account'
+    )
   })
 
   test('GET /cookies shows analytics radio buttons', async () => {
