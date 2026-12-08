@@ -43,7 +43,7 @@ export class BaseApiService {
     this.timeoutMs = timeoutMs
     this.fetchImpl = fetchImpl
     this.#authorization = authenticated
-      ? `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`
+      ? basicCredentials(clientId, clientSecret)
       : undefined
   }
 
@@ -133,8 +133,15 @@ async function readErrorCode(response) {
   }
 }
 
+/** HTTP Basic credentials: the client id and secret, as the backend's API key. */
+function basicCredentials(clientId, clientSecret) {
+  const encoded = Buffer.from(`${clientId}:${clientSecret}`).toString('base64')
+
+  return `Basic ${encoded}`
+}
+
 /** Loop rather than regex, which Sonar flags as a slow-regex hotspot. */
-function trimTrailingSlashes(value) {
+export function trimTrailingSlashes(value) {
   let end = value.length
   while (end > 0 && value[end - 1] === '/') {
     end -= 1

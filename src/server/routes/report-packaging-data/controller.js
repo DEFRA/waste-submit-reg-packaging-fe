@@ -13,6 +13,7 @@ import {
   createBackendApiService,
   WASTE_SUBMIT_REG_PACKAGING_API
 } from '#/server/services/backend-api.service.js'
+import { trimTrailingSlashes } from '#/server/services/base/base-api.service.js'
 import { createCdpUploaderService } from '#/server/services/cdp-uploader.service.js'
 import {
   dataCollectionPeriods,
@@ -94,7 +95,7 @@ function startHref(request, period) {
  */
 function callbackUrl(callbackPath) {
   const api = config.get('wasteSubmitRegPackagingApi')
-  const baseUrl = (api.callbackBaseUrl || api.baseUrl).replace(/\/+$/, '')
+  const baseUrl = trimTrailingSlashes(api.callbackBaseUrl || api.baseUrl)
 
   return `${baseUrl}${callbackPath}`
 }
