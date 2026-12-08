@@ -1,11 +1,18 @@
 {% extends "layouts/form.njk" %}
+{% from "heading/macro.njk" import appHeading %}
 
 {% block formContent %}
-  <p class="govuk-body">This will take a few seconds.</p>
-  <p class="govuk-body">Do not close the page and do not refresh it yourself.</p>
-  <p>
-    <img src="{{ getAssetPath('src/client/images/spinner.gif') }}" width="50" alt="Loading">
-  </p>
+  {# Home Office CSS spinner: https://design.homeoffice.gov.uk/design-system/components?name=Loading+spinner #}
+  <div class="hods-loading-spinner" role="status">
+    {{ appHeading({
+      text: "Checking packaging data file",
+      caption: caption,
+      size: "l"
+    }) }}
+    <p class="govuk-body">This will take a few seconds.</p>
+    <p class="govuk-body">Do not close the page and do not refresh it yourself.</p>
+    <div class="hods-loading-spinner__spinner"></div>
+  </div>
   {% if autoRedirect %}
     <span id="loading-redirect" data-next="{{ nextHref }}" data-delay="1200" hidden></span>
   {% endif %}

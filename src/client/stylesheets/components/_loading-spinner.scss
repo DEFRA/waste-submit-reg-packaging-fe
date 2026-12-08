@@ -1,0 +1,35 @@
+@use "govuk-frontend" as *;
+
+// Home Office Design System loading spinner
+// https://design.homeoffice.gov.uk/design-system/components?name=Loading+spinner
+.hods-loading-spinner {
+  &__spinner {
+    border: 12px solid #dee0e2;
+    border-radius: 50%;
+    border-top-color: govuk-colour("blue");
+    width: 80px;
+    height: 80px;
+    -webkit-animation: hods-loading-spinner-animation 2s linear infinite;
+    animation: hods-loading-spinner-animation 2s linear infinite;
+  }
+}
+
+@-webkit-keyframes hods-loading-spinner-animation {
+  0% {
+    -webkit-transform: rotate(0deg);
+  }
+
+  100% {
+    -webkit-transform: rotate(360deg);
+  }
+}
+
+@keyframes hods-loading-spinner-animation {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
+}
