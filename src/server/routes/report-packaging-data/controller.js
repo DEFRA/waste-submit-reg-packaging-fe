@@ -305,69 +305,90 @@ export const reportPackagingDataCheckingFileController = {
       journey.dataCollectionPeriod
     )
 
-    // The session knows the newest upload only. An older one, in another tab, has `?upload=` to go by.
-    const ownUpload = request.query.upload
-    const isNewestUpload = !ownUpload || ownUpload === journey.uploadReference
+    const waiting = submission.nextStep === 'AwaitFileCheck'
+    const errorCode = waiting
+      ? await whyStopWaiting(request, journey)
+      : whyUploadAgain(submission, request.query.upload)
 
-    if (submission.nextStep === 'AwaitFileCheck') {
-      if (
-        isNewestUpload &&
-        (await createCdpUploaderService().wasSentWithoutAFile(journey.uploadId))
-      ) {
-        request.yar.flash(UPLOAD_ERROR_FLASH, NO_FILE_SELECTED)
-
-        return h.redirect(uploadPath)
-      }
-
-      const now = Date.now()
-      const checkingSince = journey.checkingSince ?? now
-
-      if (now - checkingSince >= CHECKING_FILE_TIMEOUT_SECONDS * 1000) {
-        request.yar.flash(UPLOAD_ERROR_FLASH, FILE_UPLOAD_FAILED)
-
-        return h.redirect(uploadPath)
-      }
-
-      if (journey.checkingSince === undefined) {
-        request.yar.set(JOURNEY_SESSION_KEY, { ...journey, checkingSince })
-      }
-
-      const locale = getLocale(request)
-      const t = pageI18n(locale, 'reportPackagingData.checkingFile')
-
-      return h.view('report-packaging-data/checking-packaging-data-file', {
-        htmlLang: locale,
-        pageTitle: t('pageTitle'),
-        heading: t('heading'),
-        takesAFewSeconds: t('takesAFewSeconds'),
-        doNotClose: t('doNotClose'),
-        loading: t('loading'),
-        refreshSeconds: CHECKING_FILE_REFRESH_SECONDS
-      })
-    }
-
-    // The backend has a file's result, but for another upload than this page's: this one's file was
-    // sent second and was not kept.
-    const keptUpload = submission.cycle?.latestFile?.uploadReference
-
-    if (ownUpload && keptUpload && keptUpload !== ownUpload) {
-      request.yar.flash(UPLOAD_ERROR_FLASH, FILE_UPLOAD_FAILED)
+    if (errorCode) {
+      request.yar.flash(UPLOAD_ERROR_FLASH, errorCode)
 
       return h.redirect(uploadPath)
     }
 
-    // The uploader didn't store the file: it was rejected, or none was chosen. Upload again.
-    if (submission.nextStep === 'UploadFile') {
-      request.yar.flash(
-        UPLOAD_ERROR_FLASH,
-        submission.cycle?.latestFile?.rejectionCode ?? NO_FILE_SELECTED
-      )
-
-      return h.redirect(uploadPath)
-    }
-
-    return h.redirect(REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH)
+    return waiting
+      ? checkingFileView(request, h)
+      : h.redirect(REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH)
   }
+}
+
+/**
+ * While the backend says "wait": why to stop waiting, as the error to show on the upload page, or
+ * undefined to keep waiting. Starts the wait's clock the first time it is asked.
+ */
+async function whyStopWaiting(request, journey) {
+  // The session knows the newest upload only. An older one, in another tab, has `?upload=` to go by.
+  const ownUpload = request.query.upload
+  const isNewestUpload = !ownUpload || ownUpload === journey.uploadReference
+
+  if (
+    isNewestUpload &&
+    (await createCdpUploaderService().wasSentWithoutAFile(journey.uploadId))
+  ) {
+    return NO_FILE_SELECTED
+  }
+
+  const now = Date.now()
+  const checkingSince = journey.checkingSince ?? now
+
+  if (now - checkingSince >= CHECKING_FILE_TIMEOUT_SECONDS * 1000) {
+    return FILE_UPLOAD_FAILED
+  }
+
+  if (journey.checkingSince === undefined) {
+    request.yar.set(JOURNEY_SESSION_KEY, { ...journey, checkingSince })
+  }
+
+  return undefined
+}
+
+/**
+ * Once the backend has a file's result: why the user must upload again, as the error to show on the
+ * upload page, or undefined when the file is theirs and was stored.
+ */
+function whyUploadAgain(submission, ownUpload) {
+  const latestFile = submission.cycle?.latestFile
+
+  // The result is for another upload than this page's: this one's file was sent second and was not
+  // kept.
+  const keptUpload = latestFile?.uploadReference
+
+  if (ownUpload && keptUpload && keptUpload !== ownUpload) {
+    return FILE_UPLOAD_FAILED
+  }
+
+  // The uploader didn't store the file: it was rejected, or none was chosen.
+  if (submission.nextStep === 'UploadFile') {
+    return latestFile?.rejectionCode ?? NO_FILE_SELECTED
+  }
+
+  return undefined
+}
+
+/** The "checking" page itself: a spinner, and a meta refresh that asks again. */
+function checkingFileView(request, h) {
+  const locale = getLocale(request)
+  const t = pageI18n(locale, 'reportPackagingData.checkingFile')
+
+  return h.view('report-packaging-data/checking-packaging-data-file', {
+    htmlLang: locale,
+    pageTitle: t('pageTitle'),
+    heading: t('heading'),
+    takesAFewSeconds: t('takesAFewSeconds'),
+    doNotClose: t('doNotClose'),
+    loading: t('loading'),
+    refreshSeconds: CHECKING_FILE_REFRESH_SECONDS
+  })
 }
 
 /**
