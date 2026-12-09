@@ -144,14 +144,19 @@ export function createBackendApiService(
      * uploader a time limit to report the result, after which the file is `Failed`. Call it each
      * time the result is asked for: later calls only return the submission.
      *
+     * `fileId` says which upload is meant: the one `startPackagingFileUpload` gave for it. The
+     * backend records nothing for any file but the newest upload, so asking again about an earlier
+     * file can't mark a newer upload as sent.
+     *
      * @param {{ userId: string, organisationId: string }} user
      * @param {string} packagingSubmissionId
+     * @param {string} fileId
      * @returns {Promise<{ nextStep: string | null, cycle: { latestFile: { status: string, rejectionCode: string | null } | null } }>}
      */
-    recordPackagingFileSent(user, packagingSubmissionId) {
+    recordPackagingFileSent(user, packagingSubmissionId, fileId) {
       return api.postJson(
         `/packaging/submissions/${encodeURIComponent(packagingSubmissionId)}/file-sent`,
-        undefined,
+        { fileId },
         { headers: producerHeaders(user) }
       )
     }

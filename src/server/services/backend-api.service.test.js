@@ -161,13 +161,13 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       expect(error.errorCode).toBe('packaging.upload_not_allowed')
     })
 
-    test('recordPackagingFileSent() tells the backend, as the user, and returns the submission', async () => {
+    test('recordPackagingFileSent() tells the backend which file, as the user, and returns the submission', async () => {
       const submission = { id: 'submission-1', nextStep: 'AwaitFileCheck' }
       const fetchImpl = vi.fn().mockResolvedValue(json(submission))
       const service = createBackendApiService(backend, testOptions(fetchImpl))
 
       await expect(
-        service.recordPackagingFileSent(user, 'submission-1')
+        service.recordPackagingFileSent(user, 'submission-1', 'file-1')
       ).resolves.toEqual(submission)
 
       const [url, init] = fetchImpl.mock.calls[0]
@@ -175,7 +175,7 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
         'http://backend.test/packaging/submissions/submission-1/file-sent'
       )
       expect(init.method).toBe('POST')
-      expect(init.body).toBeUndefined()
+      expect(JSON.parse(init.body)).toEqual({ fileId: 'file-1' })
       expect(init.headers).toMatchObject(userHeaders)
     })
 
