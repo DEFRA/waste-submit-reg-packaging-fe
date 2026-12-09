@@ -10,8 +10,9 @@
 # requests belong to, from GitHub (scripts/release-flight-check-git.mjs), to
 # show when each pull request was merged into main and what was merged around
 # it: work that is not ready and is already in main goes out with anything
-# merged after it. Tickets named by those commits that are on neither list are
-# looked up in Jira, to catch work in main for a ticket that is not done.
+# merged after it. Tickets named by those commits that are neither waiting to
+# be released nor being tested are looked up in Jira, to catch work in main for
+# a ticket that is not done.
 #
 # Each ticket waiting to be released also gets a ticket status: incomplete when
 # one of the fields that must be filled in before a release (by default
@@ -419,8 +420,8 @@ lookup_development "$testing_tickets" "pullrequest branch"
 testing_development=$development
 
 # 3. The history of main in every repository those pull requests belong to,
-#    read from GitHub, and the tickets its commits name that are on neither
-#    list above, looked up in Jira. A failure here is not fatal: the report is
+#    read from GitHub, and the tickets its commits name that are not
+#    in either list above, looked up in Jira. A failure here is not fatal: the report is
 #    made without the history, or with those tickets' status not known.
 git_history=""
 other_tickets=""

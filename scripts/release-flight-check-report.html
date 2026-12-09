@@ -26,8 +26,8 @@
     incompleteText   a sentence naming them and the fields; empty when there
                      are none
 
-    strayTotal       how many tickets on neither list are not done but have
-                     commits in main
+    strayTotal       how many tickets that are neither waiting to be released nor being tested
+                     are not done but have commits in main
     strayText        a sentence naming them; empty when there are none
     heldTotal        how many tickets have a warning: they would be ready but
                      were merged after work that is not ready
@@ -46,7 +46,8 @@
   after work that is not ready, so releasing them releases that work too.
   Needs attention: the tickets waiting to be released that are not ready (a
   pull request not merged or a required field not set), and any ticket still
-  being tested, or on neither list and not done, whose work is already in main
+  being tested, or in any other status that is not done, whose work is already
+  in main
   (it will go out with the release, but it is not ready). For the card:
 
     suggestedTotal    how many tickets are on the card
@@ -79,8 +80,8 @@
   between the "repo" comments is repeated once per repository, with these
   placeholders:
 
-    repoName, repoUrl, repoBranch, repoState, repoHealth, repoOpen, repoNote,
-    repoElsewhere, repoMore
+    repoName, repoUrl, repoBranch, repoState, repoPinned, repoHealth, repoOpen,
+    repoNote, repoElsewhere, repoMore
 
   Each repository is a card that opens and closes to show its graph; its name
   and notes stay in view when it is closed. repoState is "ok", or
@@ -88,7 +89,8 @@
   colour of the card's edge: "alert" (red) when its main has work that is not
   ready, "elsewhere" (amber) when it has none but a pull request went into
   another branch, "clear" (green) when there is nothing to report, or
-  "unknown" when it could not be read. repoOpen is the word "open" for a card
+  "unknown" when it could not be read. repoPinned is "yes" for the
+  repositories listed first and "no" for the rest, which a gap sets apart. repoOpen is the word "open" for a card
   that starts open, which is one whose main has work that is not ready; it is
   empty for the rest, which start closed. repoNote says
   where that work starts and names the last commit before it, or why the
@@ -673,6 +675,10 @@
         border: 1px solid var(--line);
         border-radius: 8px;
       }
+      /* A gap between the pinned repositories and the rest. */
+      .repo[data-pinned='yes'] + .repo[data-pinned='no'] {
+        margin-top: 2.5rem;
+      }
       /* The card's edge says how the repository stands, open or closed. */
       .repo[data-health='alert'] {
         border-left: 6px solid var(--bad);
@@ -1179,6 +1185,7 @@
         <details
           class="repo"
           data-state="{{repoState}}"
+          data-pinned="{{repoPinned}}"
           data-health="{{repoHealth}}"
           {{repoOpen}}
         >

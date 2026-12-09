@@ -384,6 +384,28 @@ branches are in `main`: a tick for all of them, a half circle for some, a cross 
 fact only. For a ticket in Testing, work in `main` is the thing to look at, and it is the red highlight on the
 row that says so, not the colour of the icon.
 
+### Running it from Claude Code
+
+The check is also a Claude Code skill, in `skills/release-flight-check/SKILL.md`. Install it once:
+
+```bash
+npm run release-check:install-skill
+```
+
+That copies the skill to `~/.claude/skills/release-flight-check`. Start a new Claude Code session, then type
+`/release-flight-check` or ask Claude to check the release. The installed copy runs the scripts in this repo,
+so it works from any folder, but the repo must stay checked out. Run the install again after moving the repo or
+after `SKILL.md` changes.
+
+| Option          | What it does                                                            |
+| --------------- | ----------------------------------------------------------------------- |
+| `--name <name>` | Install under another name, which is also the `/` command               |
+| `--force`       | Replace a skill of the same name that was not installed from this repo  |
+| `--uninstall`   | Remove the installed skill (add `--name` if it was installed under one) |
+
+If a different skill already has that name, the install stops without changing anything and tells you to pick
+one of the first two options.
+
 ### What is already in main
 
 The check also reads, from GitHub, the history of the `main` branch of every repository those pull requests
@@ -395,12 +417,12 @@ it.
 A commit belongs to a ticket when it merged a pull request linked to the ticket in Jira, or when its message
 names the ticket. Each one is marked with where its ticket stands:
 
-| Mark  | Meaning                                                                                                      |
-| ----- | ------------------------------------------------------------------------------------------------------------ |
-| Green | Ready                                                                                                        |
-| Amber | Warning: would be ready, but merged after work that is not ready, in this repository or another              |
-| Red   | Not ready: a pull request not merged or a field not set, still being tested, or on neither list and not done |
-| Grey  | A ticket that is done, or no ticket                                                                          |
+| Mark  | Meaning                                                                                                              |
+| ----- | -------------------------------------------------------------------------------------------------------------------- |
+| Green | Ready                                                                                                                |
+| Amber | Warning: would be ready, but merged after work that is not ready, in this repository or another                      |
+| Red   | Not ready: a pull request not merged or a field not set, still being tested, or in any other status that is not done |
+| Grey  | A ticket that is done, or no ticket                                                                                  |
 
 Work is treated as **not ready** when its ticket is red. From the oldest such commit upwards the line of the
 graph is red: releasing `main` anywhere on the red releases that work. Each repository says where that work
@@ -408,7 +430,7 @@ starts and names the last commit, and tag, before it. Three warnings come from t
 
 - a ticket with a **Warning**: it would be ready, but was merged after work that is not ready, so releasing it
   releases that work too;
-- a ticket **on neither list that is not done** but is named by a commit in `main` (for example one still
+- a ticket that is **neither waiting to be released nor being tested, and is not done**, but is named by a commit in `main` (for example one still
   In Progress). It is also added to **Needs attention**;
 - a ticket's pull request that was **merged into a branch other than `main`**, so is not in `main` at all.
 

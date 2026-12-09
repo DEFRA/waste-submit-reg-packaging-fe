@@ -1,6 +1,7 @@
 ---
 name: release-flight-check
 description: Check what is waiting to be released for waste-submit-reg-packaging-fe. Lists the Jira tickets in the 'Ready to Deploy' column with the pull requests linked to each one, and says whether all, some or none of them are merged, and marks a ticket as incomplete when its 'Release Impact' or 'Test Exit Summary' field is not set. Also flags tickets still in the 'Testing' column whose branches are already merged into main, and reads each repository's main branch from GitHub to show when each pull request was merged. Gives each ticket a release status - Ready, Warning (merged after work that is not ready) or Not ready. Use when asked to check a release, run a pre-flight or release check, or see what is ready to deploy. Read-only - it never changes Jira or GitHub.
+argument-hint: '[--no-open]'
 ---
 
 # Release flight check — waste-submit-reg-packaging-fe
@@ -19,12 +20,24 @@ ticket, and never merge, close or comment on a pull request as part of it.
 ## 1. Run the check
 
 ```bash
+npm run release-check
+```
+
+The script prints its tables, writes the HTML page to
+`.cache/release-flight-check.html` and opens it in the browser. That is the
+default: tell the user in your report that the page was opened.
+
+Arguments given to this skill: `$ARGUMENTS`
+
+When the arguments include `--no-open`, or the user asked in words not to open
+or make the page (e.g. "no page", "tables only", "don't open the browser"),
+add the flag, so that the script only prints its tables:
+
+```bash
 npm run release-check -- --no-open
 ```
 
-Use `--no-open` so the script prints its tables and does not open a browser.
-Leave the flag off only when the user asks to see the page: the script then
-also writes `.cache/release-flight-check.html` and opens it.
+Pass no other argument through to the script.
 
 The script reads each ticket and looks up its pull requests one ticket at a
 time, so allow a few seconds per ticket.
@@ -111,7 +124,7 @@ Things to know about the release status:
 
 - A ticket **that is not ready** here means a ticket waiting to be released
   whose release status is "Not ready", a ticket still being tested, or a
-  ticket on neither list that is not done. A ticket with a "Warning" does not
+  ticket that is neither waiting to be released nor being tested and is not done. A ticket with a "Warning" does not
   pass it on: the tickets merged after it are checked against the same
   not-ready work themselves.
 - One repository is enough for a "Warning". The "Suggested for the next fix
@@ -233,13 +246,13 @@ anything merged after it.
 - **Status** is where the commit's ticket stands. With several tickets it is
   the worst of them, named, e.g. `SUB-124: 1 pull request not merged`.
 
-| Status                                                                          | Meaning                                                       | Not-ready work |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------- |
-| Ready                                                                           | The ticket's release status is "Ready"                        | No             |
-| Warning                                                                         | The ticket's release status is "Warning"                      | No             |
-| What is left to do, e.g. `N pull requests not merged`, `Release Impact not set` | The ticket's release status is "Not ready"                    | Yes            |
-| Still being tested                                                              | The ticket is in the Testing column                           | Yes            |
-| Another status name                                                             | A ticket on neither list that is not done, e.g. `In Progress` | Yes            |
+| Status                                                                          | Meaning                                                           | Not-ready work |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------- |
+| Ready                                                                           | The ticket's release status is "Ready"                            | No             |
+| Warning                                                                         | The ticket's release status is "Warning"                          | No             |
+| What is left to do, e.g. `N pull requests not merged`, `Release Impact not set` | The ticket's release status is "Not ready"                        | Yes            |
+| Still being tested                                                              | The ticket is in the Testing column                               | Yes            |
+| Another status name                                                             | A ticket in any other status that is not done, e.g. `In Progress` | Yes            |
 
 - A ticket with a "Warning" has it on all of its commits, in every
   repository. `(after work not ready)` marks the rows in the repository
@@ -260,7 +273,7 @@ applies:
 - **tickets that would be ready but were merged after work that is not
   ready** (release status "Warning"): releasing one of them releases that
   work too. Each is named with the work and the repository.
-- **tickets on neither list that are not done but have work in main**, each
+- **tickets that are neither waiting to be released nor being tested, are not done, and have work in main**, each
   with its Jira status. These are also added to "Needs attention".
 - a ticket **still in testing** is also flagged as merged into main when a
   commit names it, even if Jira shows no merged pull request for it.
@@ -303,7 +316,8 @@ Lead with what needs attention, then the rest. Keep it short.
    - tickets whose release status is "Warning", each with the tickets it
      would carry and the repository, and the last commit and tag before that
      work if the user may want to release from there;
-   - tickets on neither list that are not done but have work in main;
+   - tickets that are neither waiting to be released nor being tested, are not
+     done, and have work in main;
    - pull requests merged into a branch other than main;
    - repositories that could not be read, so the user knows what was not
      checked.

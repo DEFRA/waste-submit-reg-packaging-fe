@@ -8,7 +8,7 @@
 //   - a ticket waiting to be released, until the line {"group":"testing"};
 //   - after that line, a ticket still being tested, until the line
 //     {"group":"other"};
-//   - after that line, a ticket on neither list that a commit in main names;
+//   - after that line, any other ticket that a commit in main names;
 //   - a line with a ticketId is a pull request or branch linked to that ticket,
 //     or says that the ticket's development work is unknown;
 //   - a line with checkFor (a ticket key) says whether that ticket's required
@@ -54,6 +54,13 @@ const releaseColumns = [
 // The states of a commit that belongs to a listed ticket or to one that is
 // not ready; the rest (done, not known, no ticket) are background.
 const listedStates = ['yes', 'warn', 'no']
+// The repositories listed first, in this order, ahead of the others, which
+// follow in alphabetical order. On the page a gap separates the two groups.
+const pinnedRepos = [
+  'waste-submit-reg-packaging-fe',
+  'waste-submit-reg-packaging-api'
+]
+
 const releaseStatuses = { yes: 'Ready', warn: 'Warning', no: 'Not ready' }
 // The icon the page shows for each status, by the name it has in the page.
 const releaseIcons = { yes: 'check', warn: 'warning', no: 'cross' }
@@ -97,7 +104,8 @@ const checked = grouped.release.map((ticket) =>
 // Where each ticket stands, for marking the commits in main that belong to
 // it: ready (waiting to be released, with every pull request merged and every
 // required field set); not ready (waiting to be released with one of those
-// still to do, still being tested, or on neither list and not done); or done.
+// still to do, still being tested, or in any other status that is not done);
+// or done.
 // The history then turns ready into warning for a ticket merged after work
 // that is not ready.
 const standing = new Map()
@@ -182,12 +190,13 @@ const warned = tickets
   .filter((ticket) => ticket.releaseState === 'warn')
   .map(suggest)
 
-// Tickets on neither list that are not done but have commits in main.
+// Tickets that are neither waiting to be released nor being tested, are not
+// done, and have commits in main.
 const stray = grouped.other.filter(
   (ticket) => ticket.category !== 'done' && history.inMain.has(ticket.key)
 )
 const strayText = stray.length
-  ? `${countOf(stray)} on neither list ${stray.length === 1 ? 'is not done but has' : 'are not done but have'} work in main: ${stray.map((ticket) => `${ticket.key} (${ticket.status}, in ${reposWith(ticket.key)})`).join(', ')}`
+  ? `${countOf(stray)} that ${stray.length === 1 ? 'is' : 'are'} neither waiting to be released nor being tested ${stray.length === 1 ? 'is not done but has' : 'are not done but have'} work in main: ${stray.map((ticket) => `${ticket.key} (${ticket.status}, in ${reposWith(ticket.key)})`).join(', ')}`
   : ''
 
 // Tickets with a warning were merged after work that is not ready: releasing
@@ -213,7 +222,7 @@ const attention = [
     ready: 'no',
     readyStatus: releaseStatuses.no,
     readyIcon: releaseIcons.no,
-    note: `${ticket.status}, and on neither list, but commits in main name it (${reposWith(ticket.key)})`
+    note: `${ticket.status}, but commits in main name it (${reposWith(ticket.key)})`
   }))
 ]
 const suggestedSummary =
@@ -391,7 +400,10 @@ function readHistory() {
 
   const repos = records
     .filter((record) => record.git === 'repo')
-    .sort((a, b) => a.repo.localeCompare(b.repo))
+    .sort(
+      (a, b) =>
+        pinnedRank(a.repo) - pinnedRank(b.repo) || a.repo.localeCompare(b.repo)
+    )
     .map((repo) => {
       const name = shortRepo(repo.repo)
       const id = (number) => `${repo.repo.toLowerCase()}#${number}`
@@ -1041,6 +1053,11 @@ function renderCommit(markup, row) {
   )
 }
 
+function pinnedRank(repo) {
+  const index = pinnedRepos.indexOf(shortRepo(repo))
+  return index === -1 ? pinnedRepos.length : index
+}
+
 function renderRepo(markup, repo) {
   const earlier =
     repo.state === 'ok' && repo.more
@@ -1051,6 +1068,7 @@ function renderRepo(markup, repo) {
     repoUrl: webUrl(`https://github.com/${repo.repo}`),
     repoBranch: repo.branch ?? '',
     repoState: repo.state,
+    repoPinned: pinnedRank(repo.repo) < pinnedRepos.length ? 'yes' : 'no',
     // The colour of the card's edge, and whether the card starts open: only
     // one whose main has work that is not ready does.
     repoHealth:
