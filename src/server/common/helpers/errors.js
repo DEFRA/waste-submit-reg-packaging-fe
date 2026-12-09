@@ -51,12 +51,37 @@ function logApiError(logger, error) {
   )
 }
 
-export function catchAll(request, h) {
+/**
+ * A URL that matches no route is answered by hapi's built-in not-found route, which reads no
+ * cookies and gets no anti-CSRF token. Read them here, so its error page knows the user's cookie
+ * choice and its cookie banner can be submitted, as on any other page.
+ */
+async function readCookiesOnUnmatchedRoute(request, h) {
+  if (request.state !== null) {
+    return
+  }
+
+  try {
+    const { states } = await request.server.states.parse(
+      request.headers.cookie ?? ''
+    )
+    request.state = states
+  } catch {
+    request.state = {}
+  }
+
+  request.plugins.crumb ??= request.state.crumb
+  request.server.plugins.crumb.generate(request, h)
+}
+
+export async function catchAll(request, h) {
   const { response } = request
 
   if (!('isBoom' in response)) {
     return h.continue
   }
+
+  await readCookiesOnUnmatchedRoute(request, h)
 
   const isApiError = response instanceof ApiError
   const statusCode = isApiError
@@ -74,7 +99,9 @@ export function catchAll(request, h) {
     .view('error/index', {
       pageTitle: `Error: ${errorMessage}`,
       heading: statusCode,
-      message: errorMessage
+      message: errorMessage,
+      // crumb adds it to a matched route's page itself; the not-found route needs it set here.
+      crumb: request.plugins.crumb
     })
     .code(statusCode)
 }

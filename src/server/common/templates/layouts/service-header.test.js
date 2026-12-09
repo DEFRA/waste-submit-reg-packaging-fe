@@ -51,7 +51,7 @@ describe('Shared service header', () => {
       expect(result).toEqual(
         expect.stringContaining('feedback (opens in a new tab)')
       )
-      expect(result).not.toEqual(
+      expect(result).toEqual(
         expect.stringContaining('govuk-language-navigation')
       )
       expect(result).toMatch(

@@ -328,6 +328,11 @@ export const config = convict({
         doc: 'Secure flag — only send cookie over HTTPS in production',
         format: Boolean,
         default: isProduction
+      },
+      path: {
+        doc: 'Path attribute — the whole site, so the browser never keeps a second copy for the folder of the page that set it',
+        format: String,
+        default: '/'
       }
     },
     config: {
