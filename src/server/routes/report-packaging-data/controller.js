@@ -363,12 +363,12 @@ export const reportPackagingDataCheckingFileController = {
 
     // Someone else's file: wait for it, then go back to the upload page with nothing to say.
     if (!ownUpload) {
-      const submission = await backend.packagingSubmission(
+      const { nextStep } = await backend.packagingSubmission(
         user,
         journey.packagingSubmissionId
       )
 
-      return submission.nextStep === 'AwaitFileCheck'
+      return nextStep === 'AwaitFileCheck'
         ? checkingFileView(request, h)
         : h.redirect(uploadPath)
     }
