@@ -88,13 +88,19 @@ export class BaseApiService {
     }
 
     if (!response.ok) {
+      const problem = await readProblem(response)
+
       throw new ApiError(
         `${this.serviceName} request to ${path} returned ${response.status}`,
         {
           serviceName: this.serviceName,
           path,
           status: response.status,
-          errorCode: await readErrorCode(response)
+          errorCode:
+            typeof problem?.errorCode === 'string'
+              ? problem.errorCode
+              : undefined,
+          problem
         }
       )
     }
@@ -116,18 +122,19 @@ export class BaseApiService {
 }
 
 /**
- * The backend's `errorCode` from an error response's JSON body, if it has one. Either way the body
- * is finished with, which releases the connection rather than leaving it to garbage collection.
+ * An error response's JSON body, if it has one: the backend's problem details, with its `errorCode`.
+ * Either way the body is finished with, which releases the connection rather than leaving it to
+ * garbage collection.
  */
-async function readErrorCode(response) {
+async function readProblem(response) {
   if (!response.headers.get('content-type')?.includes('json')) {
     await response.body?.cancel().catch(() => {})
     return undefined
   }
 
   try {
-    const { errorCode } = await response.json()
-    return typeof errorCode === 'string' ? errorCode : undefined
+    const problem = await response.json()
+    return problem !== null && typeof problem === 'object' ? problem : undefined
   } catch {
     return undefined
   }

@@ -196,8 +196,9 @@ uploader scans the file and puts a clean one in an S3 bucket.
 1. **Showing the upload page starts the upload.** The backend is told (`POST /packaging/submissions/file-uploads`),
    which creates the packaging submission and gives the URL the uploader reports to. The uploader is then asked for
    somewhere to post the file (`POST /initiate`).
-2. **The uploader sends the browser to the "checking" page**, which asks the backend what the user does next and goes
-   where it says. While the answer is to wait, the page reloads itself with a meta refresh, not JavaScript.
+2. **The uploader sends the browser to the "checking" page**, which tells the backend the file was sent
+   (`POST /packaging/submissions/{id}/file-sent`), is told what the user does next, and goes where it says. While
+   the answer is to wait, the page reloads itself with a meta refresh, not JavaScript, and asks the same way again.
 3. **A rejected file sends the user back to the upload page** with our own text for the uploader's error code
    (`reportPackagingData.upload.errors` in the locale files). The uploader's text is never shown.
 4. **A form sent with no file is found by asking the uploader**, which tells the backend nothing in that case.
@@ -206,9 +207,14 @@ uploader scans the file and puts a clean one in an S3 bucket.
    can be under way for one submission, in two tabs or by two users of an organisation, and the backend keeps the
    first to finish. A "checking" page whose reference is not the one the backend kept sends the user back to the
    upload page, told the file could not be uploaded.
-6. **The "checking" page gives up after 4 minutes** (`CHECKING_FILE_TIMEOUT_SECONDS`), counted from when it is first
-   shown for an upload. The user goes back to the upload page, told the file could not be uploaded. The uploader
-   tries to report a file to the backend for 3 minutes, so by then no result will come.
+6. **One upload at a time.** From when the backend is told a file was sent until its result comes, the backend
+   starts no other upload for the submission (409 `packaging.upload_in_progress`). The upload page then has no form
+   to show and sends the user to the "checking" page, in any tab and for any user of the organisation. That page
+   has no `?upload=`, because it didn't send the file, so it only reads the submission.
+7. **The backend keeps the time limit, not this service.** If the uploader hasn't reported a file's result 4 minutes
+   after it was sent (the backend's `Packaging:UploadTimeoutSeconds`), the backend marks the file `Failed` and
+   ignores a result that comes later. The "checking" page then sends the user back to the upload page, told the
+   file could not be uploaded.
 
 | Setting                                            | What                                                                                                          |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |

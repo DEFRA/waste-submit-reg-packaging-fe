@@ -160,6 +160,10 @@ describe('#BaseApiService', () => {
     expect(error).toBeInstanceOf(ApiError)
     expect(error.status).toBe(409)
     expect(error.errorCode).toBe('packaging.step_not_available')
+    expect(error.problem).toEqual({
+      status: 409,
+      errorCode: 'packaging.step_not_available'
+    })
   })
 
   test.each([

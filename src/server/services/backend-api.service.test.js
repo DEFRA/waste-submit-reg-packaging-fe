@@ -125,6 +125,60 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       expect(error.message).toContain('had no submission or callback path')
     })
 
+    test('startPackagingFileUpload() says an upload is in progress when the backend refuses for that reason', async () => {
+      const refusal = new Response(
+        JSON.stringify({
+          status: 409,
+          errorCode: 'packaging.upload_in_progress',
+          packagingSubmissionId: 'submission-1'
+        }),
+        { status: 409, headers: { 'Content-Type': 'application/problem+json' } }
+      )
+      const fetchImpl = vi.fn().mockResolvedValue(refusal)
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.startPackagingFileUpload(user, { submissionPeriod: 'A period' })
+      ).resolves.toEqual({
+        uploadInProgress: true,
+        packagingSubmissionId: 'submission-1'
+      })
+    })
+
+    test('startPackagingFileUpload() fails when the backend refuses for any other reason', async () => {
+      const refusal = new Response(
+        JSON.stringify({ errorCode: 'packaging.upload_not_allowed' }),
+        { status: 409, headers: { 'Content-Type': 'application/problem+json' } }
+      )
+      const fetchImpl = vi.fn().mockResolvedValue(refusal)
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      const error = await service
+        .startPackagingFileUpload(user, { submissionPeriod: 'A period' })
+        .catch((e) => e)
+
+      expect(error.name).toBe('ApiError')
+      expect(error.errorCode).toBe('packaging.upload_not_allowed')
+    })
+
+    test('recordPackagingFileSent() tells the backend, as the user, and returns the submission', async () => {
+      const submission = { id: 'submission-1', nextStep: 'AwaitFileCheck' }
+      const fetchImpl = vi.fn().mockResolvedValue(json(submission))
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.recordPackagingFileSent(user, 'submission-1')
+      ).resolves.toEqual(submission)
+
+      const [url, init] = fetchImpl.mock.calls[0]
+      expect(url).toBe(
+        'http://backend.test/packaging/submissions/submission-1/file-sent'
+      )
+      expect(init.method).toBe('POST')
+      expect(init.body).toBeUndefined()
+      expect(init.headers).toMatchObject(userHeaders)
+    })
+
     test('packagingSubmission() returns the submission, asked for as the user', async () => {
       const submission = { id: 'submission-1', nextStep: 'AwaitFileCheck' }
       const fetchImpl = vi.fn().mockResolvedValue(json(submission))

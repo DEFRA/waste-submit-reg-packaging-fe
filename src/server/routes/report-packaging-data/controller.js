@@ -52,20 +52,16 @@ export const PACKAGING_FILE_MAX_BYTES = 268435456
 /** How often the "checking your file" page asks again, in seconds. */
 export const CHECKING_FILE_REFRESH_SECONDS = 3
 
-/**
- * How long the "checking your file" page waits for a result before giving up, in seconds. The CDP
- * uploader tries to report a file to the backend for 3 minutes, so after that no result will come.
- * The wait starts before the scan, so this is those 3 minutes and 1 more for the scan.
- */
-export const CHECKING_FILE_TIMEOUT_SECONDS = 240
-
 /** The session flash holding why the last file was rejected, for the upload page to show once. */
 const UPLOAD_ERROR_FLASH = 'reportPackagingDataUploadError'
 
 /** Our own code for a form sent without choosing a file, which the uploader gives no code for. */
 const NO_FILE_SELECTED = 'NO_FILE_SELECTED'
 
-/** The uploader's code for a file it could not take. Also what the user is told when no result came in time. */
+/**
+ * The uploader's code for a file it could not take. Also what the user is told when no result came in
+ * time (the backend marks that file Failed), and when the file kept was another upload's.
+ */
 const FILE_UPLOAD_FAILED = 'FILE_UPLOAD_FAILED'
 
 export const GUIDANCE_LINKS = {
@@ -198,11 +194,16 @@ export const reportPackagingDataStartController = {
  * uploader is then asked for somewhere to post the file. The form posts straight to the uploader,
  * never to this service; the uploader sends the browser on to the "checking your file" page.
  *
+ * While a file is already being uploaded for the submission, the backend starts no other: there is
+ * no form to show, and the user is sent to the "checking your file" page to wait for that file's
+ * result. That is so from the moment a file is known to have been sent, in any tab or by any user
+ * of the organisation, until its result comes or the backend's time limit for it passes.
+ *
  * Each showing of the page makes its own reference for the upload. It goes to the uploader, which
  * sends it back to the backend with the file's result, and into the address of the "checking" page.
- * Two uploads can be under way for one submission at once (a second tab, or another user of the
- * organisation) and the backend keeps only the first to finish: the reference is how the "checking"
- * page knows whether the file kept is the one this page sent.
+ * Two upload pages can be open before either file is sent (a second tab, or another user of the
+ * organisation) and the backend keeps only the first file to finish: the reference is how the
+ * "checking" page knows whether the file kept is the one this page sent.
  *
  * The route has already checked the period (`requireOpenDataPeriod`, in index.js).
  */
@@ -215,6 +216,16 @@ export const reportPackagingDataUploadController = {
     ).startPackagingFileUpload(producerUser(request), {
       submissionPeriod: period.submissionPeriod
     })
+
+    if (upload.uploadInProgress) {
+      // The session is left with no upload of its own: this page didn't send the file being waited for.
+      request.yar.set(JOURNEY_SESSION_KEY, {
+        dataCollectionPeriod: period.id,
+        packagingSubmissionId: upload.packagingSubmissionId
+      })
+
+      return h.redirect(REPORT_PACKAGING_DATA_CHECKING_FILE_PATH)
+    }
 
     const uploadReference = randomUUID()
 
@@ -275,16 +286,21 @@ export const reportPackagingDataUploadController = {
  * The page asks the backend what the producer does next and goes where it says. While the answer
  * is "wait", it shows a spinner and reloads itself (a meta refresh in the view, no JavaScript).
  *
- * One case the backend never hears about: the form sent without a file. The uploader says so when
- * asked, and the user is sent back to choose one.
- *
  * The page's address names the upload it is waiting for (`?upload=`, the reference the upload page
- * made). When the backend has kept the file of another upload, this one's file was not uploaded,
- * and the user is sent back to upload again, told so. A backend that names no upload is believed.
+ * made): the uploader sent the browser here, so the file has been sent. The page tells the backend
+ * so each time it asks. From the first time, the backend lets no other upload start, and gives the
+ * uploader a time limit to report the result. Past the limit the backend marks the file Failed, and
+ * the user is sent back to upload again, told the file could not be uploaded. This page keeps no
+ * clock of its own.
  *
- * The wait has a limit (CHECKING_FILE_TIMEOUT_SECONDS), counted from the first time the page is
- * shown for an upload. Past it, the user is sent back to upload again, told the file could not be
- * uploaded. Showing the upload page starts the journey's session entry afresh, and so the wait.
+ * When the backend has kept the file of another upload, this one's file was not uploaded, and the
+ * user is sent back to upload again, told so. A backend that names no upload is believed.
+ *
+ * One case the backend never hears about: the form sent without a file. The uploader says so when
+ * asked, and the user is sent back to choose one. The backend isn't told a file was sent.
+ *
+ * With no `?upload=`, the page is waiting for a file it didn't send (the upload page sends the user
+ * here while another upload is in progress). It only reads the submission.
  */
 export const reportPackagingDataCheckingFileController = {
   async handler(request, h) {
@@ -296,60 +312,56 @@ export const reportPackagingDataCheckingFileController = {
       return h.redirect(REPORT_PACKAGING_DATA_PATH)
     }
 
-    const submission = await createBackendApiService(
-      WASTE_SUBMIT_REG_PACKAGING_API
-    ).packagingSubmission(producerUser(request), journey.packagingSubmissionId)
-
+    const ownUpload = request.query.upload
     const uploadPath = periodPath(
       REPORT_PACKAGING_DATA_UPLOAD_PATH,
       journey.dataCollectionPeriod
     )
-
-    const waiting = submission.nextStep === 'AwaitFileCheck'
-    const errorCode = waiting
-      ? await whyStopWaiting(request, journey)
-      : whyUploadAgain(submission, request.query.upload)
-
-    if (errorCode) {
+    const uploadAgain = (errorCode) => {
       request.yar.flash(UPLOAD_ERROR_FLASH, errorCode)
 
       return h.redirect(uploadPath)
     }
 
-    return waiting
-      ? checkingFileView(request, h)
+    if (await wasSentWithoutAFile(journey, ownUpload)) {
+      return uploadAgain(NO_FILE_SELECTED)
+    }
+
+    const backend = createBackendApiService(WASTE_SUBMIT_REG_PACKAGING_API)
+    const user = producerUser(request)
+    const submission = ownUpload
+      ? await backend.recordPackagingFileSent(
+          user,
+          journey.packagingSubmissionId
+        )
+      : await backend.packagingSubmission(user, journey.packagingSubmissionId)
+
+    if (submission.nextStep === 'AwaitFileCheck') {
+      return checkingFileView(request, h)
+    }
+
+    const errorCode = whyUploadAgain(submission, ownUpload)
+
+    return errorCode
+      ? uploadAgain(errorCode)
       : h.redirect(REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH)
   }
 }
 
 /**
- * While the backend says "wait": why to stop waiting, as the error to show on the upload page, or
- * undefined to keep waiting. Starts the wait's clock the first time it is asked.
+ * Whether the upload this page is waiting for was a form sent with no file, which only the uploader
+ * knows. Asked before the backend is told a file was sent, because none was.
  */
-async function whyStopWaiting(request, journey) {
-  // The session knows the newest upload only. An older one, in another tab, has `?upload=` to go by.
-  const ownUpload = request.query.upload
+function wasSentWithoutAFile(journey, ownUpload) {
+  // The session knows its newest upload only, and none at all when it is waiting for another's file.
+  // An older one, in another tab, has `?upload=` to go by.
   const isNewestUpload = !ownUpload || ownUpload === journey.uploadReference
 
-  if (
+  return (
+    Boolean(journey.uploadId) &&
     isNewestUpload &&
-    (await createCdpUploaderService().wasSentWithoutAFile(journey.uploadId))
-  ) {
-    return NO_FILE_SELECTED
-  }
-
-  const now = Date.now()
-  const checkingSince = journey.checkingSince ?? now
-
-  if (now - checkingSince >= CHECKING_FILE_TIMEOUT_SECONDS * 1000) {
-    return FILE_UPLOAD_FAILED
-  }
-
-  if (journey.checkingSince === undefined) {
-    request.yar.set(JOURNEY_SESSION_KEY, { ...journey, checkingSince })
-  }
-
-  return undefined
+    createCdpUploaderService().wasSentWithoutAFile(journey.uploadId)
+  )
 }
 
 /**
@@ -364,6 +376,11 @@ function whyUploadAgain(submission, ownUpload) {
   const keptUpload = latestFile?.uploadReference
 
   if (ownUpload && keptUpload && keptUpload !== ownUpload) {
+    return FILE_UPLOAD_FAILED
+  }
+
+  // The uploader's result didn't come within the backend's time limit.
+  if (latestFile?.status === 'Failed') {
     return FILE_UPLOAD_FAILED
   }
 

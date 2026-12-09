@@ -5,7 +5,6 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { config } from '#/config/config.js'
 import {
   CHECKING_FILE_REFRESH_SECONDS,
-  CHECKING_FILE_TIMEOUT_SECONDS,
   JOURNEY_SESSION_KEY,
   PACKAGING_FILE_MAX_BYTES,
   PACKAGING_FILE_MIME_TYPES,
@@ -25,6 +24,7 @@ const SUBMISSION_ID = '019ae6a0-0000-7000-8000-000000000001'
 const FILE_ID = '019ae6a0-0000-7000-8000-000000000002'
 const CALLBACK_PATH = `/packaging/file-uploads/${FILE_ID}/scan-result/a-secret-token`
 const submissionUrl = `${apiUrl}/packaging/submissions/${SUBMISSION_ID}`
+const fileSentUrl = `${submissionUrl}/file-sent`
 const UPLOAD_URL = `${uploaderUrl}/upload-and-scan/upload-1`
 
 /** The signed-in user in tests (test-helpers/auth-helper.js). */
@@ -112,6 +112,7 @@ function backendReturns(
       case uploadStatusUrl:
         return json(uploadStatus)
       case submissionUrl:
+      case fileSentUrl:
         return json(packagingSubmission)
       default:
         return json({ items: tiles })
@@ -885,6 +886,37 @@ describe('#reportPackagingDataUploadController', () => {
     expect(result).toContain('Sorry, there is a problem with the service')
   })
 
+  test('Should send the user to wait when a file is already being uploaded, without starting another', async () => {
+    const answering = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation(async (url, options) =>
+      url === startUploadUrl
+        ? json(
+            {
+              errorCode: 'packaging.upload_in_progress',
+              packagingSubmissionId: SUBMISSION_ID
+            },
+            409
+          )
+        : answering(url, options)
+    )
+    const headers = await signIn(server)
+
+    const response = await getPage(uploadPage, headers)
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(
+      '/report-packaging-data/checking-packaging-data-file'
+    )
+    expect(callsTo(initiateUrl)).toHaveLength(0)
+
+    // The page it is sent to waits for that file, which this session didn't send: it only reads.
+    const waiting = await getPage(response.headers.location, headers)
+    expect(waiting.statusCode).toBe(statusCodes.ok)
+    expect(callsTo(submissionUrl)).toHaveLength(1)
+    expect(callsTo(fileSentUrl)).toHaveLength(0)
+    expect(callsTo(uploadStatusUrl)).toHaveLength(0)
+  })
+
   test('Should show the something went wrong page when the backend refuses the upload', async () => {
     const answering = fetchMock.getMockImplementation()
     fetchMock.mockImplementation(async (url, options) =>
@@ -963,6 +995,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
     const calls = callsTo(submissionUrl)
     expect(calls).toHaveLength(1)
+    expect(callsTo(fileSentUrl)).toHaveLength(0)
     const [, options] = calls[0]
     expect(options.method).toBe('GET')
     expect(options.headers).toMatchObject({
@@ -1185,36 +1218,62 @@ describe('#reportPackagingDataCheckingFileController', () => {
     })
   })
 
-  describe('when no result comes', () => {
-    const START = new Date('2026-12-08T10:00:00Z').getTime()
-    const LIMIT_MS = CHECKING_FILE_TIMEOUT_SECONDS * 1000
+  describe('when the uploader has sent the browser back', () => {
+    /** The reference the upload page last gave the uploader, as it is in the checking page's address. */
+    function ownUploadReference() {
+      return JSON.parse(callsTo(initiateUrl).at(-1)[1].body).metadata
+        .uploadReference
+    }
 
-    // Only the clock is faked, and the tests move it: none of them waits.
-    beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['Date'], now: START })
-    })
-
-    afterEach(() => {
-      vi.useRealTimers()
-    })
-
-    test('Should keep waiting until the time limit', async () => {
+    test('Should tell the backend the file was sent, for the signed-in user, each time it asks', async () => {
       const headers = await userWhoStartedAnUpload()
-      await getPage(checkingPage, headers)
-      vi.setSystemTime(START + LIMIT_MS - 1000)
+      const page = `${checkingPage}?upload=${ownUploadReference()}`
 
-      const { statusCode, $ } = await getPage(checkingPage, headers)
+      await getPage(page, headers)
+      const { statusCode, $ } = await getPage(page, headers)
 
       expect(statusCode).toBe(statusCodes.ok)
       expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+      const calls = callsTo(fileSentUrl)
+      expect(calls).toHaveLength(2)
+      expect(callsTo(submissionUrl)).toHaveLength(0)
+      const [, options] = calls[0]
+      expect(options.method).toBe('POST')
+      expect(options.body).toBeUndefined()
+      expect(options.headers).toMatchObject({
+        'X-User-Id': USER_ID,
+        'X-User-Type': 'Producer',
+        'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+      })
     })
 
-    test('Should send the user back to upload again once the time limit has passed', async () => {
+    test('Should not tell the backend a file was sent when the form was sent without one', async () => {
       const headers = await userWhoStartedAnUpload()
-      await getPage(checkingPage, headers)
-      vi.setSystemTime(START + LIMIT_MS)
+      backendReturns([tile()], {
+        uploadStatus: { uploadStatus: 'ready', form: {} }
+      })
 
-      const response = await getPage(checkingPage, headers)
+      const response = await getPage(
+        `${checkingPage}?upload=${ownUploadReference()}`,
+        headers
+      )
+
+      expect(response.headers.location).toBe(uploadPage)
+      expect(callsTo(fileSentUrl)).toHaveLength(0)
+    })
+
+    test('Should send the user back to upload again when no result came in time and the backend failed the upload', async () => {
+      // The backend keeps the time limit, counted from when it was told the file was sent.
+      const headers = await userWhoStartedAnUpload()
+      const own = ownUploadReference()
+      backendReturns([tile()], {
+        packagingSubmission: submission({
+          nextStep: 'UploadFile',
+          latestFile: { id: FILE_ID, status: 'Failed', rejectionCode: null }
+        })
+      })
+
+      const response = await getPage(`${checkingPage}?upload=${own}`, headers)
 
       expect(response.statusCode).toBe(302)
       expect(response.headers.location).toBe(uploadPage)
@@ -1226,29 +1285,6 @@ describe('#reportPackagingDataCheckingFileController', () => {
       expect($('.govuk-error-message').text()).toContain(
         'The selected file could not be uploaded – try again'
       )
-    })
-
-    test('Should count the time limit from when the checking page is first shown, not the upload page', async () => {
-      // A user may take as long as they like to choose a file.
-      const headers = await userWhoStartedAnUpload()
-      vi.setSystemTime(START + LIMIT_MS * 2)
-
-      const { statusCode } = await getPage(checkingPage, headers)
-
-      expect(statusCode).toBe(statusCodes.ok)
-    })
-
-    test('Should start the time limit again for the next upload', async () => {
-      const headers = await userWhoStartedAnUpload()
-      await getPage(checkingPage, headers)
-      vi.setSystemTime(START + LIMIT_MS)
-      await getPage(checkingPage, headers)
-      await getPage(uploadPage, headers)
-
-      const { statusCode, $ } = await getPage(checkingPage, headers)
-
-      expect(statusCode).toBe(statusCodes.ok)
-      expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
     })
   })
 
