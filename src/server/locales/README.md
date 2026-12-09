@@ -23,6 +23,11 @@ English and its place on the page match exactly.
 
 ## Awaiting Welsh
 
+These keys have `(welsh)` placeholders (SUB-475):
+
+- `reportPackagingData.submitPackagingData.*`
+- `reportPackagingData.uploadSuccess.*`, except `whatHappensNext`
+
 These keys have `(welsh)` placeholders (SUB-437):
 
 - `reportPackagingData.periods.2026-H1`
@@ -30,8 +35,3 @@ These keys have `(welsh)` placeholders (SUB-437):
 - `reportPackagingData.start.guidanceLinks.*`: the .NET page's CSV link says "(opens in a new window)", so its Welsh
   doesn't match ours, which says "(opens in a new tab)"
 - `reportPackagingData.start.aiAssistant.*`
-
-These keys have `(welsh)` placeholders (SUB-475):
-
-- `reportPackagingData.checkYourAnswers.*`
-- `reportPackagingData.uploadSuccess.*`, except `whatHappensNext`

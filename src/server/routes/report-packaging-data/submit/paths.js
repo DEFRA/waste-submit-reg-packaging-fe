@@ -1,0 +1,4 @@
+import { REPORT_PACKAGING_DATA_PATH } from '../paths.js'
+
+export const REPORT_PACKAGING_DATA_SUBMIT_PATH = `${REPORT_PACKAGING_DATA_PATH}/submit-packaging-data`
+export const REPORT_PACKAGING_DATA_UPLOAD_SUCCESS_PATH = `${REPORT_PACKAGING_DATA_PATH}/upload-success`

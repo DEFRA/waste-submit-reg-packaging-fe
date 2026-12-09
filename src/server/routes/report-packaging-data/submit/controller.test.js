@@ -3,7 +3,7 @@ import { load } from 'cheerio'
 import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
-const CHECK_YOUR_ANSWERS = '/report-packaging-data/check-your-answers'
+const SUBMIT = '/report-packaging-data/submit-packaging-data'
 const UPLOAD_SUCCESS = '/report-packaging-data/upload-success'
 
 // The start page, which chooses the journey's period, asks the backend whether the period is
@@ -90,14 +90,14 @@ describe('the end of the report packaging data journey', () => {
     return { response, $: load(response.result ?? '') }
   }
 
-  /** Shows check your upload and presses "Submit packaging data", as a browser would. */
+  /** Shows the submit page and presses "Submit packaging data", as a browser would. */
   async function submit(headers) {
-    const { response, $ } = await getPage(CHECK_YOUR_ANSWERS, headers)
+    const { response, $ } = await getPage(SUBMIT, headers)
     const cookieHeaders = withCookiesFrom(headers, response)
 
     const submitted = await server.inject({
       method: 'POST',
-      url: CHECK_YOUR_ANSWERS,
+      url: SUBMIT,
       headers: cookieHeaders,
       payload: { crumb: pageForm($).find('input[name="crumb"]').val() }
     })
@@ -105,30 +105,24 @@ describe('the end of the report packaging data journey', () => {
     return { submitted, headers: cookieHeaders }
   }
 
-  describe('check your upload (placeholder)', () => {
+  describe('submit packaging data (placeholder)', () => {
     test('Should show the period and a Submit packaging data button that posts to itself', async () => {
-      const { response, $ } = await getPage(
-        CHECK_YOUR_ANSWERS,
-        await userWithAPeriod()
-      )
+      const { response, $ } = await getPage(SUBMIT, await userWithAPeriod())
 
       expect(response.statusCode).toBe(statusCodes.ok)
-      expect($('h1').text().trim()).toBe('Check your upload')
+      expect($('h1').text().trim()).toBe('Submit packaging data')
       expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
         'January to June 2026 (H1)'
       )
       expect(pageForm($).attr('method')).toBe('post')
-      expect(pageForm($).attr('action')).toBe(CHECK_YOUR_ANSWERS)
+      expect(pageForm($).attr('action')).toBe(SUBMIT)
       expect(pageForm($).find('button[type="submit"]').text().trim()).toBe(
         'Submit packaging data'
       )
     })
 
     test('Should send the user to choose a period when they have not chosen one', async () => {
-      const { response } = await getPage(
-        CHECK_YOUR_ANSWERS,
-        await signIn(server)
-      )
+      const { response } = await getPage(SUBMIT, await signIn(server))
 
       expect(response.statusCode).toBe(302)
       expect(response.headers.location).toBe('/report-packaging-data')
@@ -136,13 +130,11 @@ describe('the end of the report packaging data journey', () => {
 
     test('Should post to the forwarded prefix', async () => {
       const { $ } = await getPage(
-        CHECK_YOUR_ANSWERS,
+        SUBMIT,
         await userWithAPeriod({ 'x-forwarded-prefix': '/submit-packaging' })
       )
 
-      expect(pageForm($).attr('action')).toBe(
-        `/submit-packaging${CHECK_YOUR_ANSWERS}`
-      )
+      expect(pageForm($).attr('action')).toBe(`/submit-packaging${SUBMIT}`)
     })
   })
 
@@ -156,11 +148,11 @@ describe('the end of the report packaging data journey', () => {
 
     test('Should refuse a post without the anti-CSRF token', async () => {
       const headers = await userWithAPeriod()
-      const { response } = await getPage(CHECK_YOUR_ANSWERS, headers)
+      const { response } = await getPage(SUBMIT, headers)
 
       const submitted = await server.inject({
         method: 'POST',
-        url: CHECK_YOUR_ANSWERS,
+        url: SUBMIT,
         headers: withCookiesFrom(headers, response),
         payload: {}
       })

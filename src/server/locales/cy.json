@@ -3,6 +3,21 @@
     "periods": {
       "2026-H1": "January to June 2026 (H1) (welsh)"
     },
+    "submitPackagingData": {
+      "pageTitle": "Submit packaging data (welsh)",
+      "heading": "Submit packaging data (welsh)",
+      "button": "Submit packaging data (welsh)"
+    },
+    "uploadSuccess": {
+      "pageTitle": "Packaging report submitted (welsh)",
+      "heading": "Packaging report submitted (welsh)",
+      "whatHappensNext": "Beth sy’n digwydd nesaf",
+      "sentToRegulator": "We’ve sent your report to the regulator for approval. They will contact you if they need more information. (welsh)",
+      "viewStatus": "You can view the status of your packaging report from (welsh)",
+      "viewStatusLink": "Report packaging data (welsh)",
+      "regulatorMustApprove": "The regulator needs to approve your report before you can manage your obligations or view your waste disposal fees. (welsh)",
+      "returnToReportPackagingData": "Return to Report packaging data (welsh)"
+    },
     "start": {
       "pageTitle": "Rhoi gwybod am ddata pecynwaith",
       "heading": "Rhoi gwybod am ddata pecynwaith",
@@ -20,21 +35,6 @@
         "body2": "You’re still responsible for making sure your data is accurate, so check what it tells you against the guidance. (welsh)"
       },
       "startNow": "Dechrau nawr"
-    },
-    "checkYourAnswers": {
-      "pageTitle": "Check your upload (welsh)",
-      "heading": "Check your upload (welsh)",
-      "submitPackagingData": "Submit packaging data (welsh)"
-    },
-    "uploadSuccess": {
-      "pageTitle": "Packaging report submitted (welsh)",
-      "heading": "Packaging report submitted (welsh)",
-      "whatHappensNext": "Beth sy’n digwydd nesaf",
-      "sentToRegulator": "We’ve sent your report to the regulator for approval. They will contact you if they need more information. (welsh)",
-      "viewStatus": "You can view the status of your packaging report from (welsh)",
-      "viewStatusLink": "Report packaging data (welsh)",
-      "regulatorMustApprove": "The regulator needs to approve your report before you can manage your obligations or view your waste disposal fees. (welsh)",
-      "returnToReportPackagingData": "Return to Report packaging data (welsh)"
     }
   }
 }

@@ -5,17 +5,17 @@ import {
   translate
 } from '#/server/common/helpers/i18n/translate.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
-import { JOURNEY_SESSION_KEY } from './controller.js'
-import { dataPeriodTextKey } from './data-period.js'
+import { JOURNEY_SESSION_KEY } from '../controller.js'
+import { dataPeriodTextKey } from '../data-period.js'
+import { REPORT_PACKAGING_DATA_PATH } from '../paths.js'
 import {
-  REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
-  REPORT_PACKAGING_DATA_PATH,
+  REPORT_PACKAGING_DATA_SUBMIT_PATH,
   REPORT_PACKAGING_DATA_UPLOAD_SUCCESS_PATH
 } from './paths.js'
 
 /**
- * The end of the submit packaging data journey: "Check your upload", where the producer submits
- * their packaging data to the regulator, then "Packaging report submitted".
+ * The end of the submit packaging data journey: submitting the packaging data to the regulator,
+ * then "Packaging report submitted".
  *
  * Both pages need a data period chosen in this session (the start page sets it). Without one,
  * they send the user back to choose a period. A redirect is given this service's own path: the
@@ -31,11 +31,12 @@ function journeyPeriodTextKey(request) {
 }
 
 /**
- * "Check your upload". A PLACEHOLDER until SUB-440 builds the page and SUB-461 its declaration
- * and submission: for now it only has the "Submit packaging data" button, which goes on to the
- * success page without sending anything to the backend.
+ * "Submit packaging data". A PLACEHOLDER, at a path of its own so it stays clear of "Check your
+ * upload" (SUB-432 and SUB-440): only a "Submit packaging data" button, which goes on to the
+ * success page without sending anything to the backend. SUB-461 puts the real button on "Check
+ * your upload", pointing it at the success page, and removes this page.
  */
-export const reportPackagingDataCheckYourAnswersController = {
+export const reportPackagingDataSubmitPageController = {
   handler(request, h) {
     const periodTextKey = journeyPeriodTextKey(request)
 
@@ -44,18 +45,18 @@ export const reportPackagingDataCheckYourAnswersController = {
     }
 
     const locale = getLocale(request)
-    const t = pageI18n(locale, 'reportPackagingData.checkYourAnswers')
+    const t = pageI18n(locale, 'reportPackagingData.submitPackagingData')
 
-    return h.view('report-packaging-data/check-your-answers', {
+    return h.view('report-packaging-data/submit/submit-packaging-data', {
       htmlLang: locale,
       pageTitle: t('pageTitle'),
       heading: t('heading'),
       caption: translate(locale, periodTextKey),
       formAction: withForwardedPrefix(
         request,
-        REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH
+        REPORT_PACKAGING_DATA_SUBMIT_PATH
       ),
-      buttonText: t('submitPackagingData'),
+      buttonText: t('button'),
       preventDoubleClick: true
     })
   }
@@ -100,7 +101,7 @@ export const reportPackagingDataUploadSuccessController = {
       REPORT_PACKAGING_DATA_PATH
     )
 
-    return h.view('report-packaging-data/upload-success', {
+    return h.view('report-packaging-data/submit/upload-success', {
       htmlLang: locale,
       pageTitle: t('pageTitle'),
       // A confirmation: no trail back into a journey that is over.
