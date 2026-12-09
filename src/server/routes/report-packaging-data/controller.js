@@ -317,8 +317,8 @@ export const reportPackagingDataCheckingFileController = {
       REPORT_PACKAGING_DATA_UPLOAD_PATH,
       journey.dataCollectionPeriod
     )
-    const uploadAgain = (errorCode) => {
-      request.yar.flash(UPLOAD_ERROR_FLASH, errorCode)
+    const uploadAgain = (reason) => {
+      request.yar.flash(UPLOAD_ERROR_FLASH, reason)
 
       return h.redirect(uploadPath)
     }
