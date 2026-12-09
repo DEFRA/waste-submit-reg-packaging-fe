@@ -1,0 +1,29 @@
+{% extends "layouts/main.njk" %}
+
+{% from "govuk/components/panel/macro.njk" import govukPanel %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds" data-testid="app-page-body">
+      {{ govukPanel({
+        titleText: panelTitle,
+        text: period,
+        headingLevel: 1
+      }) }}
+
+      <h2 class="govuk-heading-m">{{ whatHappensNext }}</h2>
+
+      <p class="govuk-body">{{ sentToRegulator }}</p>
+
+      <p class="govuk-body">
+        {{ viewStatus.text }} <a class="govuk-link" href="{{ viewStatus.href }}" data-testid="view-status">{{ viewStatus.linkText }}</a>.
+      </p>
+
+      <p class="govuk-body">{{ regulatorMustApprove }}</p>
+
+      <p class="govuk-body">
+        <a class="govuk-link" href="{{ returnToReportPackagingData.href }}" data-testid="return-to-report-packaging-data">{{ returnToReportPackagingData.text }}</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

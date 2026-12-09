@@ -57,7 +57,10 @@ describe('#requireAuth', () => {
         'GET /about',
         'GET /report-packaging-data',
         'GET /report-packaging-data/start',
-        'GET /report-packaging-data/confirm-period'
+        'GET /report-packaging-data/confirm-period',
+        'GET /report-packaging-data/check-your-answers',
+        'POST /report-packaging-data/check-your-answers',
+        'GET /report-packaging-data/upload-success'
       ])
     )
   })
