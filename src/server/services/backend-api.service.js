@@ -16,6 +16,20 @@ export const WASTE_SUBMIT_REG_PACKAGING_API = {
  * - Anything unexpected is left to throw as an ApiError. Don't catch it in a handler: catchAll
  *   (src/server/common/helpers/errors.js) logs it once and shows the error page.
  */
+/**
+ * The headers that say which producer user a call is for. The backend checks the user acts for the
+ * organisation the call is about.
+ *
+ * @param {{ userId: string, organisationId: string }} user
+ */
+function producerHeaders({ userId, organisationId }) {
+  return {
+    'X-User-Id': userId,
+    'X-User-Type': 'Producer',
+    'X-Organisation-Id': organisationId
+  }
+}
+
 export function createBackendApiService(
   { name, configKey },
   options = config.get(configKey)
@@ -57,6 +71,50 @@ export function createBackendApiService(
       }
 
       return body.items
+    },
+
+    /**
+     * Starts a packaging file upload (POST /packaging/submissions/file-uploads). The first one
+     * for an organisation and submission period creates the packaging submission.
+     *
+     * `callbackPath` is what the CDP uploader is given, after the backend's URL, to report the
+     * scan result to. It holds a secret: don't log it or send it to the browser.
+     *
+     * @param {{ userId: string, organisationId: string }} user
+     * @param {{ submissionPeriod: string }} upload - the submission period's name, as the tile gives it
+     * @returns {Promise<{ packagingSubmissionId: string, fileId: string, callbackPath: string }>}
+     */
+    async startPackagingFileUpload(user, { submissionPeriod }) {
+      const path = '/packaging/submissions/file-uploads'
+      const body = await api.postJson(
+        path,
+        { organisationId: user.organisationId, submissionPeriod },
+        { headers: producerHeaders(user) }
+      )
+
+      if (!body?.packagingSubmissionId || !body?.callbackPath) {
+        throw new ApiError(
+          `${name} response from ${path} had no submission or callback path`,
+          { serviceName: name, path }
+        )
+      }
+
+      return body
+    },
+
+    /**
+     * A packaging submission, with its status and what the producer does next
+     * (GET /packaging/submissions/{id}). Route on `nextStep`; don't work the step out here.
+     *
+     * @param {{ userId: string, organisationId: string }} user
+     * @param {string} packagingSubmissionId
+     * @returns {Promise<{ nextStep: string | null, cycle: { latestFile: { status: string, rejectionCode: string | null } | null } }>}
+     */
+    packagingSubmission(user, packagingSubmissionId) {
+      return api.getJson(
+        `/packaging/submissions/${encodeURIComponent(packagingSubmissionId)}`,
+        { headers: producerHeaders(user) }
+      )
     }
   }
 }

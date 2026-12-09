@@ -42,6 +42,80 @@ describe('#BaseApiService', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 
+  test('Should post a JSON body, with any extra headers beside our own', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: 'abc' }))
+    const api = new BaseApiService({ ...options, fetchImpl })
+
+    const result = await api.postJson(
+      '/things',
+      { name: 'A thing' },
+      { headers: { 'X-User-Id': 'user-1' } }
+    )
+
+    expect(result).toEqual({ id: 'abc' })
+    const [url, init] = fetchImpl.mock.calls[0]
+    expect(url).toBe('http://backend.test/things')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe('{"name":"A thing"}')
+    expect(init.headers).toEqual({
+      'X-User-Id': 'user-1',
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Basic ${Buffer.from('TestClient:test-secret').toString('base64')}`,
+      'x-cdp-request-id': 'trace-id-123'
+    })
+  })
+
+  test('Should send extra headers with a GET, and no body', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }))
+    const api = new BaseApiService({ ...options, fetchImpl })
+
+    await api.getJson('/things/1', { headers: { 'X-User-Id': 'user-1' } })
+
+    const [, init] = fetchImpl.mock.calls[0]
+    expect(init.headers['X-User-Id']).toBe('user-1')
+    expect(init.headers['Content-Type']).toBeUndefined()
+    expect(init.body).toBeUndefined()
+  })
+
+  test('Should not let an extra header replace the API key', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }))
+    const api = new BaseApiService({ ...options, fetchImpl })
+
+    await api.getJson('/things/1', {
+      headers: { Authorization: 'Basic other' }
+    })
+
+    expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBe(
+      `Basic ${Buffer.from('TestClient:test-secret').toString('base64')}`
+    )
+  })
+
+  test('Should send no API key to a service that takes none', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }))
+    const api = new BaseApiService({
+      serviceName: 'platform-service',
+      baseUrl: 'http://platform.test',
+      authenticated: false,
+      fetchImpl
+    })
+
+    await api.postJson('/initiate', {})
+
+    expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBeUndefined()
+  })
+
+  test('Should still need a base URL for a service that takes no API key', () => {
+    expect(
+      () =>
+        new BaseApiService({
+          serviceName: 'platform-service',
+          baseUrl: '',
+          authenticated: false
+        })
+    ).toThrow('missing baseUrl')
+  })
+
   test('Should throw an ApiError with the status when the backend refuses the request', async () => {
     const fetchImpl = vi
       .fn()

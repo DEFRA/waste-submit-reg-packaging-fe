@@ -1,0 +1,15 @@
+{% extends "layouts/main.njk" %}
+
+{% block content %}
+  {{ appHeading({
+    text: heading,
+    size: "l"
+  }) }}
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds" data-testid="app-page-body">
+      {# TODO: build this page. For now it only shows that the file was uploaded and checked. #}
+      <p class="govuk-body">TODO</p>
+    </div>
+  </div>
+{% endblock %}

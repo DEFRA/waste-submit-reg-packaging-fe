@@ -20,6 +20,28 @@ export const SUBMITTER = {
   producerSize: 'Large'
 }
 
+/**
+ * PLACEHOLDER: the organisation every user reports for. The session doesn't yet say which
+ * organisation the user is in; that will come from the accounts API after sign-in. Until then the
+ * backend is told this one, so every user shares its packaging submissions.
+ */
+export const PLACEHOLDER_ORGANISATION_ID =
+  '11111111-1111-4111-8111-111111111111'
+
+/**
+ * The producer user a backend call is made for: the signed-in user's id, from the B2C token, and
+ * the organisation they report for.
+ *
+ * @param {import('@hapi/hapi').Request} request
+ * @returns {{ userId: string, organisationId: string }}
+ */
+export function producerUser(request) {
+  return {
+    userId: request.yar.get('credentials').profile.sub,
+    organisationId: PLACEHOLDER_ORGANISATION_ID
+  }
+}
+
 /** The locale files' key for a data period's name, for example "January to June 2026 (H1)". */
 export function dataPeriodTextKey(code) {
   return `reportPackagingData.periods.${code}`
@@ -34,7 +56,9 @@ export function dataPeriodTextKey(code) {
  * period with no text there isn't offered either.
  *
  * @param {import('@hapi/hapi').Request} request - its `query.period` already has a code's shape
- * @returns {Promise<{ id: string, textKey: string }>} as `request.pre.dataPeriod`
+ * @returns {Promise<{ id: string, textKey: string, submissionPeriod: string }>} as
+ *   `request.pre.dataPeriod`. `submissionPeriod` is the backend's name for the submission period
+ *   the data period is reported in: what its other calls take, and never shown to the user
  */
 export async function requireOpenDataPeriod(request) {
   const code = request.query.period
@@ -56,5 +80,5 @@ export async function requireOpenDataPeriod(request) {
     throw Boom.notFound('This data period is not open to this submitter')
   }
 
-  return { id: code, textKey }
+  return { id: code, textKey, submissionPeriod: tile.name }
 }

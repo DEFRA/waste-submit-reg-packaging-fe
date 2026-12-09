@@ -1,0 +1,42 @@
+{% extends "layouts/form.njk" %}
+
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/file-upload/macro.njk" import govukFileUpload %}
+
+{#
+  The form posts the file straight to the CDP uploader (formAction), not to this service. The file
+  input must be named "file": that is the name the backend looks for in the uploader's report.
+#}
+{% block formContent %}
+  {% if errorMessage %}
+    {{ govukErrorSummary({
+      titleText: errorSummaryTitle,
+      errorList: [
+        {
+          text: errorMessage,
+          href: "#packaging-report-file"
+        }
+      ]
+    }) }}
+  {% endif %}
+
+  <span class="govuk-caption-l" data-testid="app-heading-caption">{{ caption }}</span>
+  <h1 class="govuk-heading-l">{{ heading }}</h1>
+
+  <p class="govuk-body">
+    {{ fileMustBeIn }}
+    <a class="govuk-link" href="{{ csvFormat.href }}" rel="noreferrer noopener" target="_blank">{{ csvFormat.text }}</a>.
+  </p>
+
+  {{ govukFileUpload({
+    id: "packaging-report-file",
+    name: "file",
+    label: {
+      text: chooseFile
+    },
+    errorMessage: { text: errorMessage } if errorMessage,
+    attributes: {
+      accept: ".csv"
+    }
+  }) }}
+{% endblock %}

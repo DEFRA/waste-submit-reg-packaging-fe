@@ -1,22 +1,72 @@
+import { randomUUID } from 'node:crypto'
+
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
 import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
-import { pageI18n, translate } from '#/server/common/helpers/i18n/translate.js'
+import {
+  hasTranslation,
+  pageI18n,
+  translate
+} from '#/server/common/helpers/i18n/translate.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
+import { config } from '#/config/config.js'
+import {
+  createBackendApiService,
+  WASTE_SUBMIT_REG_PACKAGING_API
+} from '#/server/services/backend-api.service.js'
+import { trimTrailingSlashes } from '#/server/services/base/base-api.service.js'
+import { createCdpUploaderService } from '#/server/services/cdp-uploader.service.js'
 import {
   dataCollectionPeriods,
-  describeDataCollectionPeriod,
-  findDataCollectionPeriod
+  describeDataCollectionPeriod
 } from './data-collection-periods.js'
+import { producerUser } from './data-period.js'
 import {
-  REPORT_PACKAGING_DATA_CONFIRM_PERIOD_PATH,
+  REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
+  REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
   REPORT_PACKAGING_DATA_PATH,
-  REPORT_PACKAGING_DATA_START_PATH
+  REPORT_PACKAGING_DATA_START_PATH,
+  REPORT_PACKAGING_DATA_UPLOAD_PATH
 } from './paths.js'
 
 const PAGE_HEADING = 'Report packaging data'
 
 /** The session key holding the journey's choices, such as the data collection period. */
 export const JOURNEY_SESSION_KEY = 'reportPackagingData'
+
+/** Where the upload page's "CSV format" link goes. */
+export const CSV_FORMAT_GUIDANCE_LINK =
+  'https://www.gov.uk/guidance/report-packaging-data-create-your-reporting-file'
+
+/**
+ * The file types the CDP uploader is told to accept, by the type the browser sends. A browser on a
+ * machine with Excel installed sends a CSV file as `application/vnd.ms-excel`.
+ */
+export const PACKAGING_FILE_MIME_TYPES = [
+  'text/csv',
+  'application/vnd.ms-excel'
+]
+
+/** The largest packaging file accepted, in bytes: 256MB, as the existing EPR service allows. */
+export const PACKAGING_FILE_MAX_BYTES = 268435456
+
+/** How often the "checking your file" page asks again, in seconds. */
+export const CHECKING_FILE_REFRESH_SECONDS = 3
+
+/**
+ * How long the "checking your file" page waits for a result before giving up, in seconds. The CDP
+ * uploader tries to report a file to the backend for 3 minutes, so after that no result will come.
+ * The wait starts before the scan, so this is those 3 minutes and 1 more for the scan.
+ */
+export const CHECKING_FILE_TIMEOUT_SECONDS = 240
+
+/** The session flash holding why the last file was rejected, for the upload page to show once. */
+const UPLOAD_ERROR_FLASH = 'reportPackagingDataUploadError'
+
+/** Our own code for a form sent without choosing a file, which the uploader gives no code for. */
+const NO_FILE_SELECTED = 'NO_FILE_SELECTED'
+
+/** The uploader's code for a file it could not take. Also what the user is told when no result came in time. */
+const FILE_UPLOAD_FAILED = 'FILE_UPLOAD_FAILED'
 
 export const GUIDANCE_LINKS = {
   eprForPackaging:
@@ -25,12 +75,43 @@ export const GUIDANCE_LINKS = {
   regulations: 'https://www.legislation.gov.uk/uksi/2024/1332/contents'
 }
 
-function startHref(request, period) {
-  const query = new URLSearchParams({ period: period.id })
+/** The path of a page about one data period, which names it with `?period=`. */
+function periodPath(path, periodId) {
+  return `${path}?${new URLSearchParams({ period: periodId })}`
+}
 
-  return withForwardedPrefix(
-    request,
-    `${REPORT_PACKAGING_DATA_START_PATH}?${query}`
+/** A link to a page about one data period. */
+function periodHref(request, path, periodId) {
+  return withForwardedPrefix(request, periodPath(path, periodId))
+}
+
+function startHref(request, period) {
+  return periodHref(request, REPORT_PACKAGING_DATA_START_PATH, period.id)
+}
+
+/**
+ * The URL the CDP uploader reports a scan result to: the backend's URL, then the path the backend
+ * made for this upload.
+ */
+function callbackUrl(callbackPath) {
+  const api = config.get('wasteSubmitRegPackagingApi')
+  const baseUrl = trimTrailingSlashes(api.callbackBaseUrl || api.baseUrl)
+
+  return `${baseUrl}${callbackPath}`
+}
+
+/**
+ * The text for why a file was rejected. The uploader's codes have text in the locale files; a code
+ * that doesn't (a new one) gets the general "could not be uploaded" text.
+ */
+function uploadErrorText(locale, code) {
+  const key = `reportPackagingData.upload.errors.${code}`
+
+  return translate(
+    locale,
+    hasTranslation(key)
+      ? key
+      : 'reportPackagingData.upload.errors.FILE_UPLOAD_FAILED'
   )
 }
 
@@ -103,37 +184,230 @@ export const reportPackagingDataStartController = {
       },
       startNow: {
         text: t('startNow'),
-        href: withForwardedPrefix(
-          request,
-          REPORT_PACKAGING_DATA_CONFIRM_PERIOD_PATH
-        )
+        href: periodHref(request, REPORT_PACKAGING_DATA_UPLOAD_PATH, period.id)
       }
     })
   }
 }
 
 /**
- * "Do you want to report packaging data for <period>?" A placeholder until SUB-439 builds the
- * real page. Without a period chosen on the start page, it sends the user back to choose one.
+ * The upload page: the user chooses their packaging data file for the period.
+ *
+ * Showing the page starts the upload. The backend is told first, which creates the packaging
+ * submission if this is its first upload, and gives the URL the CDP uploader reports to. The
+ * uploader is then asked for somewhere to post the file. The form posts straight to the uploader,
+ * never to this service; the uploader sends the browser on to the "checking your file" page.
+ *
+ * Each showing of the page makes its own reference for the upload. It goes to the uploader, which
+ * sends it back to the backend with the file's result, and into the address of the "checking" page.
+ * Two uploads can be under way for one submission at once (a second tab, or another user of the
+ * organisation) and the backend keeps only the first to finish: the reference is how the "checking"
+ * page knows whether the file kept is the one this page sent.
+ *
+ * The route has already checked the period (`requireOpenDataPeriod`, in index.js).
  */
-export const reportPackagingDataConfirmPeriodController = {
-  handler(request, h) {
-    const period = findDataCollectionPeriod(
-      request.yar.get(JOURNEY_SESSION_KEY)?.dataCollectionPeriod
-    )
+export const reportPackagingDataUploadController = {
+  async handler(request, h) {
+    const period = request.pre.dataPeriod
 
-    if (!period) {
-      return h.redirect(
-        withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)
-      )
+    const upload = await createBackendApiService(
+      WASTE_SUBMIT_REG_PACKAGING_API
+    ).startPackagingFileUpload(producerUser(request), {
+      submissionPeriod: period.submissionPeriod
+    })
+
+    const uploadReference = randomUUID()
+
+    const { uploadId, uploadUrl } = await createCdpUploaderService().initiate({
+      redirect: withForwardedPrefix(
+        request,
+        `${REPORT_PACKAGING_DATA_CHECKING_FILE_PATH}?${new URLSearchParams({ upload: uploadReference })}`
+      ),
+      callback: callbackUrl(upload.callbackPath),
+      metadata: { uploadReference },
+      mimeTypes: PACKAGING_FILE_MIME_TYPES,
+      maxFileSize: PACKAGING_FILE_MAX_BYTES
+    })
+
+    request.yar.set(JOURNEY_SESSION_KEY, {
+      dataCollectionPeriod: period.id,
+      packagingSubmissionId: upload.packagingSubmissionId,
+      uploadId,
+      uploadReference
+    })
+
+    const locale = getLocale(request)
+    const t = pageI18n(locale, 'reportPackagingData.upload')
+    const [errorCode] = request.yar.flash(UPLOAD_ERROR_FLASH)
+    const errorMessage = errorCode
+      ? uploadErrorText(locale, errorCode)
+      : undefined
+
+    return h.view('report-packaging-data/packaging-report-upload', {
+      htmlLang: locale,
+      pageTitle: errorMessage
+        ? `${t('errorPrefix')} ${t('pageTitle')}`
+        : t('pageTitle'),
+      // The page writes its own caption and heading, below the error summary.
+      headingMode: 'none',
+      heading: t('heading'),
+      caption: translate(locale, period.textKey),
+      backLinkHref: startHref(request, period),
+      formAction: uploadUrl,
+      formEnctype: 'multipart/form-data',
+      // The form goes to the uploader, which has no use for our CSRF token and would store it.
+      omitCrumb: true,
+      buttonText: t('upload'),
+      preventDoubleClick: true,
+      fileMustBeIn: t('fileMustBeIn'),
+      csvFormat: { text: t('csvFormat'), href: CSV_FORMAT_GUIDANCE_LINK },
+      chooseFile: t('chooseFile'),
+      errorSummaryTitle: t('errorSummaryTitle'),
+      errorMessage
+    })
+  }
+}
+
+/**
+ * "Checking packaging data file": where the CDP uploader sends the browser once it has the file.
+ * The file is then scanned, stored and checked, which the backend hears about from the uploader.
+ *
+ * The page asks the backend what the producer does next and goes where it says. While the answer
+ * is "wait", it shows a spinner and reloads itself (a meta refresh in the view, no JavaScript).
+ *
+ * One case the backend never hears about: the form sent without a file. The uploader says so when
+ * asked, and the user is sent back to choose one.
+ *
+ * The page's address names the upload it is waiting for (`?upload=`, the reference the upload page
+ * made). When the backend has kept the file of another upload, this one's file was not uploaded,
+ * and the user is sent back to upload again, told so. A backend that names no upload is believed.
+ *
+ * The wait has a limit (CHECKING_FILE_TIMEOUT_SECONDS), counted from the first time the page is
+ * shown for an upload. Past it, the user is sent back to upload again, told the file could not be
+ * uploaded. Showing the upload page starts the journey's session entry afresh, and so the wait.
+ */
+export const reportPackagingDataCheckingFileController = {
+  async handler(request, h) {
+    const journey = request.yar.get(JOURNEY_SESSION_KEY)
+
+    // A redirect is given this service's own path: the forwarded prefix is added for every
+    // redirect in one place (plugins/forwarded-prefix-redirects.js).
+    if (!journey?.packagingSubmissionId) {
+      return h.redirect(REPORT_PACKAGING_DATA_PATH)
     }
 
-    const heading = `Do you want to report packaging data for ${describeDataCollectionPeriod(period)}?`
+    const submission = await createBackendApiService(
+      WASTE_SUBMIT_REG_PACKAGING_API
+    ).packagingSubmission(producerUser(request), journey.packagingSubmissionId)
 
-    return h.view('report-packaging-data/confirm-period', {
-      pageTitle: heading,
-      heading,
-      showBackLink: false
+    const uploadPath = periodPath(
+      REPORT_PACKAGING_DATA_UPLOAD_PATH,
+      journey.dataCollectionPeriod
+    )
+
+    const waiting = submission.nextStep === 'AwaitFileCheck'
+    const errorCode = waiting
+      ? await whyStopWaiting(request, journey)
+      : whyUploadAgain(submission, request.query.upload)
+
+    if (errorCode) {
+      request.yar.flash(UPLOAD_ERROR_FLASH, errorCode)
+
+      return h.redirect(uploadPath)
+    }
+
+    return waiting
+      ? checkingFileView(request, h)
+      : h.redirect(REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH)
+  }
+}
+
+/**
+ * While the backend says "wait": why to stop waiting, as the error to show on the upload page, or
+ * undefined to keep waiting. Starts the wait's clock the first time it is asked.
+ */
+async function whyStopWaiting(request, journey) {
+  // The session knows the newest upload only. An older one, in another tab, has `?upload=` to go by.
+  const ownUpload = request.query.upload
+  const isNewestUpload = !ownUpload || ownUpload === journey.uploadReference
+
+  if (
+    isNewestUpload &&
+    (await createCdpUploaderService().wasSentWithoutAFile(journey.uploadId))
+  ) {
+    return NO_FILE_SELECTED
+  }
+
+  const now = Date.now()
+  const checkingSince = journey.checkingSince ?? now
+
+  if (now - checkingSince >= CHECKING_FILE_TIMEOUT_SECONDS * 1000) {
+    return FILE_UPLOAD_FAILED
+  }
+
+  if (journey.checkingSince === undefined) {
+    request.yar.set(JOURNEY_SESSION_KEY, { ...journey, checkingSince })
+  }
+
+  return undefined
+}
+
+/**
+ * Once the backend has a file's result: why the user must upload again, as the error to show on the
+ * upload page, or undefined when the file is theirs and was stored.
+ */
+function whyUploadAgain(submission, ownUpload) {
+  const latestFile = submission.cycle?.latestFile
+
+  // The result is for another upload than this page's: this one's file was sent second and was not
+  // kept.
+  const keptUpload = latestFile?.uploadReference
+
+  if (ownUpload && keptUpload && keptUpload !== ownUpload) {
+    return FILE_UPLOAD_FAILED
+  }
+
+  // The uploader didn't store the file: it was rejected, or none was chosen.
+  if (submission.nextStep === 'UploadFile') {
+    return latestFile?.rejectionCode ?? NO_FILE_SELECTED
+  }
+
+  return undefined
+}
+
+/** The "checking" page itself: a spinner, and a meta refresh that asks again. */
+function checkingFileView(request, h) {
+  const locale = getLocale(request)
+  const t = pageI18n(locale, 'reportPackagingData.checkingFile')
+
+  return h.view('report-packaging-data/checking-packaging-data-file', {
+    htmlLang: locale,
+    pageTitle: t('pageTitle'),
+    heading: t('heading'),
+    takesAFewSeconds: t('takesAFewSeconds'),
+    doNotClose: t('doNotClose'),
+    loading: t('loading'),
+    refreshSeconds: CHECKING_FILE_REFRESH_SECONDS
+  })
+}
+
+/**
+ * "Check your upload". A placeholder: the heading only, until the page is built. Without an
+ * upload in this session, it sends the user back to choose a period.
+ */
+export const reportPackagingDataCheckYourAnswersController = {
+  handler(request, h) {
+    if (!request.yar.get(JOURNEY_SESSION_KEY)?.packagingSubmissionId) {
+      return h.redirect(REPORT_PACKAGING_DATA_PATH)
+    }
+
+    const locale = getLocale(request)
+    const t = pageI18n(locale, 'reportPackagingData.checkYourAnswers')
+
+    return h.view('report-packaging-data/check-your-answers', {
+      htmlLang: locale,
+      pageTitle: t('pageTitle'),
+      heading: t('heading')
     })
   }
 }

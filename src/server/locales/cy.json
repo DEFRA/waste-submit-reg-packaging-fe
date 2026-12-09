@@ -20,6 +20,35 @@
         "body2": "You’re still responsible for making sure your data is accurate, so check what it tells you against the guidance. (welsh)"
       },
       "startNow": "Dechrau nawr"
+    },
+    "upload": {
+      "pageTitle": "Upload packaging data (welsh)",
+      "heading": "Upload packaging data (welsh)",
+      "errorPrefix": "Error: (welsh)",
+      "fileMustBeIn": "Your file must be in (welsh)",
+      "csvFormat": "CSV (comma-separated values) format (opens in a new tab) (welsh)",
+      "chooseFile": "Choose packaging data file (welsh)",
+      "upload": "Upload (welsh)",
+      "errorSummaryTitle": "There is a problem (welsh)",
+      "errors": {
+        "NO_FILE_SELECTED": "Select a CSV file (welsh)",
+        "FILE_VIRUS": "The selected file contains a virus (welsh)",
+        "FILE_EMPTY": "The selected file is empty (welsh)",
+        "FILE_TOO_LARGE": "The selected file must be smaller than 256MB (welsh)",
+        "FILE_INVALID_TYPE": "The selected file must be a CSV (welsh)",
+        "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again (welsh)"
+      }
+    },
+    "checkingFile": {
+      "pageTitle": "Checking packaging data file (welsh)",
+      "heading": "Checking packaging data file (welsh)",
+      "takesAFewSeconds": "This will take a few seconds. (welsh)",
+      "doNotClose": "Do not close the page and do not refresh it yourself. (welsh)",
+      "loading": "Loading (welsh)"
+    },
+    "checkYourAnswers": {
+      "pageTitle": "Check your upload (welsh)",
+      "heading": "Check your upload (welsh)"
     }
   }
 }

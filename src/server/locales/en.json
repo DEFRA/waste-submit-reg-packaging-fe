@@ -20,6 +20,35 @@
         "body2": "You’re still responsible for making sure your data is accurate, so check what it tells you against the guidance."
       },
       "startNow": "Start now"
+    },
+    "upload": {
+      "pageTitle": "Upload packaging data",
+      "heading": "Upload packaging data",
+      "errorPrefix": "Error:",
+      "fileMustBeIn": "Your file must be in",
+      "csvFormat": "CSV (comma-separated values) format (opens in a new tab)",
+      "chooseFile": "Choose packaging data file",
+      "upload": "Upload",
+      "errorSummaryTitle": "There is a problem",
+      "errors": {
+        "NO_FILE_SELECTED": "Select a CSV file",
+        "FILE_VIRUS": "The selected file contains a virus",
+        "FILE_EMPTY": "The selected file is empty",
+        "FILE_TOO_LARGE": "The selected file must be smaller than 256MB",
+        "FILE_INVALID_TYPE": "The selected file must be a CSV",
+        "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again"
+      }
+    },
+    "checkingFile": {
+      "pageTitle": "Checking packaging data file",
+      "heading": "Checking packaging data file",
+      "takesAFewSeconds": "This will take a few seconds.",
+      "doNotClose": "Do not close the page and do not refresh it yourself.",
+      "loading": "Loading"
+    },
+    "checkYourAnswers": {
+      "pageTitle": "Check your upload",
+      "heading": "Check your upload"
     }
   }
 }

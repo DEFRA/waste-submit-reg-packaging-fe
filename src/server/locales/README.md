@@ -26,6 +26,8 @@ These keys have `(welsh)` placeholders (SUB-437):
 
 - `reportPackagingData.periods.2026-H1`
 - `reportPackagingData.start.breadcrumbPackagingEpr`
+- `reportPackagingData.upload.*`, `reportPackagingData.checkingFile.*` and `reportPackagingData.checkYourAnswers.*`
+  (SUB-432): the text is the prototype's, which has no Welsh
 - `reportPackagingData.start.guidanceLinks.*`: the .NET page's CSV link says "(opens in a new window)", so its Welsh
   doesn't match ours, which says "(opens in a new tab)"
 - `reportPackagingData.start.aiAssistant.*`
