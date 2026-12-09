@@ -16,6 +16,9 @@ export const WASTE_SUBMIT_REG_PACKAGING_API = {
  * - Anything unexpected is left to throw as an ApiError. Don't catch it in a handler: catchAll
  *   (src/server/common/helpers/errors.js) logs it once and shows the error page.
  */
+/** The backend's code for refusing to start an upload while a file is already being uploaded. */
+const UPLOAD_IN_PROGRESS = 'packaging.upload_in_progress'
+
 /**
  * The headers that say which producer user a call is for. The backend checks the user acts for the
  * organisation the call is about.
@@ -80,17 +83,32 @@ export function createBackendApiService(
      * `callbackPath` is what the CDP uploader is given, after the backend's URL, to report the
      * scan result to. It holds a secret: don't log it or send it to the browser.
      *
+     * The backend refuses while a file is already being uploaded for the submission. That is not
+     * an error here: the answer is `{ uploadInProgress: true, packagingSubmissionId }`, with no
+     * callback path, and the caller waits for that upload's result.
+     *
      * @param {{ userId: string, organisationId: string }} user
      * @param {{ submissionPeriod: string }} upload - the submission period's name, as the tile gives it
-     * @returns {Promise<{ packagingSubmissionId: string, fileId: string, callbackPath: string }>}
+     * @returns {Promise<{ packagingSubmissionId: string, fileId?: string, callbackPath?: string, uploadInProgress?: boolean }>}
      */
     async startPackagingFileUpload(user, { submissionPeriod }) {
       const path = '/packaging/submissions/file-uploads'
-      const body = await api.postJson(
-        path,
-        { organisationId: user.organisationId, submissionPeriod },
-        { headers: producerHeaders(user) }
-      )
+      let body
+
+      try {
+        body = await api.postJson(
+          path,
+          { organisationId: user.organisationId, submissionPeriod },
+          { headers: producerHeaders(user) }
+        )
+      } catch (error) {
+        const packagingSubmissionId = error.problem?.packagingSubmissionId
+
+        if (error.errorCode === UPLOAD_IN_PROGRESS && packagingSubmissionId) {
+          return { uploadInProgress: true, packagingSubmissionId }
+        }
+        throw error
+      }
 
       if (!body?.packagingSubmissionId || !body?.callbackPath) {
         throw new ApiError(
@@ -113,6 +131,32 @@ export function createBackendApiService(
     packagingSubmission(user, packagingSubmissionId) {
       return api.getJson(
         `/packaging/submissions/${encodeURIComponent(packagingSubmissionId)}`,
+        { headers: producerHeaders(user) }
+      )
+    },
+
+    /**
+     * Tells the backend the file has gone to the CDP uploader
+     * (POST /packaging/submissions/{id}/file-sent), and returns the submission as
+     * `packagingSubmission` does.
+     *
+     * From the first call the upload is in progress: no other can start, and the backend gives the
+     * uploader a time limit to report the result, after which the file is `Failed`. Call it each
+     * time the result is asked for: later calls only return the submission.
+     *
+     * `fileId` says which upload is meant: the one `startPackagingFileUpload` gave for it. The
+     * backend records nothing for any file but the newest upload, so asking again about an earlier
+     * file can't mark a newer upload as sent.
+     *
+     * @param {{ userId: string, organisationId: string }} user
+     * @param {string} packagingSubmissionId
+     * @param {string} fileId
+     * @returns {Promise<{ nextStep: string | null, cycle: { latestFile: { status: string, rejectionCode: string | null } | null } }>}
+     */
+    recordPackagingFileSent(user, packagingSubmissionId, fileId) {
+      return api.postJson(
+        `/packaging/submissions/${encodeURIComponent(packagingSubmissionId)}/file-sent`,
+        { fileId },
         { headers: producerHeaders(user) }
       )
     }
