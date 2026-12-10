@@ -48,7 +48,15 @@
     },
     "checkYourAnswers": {
       "pageTitle": "Check your upload (welsh)",
-      "heading": "Check your upload (welsh)"
+      "heading": "Check your upload (welsh)",
+      "reportPeriod": "Report period (welsh)",
+      "uploadedFile": "Uploaded file (welsh)",
+      "warnings": "Warnings (welsh)",
+      "uploadedAt": "Date and time uploaded (welsh)",
+      "enforcementWarning": "Your organisation may face enforcement action if the data you submit is inaccurate. (welsh)",
+      "warningFallback": "Warning (welsh)",
+      "confirmAccurate": "I confirm that the data I am submitting is accurate to the best of my knowledge. (welsh)",
+      "submit": "Submit packaging data (welsh)"
     }
   }
 }

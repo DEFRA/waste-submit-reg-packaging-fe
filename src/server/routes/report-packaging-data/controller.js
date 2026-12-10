@@ -19,7 +19,7 @@ import {
   dataCollectionPeriods,
   describeDataCollectionPeriod
 } from './data-collection-periods.js'
-import { producerUser } from './data-period.js'
+import { dataPeriodTextKey, producerUser } from './data-period.js'
 import {
   REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
   REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
@@ -459,22 +459,91 @@ function checkingFileView(request, h) {
 }
 
 /**
- * "Check your upload". A placeholder: the heading only, until the page is built. Without an
- * upload in this session, it sends the user back to choose a period.
+ * A date and time as GOV.UK writes them, in UK time: "13 November 2026, 11:34am".
+ *
+ * @param {string} locale
+ * @param {string} [isoDateTime]
+ */
+function dateAndTimeText(locale, isoDateTime) {
+  if (!isoDateTime) {
+    return ''
+  }
+
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat(locale === 'cy' ? 'cy' : 'en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Europe/London'
+    })
+      .formatToParts(new Date(isoDateTime))
+      .map(({ type, value }) => [type, value])
+  )
+
+  return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}${parts.dayPeriod.toLowerCase()}`
+}
+
+/**
+ * "Check your upload": what was uploaded, for the user to check before they submit it. Without an
+ * upload in this session, or with one that isn't ready to submit, it sends the user back to choose
+ * a period.
+ *
+ * Submitting is not built yet: the confirmation and the button are shown, and do nothing. Who
+ * uploaded the file isn't shown, as the user's name isn't known until the accounts API is called.
  */
 export const reportPackagingDataCheckYourAnswersController = {
-  handler(request, h) {
-    if (!request.yar.get(JOURNEY_SESSION_KEY)?.packagingSubmissionId) {
+  async handler(request, h) {
+    const journey = request.yar.get(JOURNEY_SESSION_KEY)
+
+    if (!journey?.packagingSubmissionId) {
+      return h.redirect(REPORT_PACKAGING_DATA_PATH)
+    }
+
+    const backend = createBackendApiService(WASTE_SUBMIT_REG_PACKAGING_API)
+    const { nextStep, cycle } = await backend.packagingSubmission(
+      producerUser(request),
+      journey.packagingSubmissionId
+    )
+
+    if (nextStep !== 'SubmitToRegulator') {
       return h.redirect(REPORT_PACKAGING_DATA_PATH)
     }
 
     const locale = getLocale(request)
     const t = pageI18n(locale, 'reportPackagingData.checkYourAnswers')
+    const file = cycle.latestFile
 
     return h.view('report-packaging-data/check-your-answers', {
       htmlLang: locale,
       pageTitle: t('pageTitle'),
-      heading: t('heading')
+      heading: t('heading'),
+      summaryRows: [
+        {
+          key: { text: t('reportPeriod') },
+          value: {
+            text: translate(
+              locale,
+              dataPeriodTextKey(journey.dataCollectionPeriod)
+            )
+          }
+        },
+        { key: { text: t('uploadedFile') }, value: { text: file.fileName } },
+        {
+          key: { text: t('warnings') },
+          value: { text: String(file.warningCount ?? 0) }
+        },
+        {
+          key: { text: t('uploadedAt') },
+          value: { text: dateAndTimeText(locale, file.sentAt) }
+        }
+      ],
+      enforcementWarning: t('enforcementWarning'),
+      warningFallback: t('warningFallback'),
+      confirmAccurate: t('confirmAccurate'),
+      submit: t('submit')
     })
   }
 }

@@ -1431,13 +1431,52 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     await server.stop({ timeout: 0 })
   })
 
-  test('Should show the placeholder page after an upload', async () => {
-    const headers = await signIn(server)
+  /** The backend's answer once a file has been uploaded, checked and found valid. */
+  const readyToSubmit = (file = {}) =>
+    submission({
+      nextStep: 'SubmitToRegulator',
+      latestFile: {
+        id: FILE_ID,
+        status: 'Valid',
+        fileName: 'packaging-data.csv',
+        errorCount: 0,
+        warningCount: 3,
+        startedAt: '2026-11-13T09:00:00+00:00',
+        sentAt: '2026-11-13T11:34:56+00:00',
+        rejectionCode: null,
+        ...file
+      }
+    })
+
+  /** Signs a user in and shows them the upload page, which starts an upload in their session. */
+  async function userWithAnUpload(packagingSubmission, extraHeaders = {}) {
+    backendReturns([tile()], { packagingSubmission })
+    const headers = { ...(await signIn(server)), ...extraHeaders }
     await server.inject({
       method: 'GET',
       url: '/report-packaging-data/packaging-report-upload?period=2026-H1',
       headers
     })
+
+    return headers
+  }
+
+  /** The summary list as `{ key: value }`. */
+  function summaryOf(result) {
+    const $ = load(result)
+
+    return Object.fromEntries(
+      $('.govuk-summary-list__row')
+        .toArray()
+        .map((row) => [
+          $(row).find('.govuk-summary-list__key').text().trim(),
+          $(row).find('.govuk-summary-list__value').text().trim()
+        ])
+    )
+  }
+
+  test('Should show what was uploaded', async () => {
+    const headers = await userWithAnUpload(readyToSubmit())
 
     const { result, statusCode } = await server.inject({
       method: 'GET',
@@ -1447,7 +1486,97 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
 
     expect(statusCode).toBe(statusCodes.ok)
     expect(load(result)('h1').text().trim()).toBe('Check your upload')
+    // The time the file was sent, not the time the upload page was shown. No "Submitted by": the
+    // user's name isn't known yet.
+    expect(summaryOf(result)).toEqual({
+      'Report period': 'January to June 2026 (H1)',
+      'Uploaded file': 'packaging-data.csv',
+      Warnings: '3',
+      'Date and time uploaded': '13 November 2026, 11:34am'
+    })
   })
+
+  test('Should show the upload time in UK time', async () => {
+    const headers = await userWithAnUpload(
+      readyToSubmit({ sentAt: '2026-07-01T13:05:00+00:00' })
+    )
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers
+    })
+
+    expect(summaryOf(result)['Date and time uploaded']).toBe(
+      '1 July 2026, 2:05pm'
+    )
+  })
+
+  test('Should not link the file name: changing the file is not built yet', async () => {
+    const headers = await userWithAnUpload(readyToSubmit())
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers
+    })
+
+    const $ = load(result)
+    expect($('.govuk-summary-list a')).toHaveLength(0)
+    expect($('.govuk-summary-list__actions')).toHaveLength(0)
+  })
+
+  test('Should show the confirmation and a button that submits nothing', async () => {
+    const headers = await userWithAnUpload(readyToSubmit())
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers
+    })
+
+    const $ = load(result)
+    const body = $('[data-testid="app-page-body"]')
+    expect(body.find('.govuk-warning-text__text').text()).toContain(
+      'Your organisation may face enforcement action if the data you submit is inaccurate.'
+    )
+    expect(body.find('.govuk-checkboxes__label').text().trim()).toBe(
+      'I confirm that the data I am submitting is accurate to the best of my knowledge.'
+    )
+    const button = body.find('button.govuk-button')
+    expect(button.text().trim()).toBe('Submit packaging data')
+    expect(button.attr('type')).toBe('button')
+    expect(body.find('form')).toHaveLength(0)
+  })
+
+  test('Should show the page in Welsh', async () => {
+    const headers = await userWithAnUpload(readyToSubmit())
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: `${checkYourAnswers}?lang=cy`,
+      headers
+    })
+
+    expect(load(result)('h1').text().trim()).toBe('Check your upload (welsh)')
+    expect(Object.keys(summaryOf(result))).toContain('Report period (welsh)')
+  })
+
+  test.each(['AwaitFileCheck', 'UploadFile', 'FixErrors', null])(
+    'Should send the user to choose a period when the next step is %s',
+    async (nextStep) => {
+      const headers = await userWithAnUpload(submission({ nextStep }))
+
+      const { statusCode, headers: responseHeaders } = await server.inject({
+        method: 'GET',
+        url: checkYourAnswers,
+        headers
+      })
+
+      expect(statusCode).toBe(302)
+      expect(responseHeaders.location).toBe('/report-packaging-data')
+    }
+  )
 
   test('Should send the user to choose a period when they have not started an upload', async () => {
     const { statusCode, headers } = await server.inject({
