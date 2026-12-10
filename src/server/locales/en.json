@@ -3,6 +3,21 @@
     "periods": {
       "2026-H1": "January to June 2026 (H1)"
     },
+    "submitPackagingData": {
+      "pageTitle": "Submit packaging data",
+      "heading": "Submit packaging data",
+      "button": "Submit packaging data"
+    },
+    "uploadSuccess": {
+      "pageTitle": "Packaging report submitted",
+      "heading": "Packaging report submitted",
+      "whatHappensNext": "What happens next",
+      "sentToRegulator": "We’ve sent your report to the regulator for approval. They will contact you if they need more information.",
+      "viewStatus": "You can view the status of your packaging report from",
+      "viewStatusLink": "Report packaging data",
+      "regulatorMustApprove": "The regulator needs to approve your report before you can manage your obligations or view your waste disposal fees.",
+      "returnToReportPackagingData": "Return to Report packaging data"
+    },
     "start": {
       "pageTitle": "Report packaging data",
       "heading": "Report packaging data",

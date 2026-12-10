@@ -3,6 +3,7 @@ import inert from '@hapi/inert'
 import { home } from '../routes/home/index.js'
 import { about } from '../routes/about/index.js'
 import { reportPackagingData } from '../routes/report-packaging-data/index.js'
+import { reportPackagingDataSubmit } from '../routes/report-packaging-data/submit/index.js'
 import { demo } from '../routes/demo/index.js'
 import { health } from '../routes/health/index.js'
 import { auth } from '../routes/auth/index.js'
@@ -23,7 +24,13 @@ export const router = {
       await server.register([auth])
 
       // Application specific routes, add your own routes here
-      await server.register([home, about, reportPackagingData, demo])
+      await server.register([
+        home,
+        about,
+        reportPackagingData,
+        reportPackagingDataSubmit,
+        demo
+      ])
 
       // Static assets
       if (!config.get('isProduction') && !config.get('isTest')) {

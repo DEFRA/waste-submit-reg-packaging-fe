@@ -55,6 +55,9 @@ describe('#requireAuth', () => {
       expect.arrayContaining([
         'GET /',
         'GET /about',
+        'GET /report-packaging-data/submit-packaging-data',
+        'POST /report-packaging-data/submit-packaging-data',
+        'GET /report-packaging-data/upload-success',
         'GET /report-packaging-data',
         'GET /report-packaging-data/start',
         'GET /report-packaging-data/packaging-report-upload',
