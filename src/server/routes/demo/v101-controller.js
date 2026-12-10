@@ -162,7 +162,7 @@ export const v101SummaryOfUploadsController = {
     }
 
     return view(request, h, 'demo/v101-summary-of-uploads', {
-      pageTitle: 'Your file has warnings',
+      pageTitle: 'Your file has 3 warnings',
       headingMode: 'none',
       backLinkHref: v101Path(request, 'packaging-report-upload'),
       formAction: v101Path(request, 'summary-of-uploads')
