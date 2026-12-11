@@ -111,6 +111,28 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       expect(init.headers).toMatchObject(userHeaders)
     })
 
+    test('startPackagingFileUpload() names an upload it has given up on, when there is one', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(
+        json({
+          packagingSubmissionId: 'submission-1',
+          fileId: 'file-2',
+          callbackPath: '/packaging/file-uploads/file-2/scan-result/token'
+        })
+      )
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await service.startPackagingFileUpload(user, {
+        submissionPeriod: 'January to June 2026',
+        abandonedFileId: 'file-1'
+      })
+
+      expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({
+        organisationId: 'organisation-1',
+        submissionPeriod: 'January to June 2026',
+        abandonedFileId: 'file-1'
+      })
+    })
+
     test('startPackagingFileUpload() fails when the response has no callback path', async () => {
       const fetchImpl = vi
         .fn()

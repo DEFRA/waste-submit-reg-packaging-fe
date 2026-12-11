@@ -87,18 +87,30 @@ export function createBackendApiService(
      * an error here: the answer is `{ uploadInProgress: true, packagingSubmissionId }`, with no
      * callback path, and the caller waits for that upload's result.
      *
+     * `abandonedFileId` is the `fileId` of an upload this service started and has given up on,
+     * because it can't say whether a file was sent for it. If no file was recorded as sent for it,
+     * the backend starts a new upload in its place, and ignores anything the uploader still reports
+     * for the old one. Otherwise the backend takes no notice of it.
+     *
      * @param {{ userId: string, organisationId: string }} user
-     * @param {{ submissionPeriod: string }} upload - the submission period's name, as the tile gives it
+     * @param {{ submissionPeriod: string, abandonedFileId?: string }} upload - the submission period's name, as the tile gives it
      * @returns {Promise<{ packagingSubmissionId: string, fileId?: string, callbackPath?: string, uploadInProgress?: boolean }>}
      */
-    async startPackagingFileUpload(user, { submissionPeriod }) {
+    async startPackagingFileUpload(
+      user,
+      { submissionPeriod, abandonedFileId }
+    ) {
       const path = '/packaging/submissions/file-uploads'
       let body
 
       try {
         body = await api.postJson(
           path,
-          { organisationId: user.organisationId, submissionPeriod },
+          {
+            organisationId: user.organisationId,
+            submissionPeriod,
+            abandonedFileId
+          },
           { headers: producerHeaders(user) }
         )
       } catch (error) {
