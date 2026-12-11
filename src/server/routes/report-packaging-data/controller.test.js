@@ -1283,6 +1283,29 @@ describe('#reportPackagingDataCheckingFileController', () => {
     })
   })
 
+  describe("when the address names this session's upload with another submission or file", () => {
+    // The uploader would be asked about this session's upload, and the backend told that another
+    // upload's file had been sent.
+    const ANOTHER_ID = '019ae6a0-0000-7000-8000-00000000000a'
+
+    test.each([
+      ['another file', (page) => page.replace(FILE_ID, ANOTHER_ID)],
+      ['another submission', (page) => page.replace(SUBMISSION_ID, ANOTHER_ID)]
+    ])(
+      'Should show page not found for %s, without asking the uploader or telling the backend',
+      async (_, changed) => {
+        const headers = await userWhoStartedAnUpload()
+        const page = changed(ownCheckingPage())
+        fetchMock.mockClear()
+
+        const { statusCode } = await getPage(page, headers)
+
+        expect(statusCode).toBe(statusCodes.notFound)
+        expect(fetchMock).not.toHaveBeenCalled()
+      }
+    )
+  })
+
   describe('when the session ended before the form was sent, and the user has signed in again', () => {
     // The uploader takes the form whether or not the session is still there. The user is sent to
     // sign in, and comes back to the address the uploader gave, in a session that knows nothing of

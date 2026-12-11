@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
+import Boom from '@hapi/boom'
+
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
 import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
 import {
@@ -379,7 +381,9 @@ export const reportPackagingDataUploadController = {
  * is "wait", it shows a spinner and reloads itself (a meta refresh in the view, no JavaScript).
  *
  * The page's address names what it is about: the submission, and the upload it is waiting for
- * (`file`, the backend's file, and `upload`, the reference the upload page made). Which data period
+ * (`file`, the backend's file, and `upload`, the reference the upload page made). A session that
+ * remembers the upload expects the submission and file it started it with: any other is "Page not
+ * found". Which data period
  * the submission is for is asked of the backend, and only when the user is sent back to the upload
  * page, not each time the page reloads. The backend checks the user acts for the submission's
  * organisation, whatever the address says.
@@ -480,6 +484,16 @@ export const reportPackagingDataCheckingFileController = {
       }
 
       return afterFileSent(submission)
+    }
+
+    // The address is the one the upload page gave the uploader for this upload, or it is not a page
+    // that exists. Otherwise the uploader would be asked about one upload, and the backend told
+    // that the file of another had been sent.
+    if (
+      remembered.fileId !== fileId ||
+      remembered.packagingSubmissionId !== packagingSubmissionId
+    ) {
+      throw Boom.notFound("The address does not match this session's upload")
     }
 
     // Asked before the backend is told a file was sent, because none was.
