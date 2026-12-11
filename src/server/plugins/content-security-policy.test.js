@@ -53,6 +53,64 @@ describe('#contentSecurityPolicy', () => {
     )
   })
 
+  // A browser can be sent to sign in after the upload form is posted: the uploader sends it back
+  // here, and the session may have ended since the form was shown. Chrome applies form-action to
+  // every redirect that follows a form, so B2C has to be named or the sign-in is blocked.
+  describe('where a form may post to, and be redirected after', () => {
+    const B2C = 'https://tenant.b2clogin.com'
+
+    /** The form-action sources of the policy built with those environment variables. */
+    async function formActionWith(environment) {
+      for (const [name, value] of Object.entries(environment)) {
+        vi.stubEnv(name, value)
+      }
+      vi.resetModules()
+
+      const { contentSecurityPolicy } =
+        await import('#/server/plugins/content-security-policy.js')
+
+      return contentSecurityPolicy.options.formAction
+    }
+
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      vi.resetModules()
+    })
+
+    test('Should name Azure AD B2C, as well as the uploader, when run locally', async () => {
+      const formAction = await formActionWith({
+        AZURE_AD_B2C_INSTANCE: `${B2C}/`,
+        CDP_UPLOADER_URL: 'http://localhost:7337'
+      })
+
+      expect(formAction).toEqual(['self', 'http://localhost:7337', B2C])
+    })
+
+    test("Should name Azure AD B2C in CDP, where the uploader is on this service's own host", async () => {
+      const formAction = await formActionWith({
+        NODE_ENV: 'production',
+        AZURE_AD_B2C_INSTANCE: B2C
+      })
+
+      expect(formAction).toEqual(['self', B2C])
+    })
+
+    test.each([
+      ['is not configured', ''],
+      ['is not a URL', 'not a url']
+    ])(
+      'Should name no sign-in host when Azure AD B2C %s',
+      async (_, instance) => {
+        const formAction = await formActionWith({
+          NODE_ENV: 'production',
+          AZURE_AD_B2C_INSTANCE: instance
+        })
+
+        expect(formAction).toEqual(['self'])
+      }
+    )
+  })
+
   // SUB-431: catchAll replaces the error with a rendered page, and that page
   // must still carry the policy (ZAP rule 10038, "CSP Header Not Set").
   describe('on error pages', () => {

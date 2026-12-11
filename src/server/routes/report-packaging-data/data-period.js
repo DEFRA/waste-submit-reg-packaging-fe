@@ -82,3 +82,39 @@ export async function requireOpenDataPeriod(request) {
 
   return { id: code, textKey, submissionPeriod: tile.name }
 }
+
+/**
+ * The data period a packaging submission is for, as a code, from the backend's name for its
+ * submission period. So a page about a submission needs only the submission in its address.
+ *
+ * The backend's tiles say which data periods this submitter reports in each submission period: from
+ * 2025 that is one. A submission period that isn't offered, or has more than one data period, or a
+ * data period the locale files have no text for, ends the request with "Page not found".
+ *
+ * It doesn't ask whether the period is still open. A file uploaded while it was can still be looked
+ * at; the backend decides what can be done with it.
+ *
+ * @param {string} submissionPeriod - the backend's name for the submission's period
+ * @returns {Promise<string>} the data period's code, for example `2026-H1`
+ */
+export async function dataPeriodOf(submissionPeriod) {
+  const tiles = await createBackendApiService(
+    WASTE_SUBMIT_REG_PACKAGING_API
+  ).packagingSubmissionPeriodTiles(SUBMITTER)
+
+  const dataPeriods =
+    tiles.find((candidate) => candidate.name === submissionPeriod)
+      ?.dataPeriods ?? []
+
+  if (dataPeriods.length !== 1) {
+    throw Boom.notFound('No one data period for this submission period')
+  }
+
+  const [{ code }] = dataPeriods
+
+  if (!hasTranslation(dataPeriodTextKey(code))) {
+    throw Boom.notFound('No text for this data period')
+  }
+
+  return code
+}

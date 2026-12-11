@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
+import Boom from '@hapi/boom'
+
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
 import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
 import {
@@ -19,7 +21,7 @@ import {
   dataCollectionPeriods,
   describeDataCollectionPeriod
 } from './data-collection-periods.js'
-import { dataPeriodTextKey, producerUser } from './data-period.js'
+import { dataPeriodOf, dataPeriodTextKey, producerUser } from './data-period.js'
 import {
   REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
   REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
@@ -30,7 +32,11 @@ import {
 
 const PAGE_HEADING = 'Report packaging data'
 
-/** The session key holding the journey's choices, such as the data collection period. */
+/**
+ * The session key holding what this session knows about the uploads it started. The journey itself
+ * is not kept here: each page's address names the period, the submission and the file it is about,
+ * so a page still works after the session has ended and the user has signed in again.
+ */
 export const JOURNEY_SESSION_KEY = 'reportPackagingData'
 
 /** Where the upload page's "CSV format" link goes. */
@@ -62,6 +68,12 @@ const REMEMBERED_UPLOADS = 10
 /** The session flash holding why the last file was rejected, for the upload page to show once. */
 const UPLOAD_ERROR_FLASH = 'reportPackagingDataUploadError'
 
+/**
+ * The session flash holding the backend's file for an upload this service has given up on, for the
+ * upload page to tell the backend once, when it starts the next upload.
+ */
+const ABANDONED_UPLOAD_FLASH = 'reportPackagingDataAbandonedUpload'
+
 /** Our own code for a form sent without choosing a file, which the uploader gives no code for. */
 const NO_FILE_SELECTED = 'NO_FILE_SELECTED'
 
@@ -88,9 +100,48 @@ function periodHref(request, path, periodId) {
   return withForwardedPrefix(request, periodPath(path, periodId))
 }
 
-/** The "checking your file" page's path, for the upload with that reference. */
-function checkingPath(uploadReference) {
-  return `${REPORT_PACKAGING_DATA_CHECKING_FILE_PATH}?${new URLSearchParams({ upload: uploadReference })}`
+/** A page's path with its query parameters. One with no value is left out. */
+function pathWithQuery(path, parameters) {
+  const query = new URLSearchParams(
+    Object.entries(parameters).filter(([, value]) => value !== undefined)
+  )
+
+  return `${path}?${query}`
+}
+
+/**
+ * The "checking your file" page's path, for a submission. `file` and `upload` name the upload the
+ * page waits for: the backend's file and the upload page's reference. Without them the page waits
+ * for a file somebody else sent.
+ *
+ * @param {{ submission: string, file?: string, upload?: string }} parameters
+ */
+function checkingPath({ submission, file, upload }) {
+  return pathWithQuery(REPORT_PACKAGING_DATA_CHECKING_FILE_PATH, {
+    submission,
+    file,
+    upload
+  })
+}
+
+/** The "Check your upload" page's path, for a submission. */
+function checkYourAnswersPath(submission) {
+  return pathWithQuery(REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH, {
+    submission
+  })
+}
+
+/**
+ * The upload page's path for the data period a submission is for. The backend is asked which that
+ * is (the tiles), so only call this when sending the user there.
+ *
+ * @param {string} submissionPeriod - the backend's name for the submission's period
+ */
+async function uploadPathFor(submissionPeriod) {
+  return periodPath(
+    REPORT_PACKAGING_DATA_UPLOAD_PATH,
+    await dataPeriodOf(submissionPeriod)
+  )
 }
 
 function startHref(request, period) {
@@ -143,7 +194,7 @@ export const reportPackagingDataController = {
 
 /**
  * The journey's start page: guidance to read before reporting packaging data for the chosen
- * period. It sets the journey's data collection period. The page can be shown in Welsh.
+ * period. The page can be shown in Welsh.
  *
  * The route has already checked the period (`requireOpenDataPeriod`, in index.js): a request only
  * gets here for a period this user can report for now.
@@ -151,15 +202,6 @@ export const reportPackagingDataController = {
 export const reportPackagingDataStartController = {
   handler(request, h) {
     const period = request.pre.dataPeriod
-
-    // Showing the page again for the same period, for example to change language, keeps the
-    // journey's other answers. Choosing a different period starts the journey afresh.
-    if (
-      request.yar.get(JOURNEY_SESSION_KEY)?.dataCollectionPeriod !== period.id
-    ) {
-      request.yar.set(JOURNEY_SESSION_KEY, { dataCollectionPeriod: period.id })
-    }
-
     const locale = getLocale(request)
     const t = pageI18n(locale, 'reportPackagingData.start')
 
@@ -217,9 +259,18 @@ export const reportPackagingDataStartController = {
  * organisation) and the backend keeps only the first file to finish: the reference is how the
  * "checking" page knows whether the file kept is the one this page sent.
  *
- * The session remembers each upload it started, by that reference: the backend's file and the
- * uploader's upload. So the "checking" page can ask about exactly the upload in its address, in any
- * tab.
+ * The "checking" page's address names what it is about: the submission, the backend's file and that
+ * reference. So it can ask about exactly that upload in any tab.
+ *
+ * The session remembers each upload it started, by its reference, for two things an address can't
+ * carry. One is the uploader's own id for the upload, which is only known after the uploader has
+ * been given that address: it is how the "checking" page asks whether the form held a file. The
+ * other is whether this session sent the file.
+ *
+ * The "checking" page sends the user back here when their session ended before they sent the form
+ * (see there). It leaves the backend's file for that upload in the session, once, and this page
+ * passes it on as abandoned: the backend then starts a new upload in place of that one, so nothing
+ * the uploader still reports for the old one can be taken for the new one's result.
  *
  * The route has already checked the period (`requireOpenDataPeriod`, in index.js).
  */
@@ -227,41 +278,46 @@ export const reportPackagingDataUploadController = {
   async handler(request, h) {
     const period = request.pre.dataPeriod
 
+    const [abandonedFileId] = request.yar.flash(ABANDONED_UPLOAD_FLASH)
+
     const upload = await createBackendApiService(
       WASTE_SUBMIT_REG_PACKAGING_API
     ).startPackagingFileUpload(producerUser(request), {
-      submissionPeriod: period.submissionPeriod
+      submissionPeriod: period.submissionPeriod,
+      abandonedFileId
     })
 
-    // The uploads remembered are this submission's. Another period's are another submission's.
+    const submission = upload.packagingSubmissionId
     const journey = request.yar.get(JOURNEY_SESSION_KEY)
-    const sameSubmission =
-      journey?.packagingSubmissionId === upload.packagingSubmissionId
-    const uploads = (sameSubmission && journey.uploads) || {}
+    const uploads = journey?.uploads ?? {}
 
     if (upload.uploadInProgress) {
-      const newestUpload = sameSubmission ? journey.newestUpload : undefined
-
-      request.yar.set(JOURNEY_SESSION_KEY, {
-        dataCollectionPeriod: period.id,
-        packagingSubmissionId: upload.packagingSubmissionId,
-        uploads,
-        newestUpload
-      })
+      const newest = uploads[journey?.newestUpload]
+      const sentByThisSession =
+        newest?.sent && newest.packagingSubmissionId === submission
 
       // Named in the address only if this session sent its file, as after Back from its own
       // "checking" page. Otherwise the file being waited for is someone else's.
       return h.redirect(
-        uploads[newestUpload]?.sent
-          ? checkingPath(newestUpload)
-          : REPORT_PACKAGING_DATA_CHECKING_FILE_PATH
+        checkingPath({
+          submission,
+          file: sentByThisSession ? newest.fileId : undefined,
+          upload: sentByThisSession ? journey.newestUpload : undefined
+        })
       )
     }
 
     const uploadReference = randomUUID()
 
     const { uploadId, uploadUrl } = await createCdpUploaderService().initiate({
-      redirect: withForwardedPrefix(request, checkingPath(uploadReference)),
+      redirect: withForwardedPrefix(
+        request,
+        checkingPath({
+          submission,
+          file: upload.fileId,
+          upload: uploadReference
+        })
+      ),
       callback: callbackUrl(upload.callbackPath),
       metadata: { uploadReference },
       mimeTypes: PACKAGING_FILE_MIME_TYPES,
@@ -269,12 +325,17 @@ export const reportPackagingDataUploadController = {
     })
 
     request.yar.set(JOURNEY_SESSION_KEY, {
-      dataCollectionPeriod: period.id,
-      packagingSubmissionId: upload.packagingSubmissionId,
       uploads: Object.fromEntries(
         [
           ...Object.entries(uploads),
-          [uploadReference, { fileId: upload.fileId, uploadId }]
+          [
+            uploadReference,
+            {
+              packagingSubmissionId: submission,
+              fileId: upload.fileId,
+              uploadId
+            }
+          ]
         ].slice(-REMEMBERED_UPLOADS)
       ),
       newestUpload: uploadReference
@@ -319,8 +380,15 @@ export const reportPackagingDataUploadController = {
  * The page asks the backend what the producer does next and goes where it says. While the answer
  * is "wait", it shows a spinner and reloads itself (a meta refresh in the view, no JavaScript).
  *
- * The page's address names the upload it is waiting for (`?upload=`, the reference the upload page
- * made): the uploader sent the browser here, so the file has been sent. The page tells the backend
+ * The page's address names what it is about: the submission, and the upload it is waiting for
+ * (`file`, the backend's file, and `upload`, the reference the upload page made). A session that
+ * remembers the upload expects the submission and file it started it with: any other is "Page not
+ * found". Which data period
+ * the submission is for is asked of the backend, and only when the user is sent back to the upload
+ * page, not each time the page reloads. The backend checks the user acts for the submission's
+ * organisation, whatever the address says.
+ *
+ * The uploader sent the browser here, so the file has been sent. The page tells the backend
  * so each time it asks, naming that upload's file. From the first time, the backend lets no other
  * upload start, and gives the uploader a time limit to report the result. Past the limit the
  * backend marks the file Failed, and the user is sent back to upload again, told the file could not
@@ -337,80 +405,127 @@ export const reportPackagingDataUploadController = {
  * asked about that upload, and the user is sent back to choose one. The backend isn't told a file
  * was sent.
  *
- * With no `?upload=`, or one this session didn't start, the page is waiting for a file it didn't
- * send (the upload page sends the user here while another upload is in progress). It only reads the
- * submission, and when the wait is over it goes back to the upload page with nothing to say: the
- * result of someone else's file is not this user's to be told.
+ * The uploader takes the form whether or not the user is still signed in. A user whose session
+ * ended before they sent it is signed in again on their way here, in a session that remembers
+ * nothing of the upload: not the uploader's id for it, so the page can't ask whether the form held a
+ * file. It doesn't tell the backend a file was sent. It asks the backend what it has:
+ * - The upload's file is the submission's latest file: it was recorded as sent before the session
+ *   ended, or the uploader has already reported it. The page carries on from there.
+ * - Otherwise the upload is given up. The user is sent back to the upload page to choose their file
+ *   again, told to select one, and the upload page tells the backend the upload is abandoned.
+ *
+ * With no `file` and `upload`, the page is waiting for a file it didn't send (the upload page sends
+ * the user here while another upload is in progress). It only reads the submission, and when the
+ * wait is over it goes back to the upload page with nothing to say: the result of someone else's
+ * file is not this user's to be told.
  */
 export const reportPackagingDataCheckingFileController = {
   async handler(request, h) {
-    const journey = request.yar.get(JOURNEY_SESSION_KEY)
+    const {
+      submission: packagingSubmissionId,
+      file: fileId,
+      upload: ownReference
+    } = request.query
 
-    // A redirect is given this service's own path: the forwarded prefix is added for every
-    // redirect in one place (plugins/forwarded-prefix-redirects.js).
-    if (!journey?.packagingSubmissionId) {
-      return h.redirect(REPORT_PACKAGING_DATA_PATH)
-    }
-
-    const ownReference = request.query.upload
-    const ownUpload = ownReference && journey.uploads?.[ownReference]
-    const uploadPath = periodPath(
-      REPORT_PACKAGING_DATA_UPLOAD_PATH,
-      journey.dataCollectionPeriod
-    )
     const backend = createBackendApiService(WASTE_SUBMIT_REG_PACKAGING_API)
     const user = producerUser(request)
 
+    // A redirect is given this service's own path: the forwarded prefix is added for every
+    // redirect in one place (plugins/forwarded-prefix-redirects.js).
+
     // Someone else's file: wait for it, then go back to the upload page with nothing to say.
-    if (!ownUpload) {
-      const { nextStep } = await backend.packagingSubmission(
+    if (!fileId || !ownReference) {
+      const { nextStep, submissionPeriod } = await backend.packagingSubmission(
         user,
-        journey.packagingSubmissionId
+        packagingSubmissionId
       )
 
       return nextStep === 'AwaitFileCheck'
         ? checkingFileView(request, h)
-        : h.redirect(uploadPath)
+        : h.redirect(await uploadPathFor(submissionPeriod))
     }
 
-    const uploadAgain = (reason) => {
+    const uploadAgain = async (reason, submissionPeriod) => {
+      const uploadPath = await uploadPathFor(submissionPeriod)
       request.yar.flash(UPLOAD_ERROR_FLASH, reason)
 
       return h.redirect(uploadPath)
     }
 
+    // Where the backend says to go, for a file it has been told was sent or has a result for.
+    const afterFileSent = (submission) => {
+      if (submission.nextStep === 'AwaitFileCheck') {
+        return checkingFileView(request, h)
+      }
+
+      const errorCode = whyUploadAgain(submission, ownReference)
+
+      return errorCode
+        ? uploadAgain(errorCode, submission.submissionPeriod)
+        : h.redirect(checkYourAnswersPath(packagingSubmissionId))
+    }
+
+    // What the session that showed the upload form remembers of this upload. A session started
+    // since (the user signed in again) remembers nothing of it.
+    const journey = request.yar.get(JOURNEY_SESSION_KEY)
+    const remembered = journey?.uploads?.[ownReference]
+
+    if (!remembered) {
+      const submission = await backend.packagingSubmission(
+        user,
+        packagingSubmissionId
+      )
+
+      // The backend has nothing for this upload, and this page can't say a file was sent for it.
+      if (submission.cycle?.latestFile?.id !== fileId) {
+        request.yar.flash(ABANDONED_UPLOAD_FLASH, fileId)
+
+        return uploadAgain(NO_FILE_SELECTED, submission.submissionPeriod)
+      }
+
+      return afterFileSent(submission)
+    }
+
+    // The address is the one the upload page gave the uploader for this upload, or it is not a page
+    // that exists. Otherwise the uploader would be asked about one upload, and the backend told
+    // that the file of another had been sent.
+    if (
+      remembered.fileId !== fileId ||
+      remembered.packagingSubmissionId !== packagingSubmissionId
+    ) {
+      throw Boom.notFound("The address does not match this session's upload")
+    }
+
     // Asked before the backend is told a file was sent, because none was.
     if (
-      await createCdpUploaderService().wasSentWithoutAFile(ownUpload.uploadId)
+      await createCdpUploaderService().wasSentWithoutAFile(remembered.uploadId)
     ) {
-      return uploadAgain(NO_FILE_SELECTED)
+      // The backend isn't told a file was sent. It is only asked which period the submission is for.
+      const { submissionPeriod } = await backend.packagingSubmission(
+        user,
+        packagingSubmissionId
+      )
+
+      return uploadAgain(NO_FILE_SELECTED, submissionPeriod)
     }
 
     const submission = await backend.recordPackagingFileSent(
       user,
-      journey.packagingSubmissionId,
-      ownUpload.fileId
+      packagingSubmissionId,
+      fileId
     )
 
-    if (!ownUpload.sent) {
+    if (!remembered.sent) {
       request.yar.set(JOURNEY_SESSION_KEY, {
         ...journey,
         uploads: {
           ...journey.uploads,
-          [ownReference]: { ...ownUpload, sent: true }
+          [ownReference]: { ...remembered, sent: true }
         }
       })
     }
 
-    if (submission.nextStep === 'AwaitFileCheck') {
-      return checkingFileView(request, h)
-    }
-
-    const errorCode = whyUploadAgain(submission, ownReference)
-
-    return errorCode
-      ? uploadAgain(errorCode)
-      : h.redirect(REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH)
+    return afterFileSent(submission)
   }
 }
 
@@ -487,30 +602,29 @@ function dateAndTimeText(locale, isoDateTime) {
 }
 
 /**
- * "Check your upload": what was uploaded, for the user to check before they submit it. Without an
- * upload in this session, or with one that isn't ready to submit, it sends the user back to choose
- * a period.
+ * "Check your upload": what was uploaded, for the user to check before they submit it. Its address
+ * names the submission, and the backend says which period that is for. A submission that isn't
+ * ready to submit sends the user back to choose a period.
  *
  * Submitting is not built yet: the confirmation and the button are shown, and do nothing. Who
  * uploaded the file isn't shown, as the user's name isn't known until the accounts API is called.
  */
 export const reportPackagingDataCheckYourAnswersController = {
   async handler(request, h) {
-    const journey = request.yar.get(JOURNEY_SESSION_KEY)
-
-    if (!journey?.packagingSubmissionId) {
-      return h.redirect(REPORT_PACKAGING_DATA_PATH)
-    }
+    const { submission: packagingSubmissionId } = request.query
 
     const backend = createBackendApiService(WASTE_SUBMIT_REG_PACKAGING_API)
-    const { nextStep, cycle } = await backend.packagingSubmission(
-      producerUser(request),
-      journey.packagingSubmissionId
-    )
+    const { nextStep, cycle, submissionPeriod } =
+      await backend.packagingSubmission(
+        producerUser(request),
+        packagingSubmissionId
+      )
 
     if (nextStep !== 'SubmitToRegulator') {
       return h.redirect(REPORT_PACKAGING_DATA_PATH)
     }
+
+    const period = await dataPeriodOf(submissionPeriod)
 
     const locale = getLocale(request)
     const t = pageI18n(locale, 'reportPackagingData.checkYourAnswers')
@@ -524,10 +638,7 @@ export const reportPackagingDataCheckYourAnswersController = {
         {
           key: { text: t('reportPeriod') },
           value: {
-            text: translate(
-              locale,
-              dataPeriodTextKey(journey.dataCollectionPeriod)
-            )
+            text: translate(locale, dataPeriodTextKey(period))
           }
         },
         { key: { text: t('uploadedFile') }, value: { text: file.fileName } },

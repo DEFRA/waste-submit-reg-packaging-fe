@@ -30,6 +30,15 @@ const forAnOpenDataPeriod = {
 }
 
 /**
+ * A page about one packaging submission, named by `?submission=`. A missing or malformed one is
+ * "Page not found". The backend checks the user acts for the submission's organisation, and says
+ * which period it is for.
+ */
+const forASubmission = {
+  submission: Joi.string().guid().required()
+}
+
+/**
  * The submit packaging data journey: choosing the data collection period to report for, the
  * journey's start page, uploading the packaging data file, waiting while it is checked, then
  * checking the upload.
@@ -60,15 +69,23 @@ export const reportPackagingData = {
         {
           method: 'GET',
           path: REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
-          // `?upload=` is the reference the upload page made for the upload this page waits for.
+          // `?file=` and `?upload=` name the upload this page waits for: the backend's file, and
+          // the reference the upload page made. Without them it waits for somebody else's file.
           options: {
-            validate: { query: pageQuery({ upload: Joi.string().guid() }) }
+            validate: {
+              query: pageQuery({
+                ...forASubmission,
+                file: Joi.string().guid(),
+                upload: Joi.string().guid()
+              })
+            }
           },
           ...reportPackagingDataCheckingFileController
         },
         {
           method: 'GET',
           path: REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
+          options: { validate: { query: pageQuery(forASubmission) } },
           ...reportPackagingDataCheckYourAnswersController
         }
       ])

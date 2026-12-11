@@ -201,21 +201,36 @@ uploader scans the file and puts a clean one in an S3 bucket.
    goes where it says. While the answer is to wait, the page reloads itself with a meta refresh, not JavaScript, and
    asks the same way again. The file is named so that an old "checking" page opened again can't mark an upload
    started since as sent.
+
+   The page's address names what it is about: `?submission=`, `?file=` and `?upload=`. "Check your upload" is the
+   same, with `?submission=` alone. The backend checks the user acts for the submission's organisation, whatever
+   the address says, and says which period the submission is for.
+
 3. **A rejected file sends the user back to the upload page** with our own text for the uploader's error code
    (`reportPackagingData.upload.errors` in the locale files). The uploader's text is never shown.
 4. **A form sent with no file is found by asking the uploader**, which tells the backend nothing in that case.
+   Asking needs the uploader's `uploadId`, which only the session that showed the form has.
 5. **Each showing of the upload page has its own reference** (`?upload=` on the "checking" page's address, and
    `metadata.uploadReference` to the uploader, which sends it on to the backend with the file's result). Two uploads
    can be under way for one submission, in two tabs or by two users of an organisation, and the backend keeps the
    first to finish. A "checking" page whose reference is not the one the backend kept sends the user back to the
-   upload page, told the file could not be uploaded. The session remembers each upload it started by its reference
-   (the backend's `fileId` and the uploader's `uploadId`), so the page asks about exactly the upload in its address.
-6. **One upload at a time.** From when the backend is told a file was sent until its result comes, the backend
+   upload page, told the file could not be uploaded. The session remembers each upload it started by its
+   reference, but only for what an address can't carry: the uploader's `uploadId`, and whether this session sent
+   the file.
+6. **A user whose session ended before they sent the form chooses their file again.** The uploader takes the form
+   whether or not the user is still signed in, and sends the browser to the "checking" page, which sends it to sign
+   in. The session they come back in knows nothing of the upload, so the page can't ask the uploader whether the form
+   held a file, and doesn't tell the backend one was sent. It asks the backend what it has:
+   - If that upload's file is the submission's latest file (it was recorded as sent before the session ended, or the
+     uploader has already reported it), the page carries on.
+   - Otherwise the user goes straight back to the upload page, told to select a file. The upload page then starts the
+     next upload with `abandonedFileId`, so the backend ignores anything the uploader still reports for the old one.
+7. **One upload at a time.** From when the backend is told a file was sent until its result comes, the backend
    starts no other upload for the submission (409 `packaging.upload_in_progress`). The upload page then has no form
    to show and sends the user to the "checking" page, in any tab and for any user of the organisation. Unless this
-   session sent that file, the page has no `?upload=`: it only reads the submission, and when the wait is over it
+   session sent that file, the page has no `?file=` or `?upload=`: it only reads the submission, and when the wait is over it
    goes back to the upload page with no message, because the result of someone else's file isn't this user's.
-7. **The backend keeps the time limit, not this service.** If the uploader hasn't reported a file's result 4 minutes
+8. **The backend keeps the time limit, not this service.** If the uploader hasn't reported a file's result 4 minutes
    after it was sent (the backend's `Packaging:UploadTimeoutSeconds`), the backend marks the file `Failed` and
    ignores a result that comes later. The "checking" page then sends the user back to the upload page, told the
    file could not be uploaded.
@@ -230,6 +245,10 @@ The backend client needs the `write` scope as well as `read`, to start an upload
 
 In CDP the uploader gives a path on this service's own host (`/upload-and-scan/...`), which the platform routes to it.
 Locally it is on another port, so the content security policy lets a form post there outside production.
+
+The policy's `form-action` also names Azure AD B2C. If the session has ended by the time the user selects Upload, the
+uploader still takes the file and sends the browser back here, and this service sends it on to sign in. Chrome
+applies `form-action` to every redirect that follows a form, so it would block that sign-in otherwise.
 
 ### Running the upload locally
 

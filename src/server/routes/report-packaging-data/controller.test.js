@@ -5,7 +5,6 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { config } from '#/config/config.js'
 import {
   CHECKING_FILE_REFRESH_SECONDS,
-  JOURNEY_SESSION_KEY,
   PACKAGING_FILE_MAX_BYTES,
   PACKAGING_FILE_MIME_TYPES,
   reportPackagingDataStartController
@@ -27,22 +26,30 @@ const submissionUrl = `${apiUrl}/packaging/submissions/${SUBMISSION_ID}`
 const fileSentUrl = `${submissionUrl}/file-sent`
 const UPLOAD_URL = `${uploaderUrl}/upload-and-scan/upload-1`
 
+/** The pages about that submission, as their addresses name it. The backend says which period it is for. */
+const SUBMISSION_QUERY = `submission=${SUBMISSION_ID}`
+
 /** The signed-in user in tests (test-helpers/auth-helper.js). */
 const USER_ID = '00000000-0000-4000-8000-000000000001'
 
-/** A packaging submission, as the backend returns it while or after a file is uploaded. */
-function submission({ nextStep = 'AwaitFileCheck', latestFile } = {}) {
+/**
+ * A packaging submission, as the backend returns it while or after a file is uploaded. `latestFile`
+ * is the upload a file was last sent for: null when none has been.
+ */
+function submission({
+  nextStep = 'AwaitFileCheck',
+  latestFile = { id: FILE_ID, status: 'Uploading', rejectionCode: null },
+  submissionPeriod = 'A name'
+} = {}) {
   return {
     id: SUBMISSION_ID,
+    // The name of the tile the submission is for: tile() gives the same one.
+    submissionPeriod,
     status: 'InProgress',
     nextStep,
     cycle: {
       cycleNumber: 1,
-      latestFile: latestFile ?? {
-        id: FILE_ID,
-        status: 'Uploading',
-        rejectionCode: null
-      }
+      latestFile
     }
   }
 }
@@ -605,7 +612,10 @@ describe('#reportPackagingDataStartController', () => {
 })
 
 describe('#reportPackagingDataStartController session', () => {
-  function showStartPage(session, query) {
+  // The period is in the address of every page of the journey, so the session needn't hold it.
+  test('Should keep nothing in the session', () => {
+    const query = { period: '2026-H1' }
+    const session = {}
     const request = {
       query,
       // The route's checks have passed, and hand the handler the period.
@@ -629,47 +639,8 @@ describe('#reportPackagingDataStartController session', () => {
     }
 
     reportPackagingDataStartController.handler(request, { view: () => null })
-  }
 
-  test("Should keep the journey's other answers when the period is unchanged", () => {
-    const session = {
-      [JOURNEY_SESSION_KEY]: {
-        dataCollectionPeriod: '2026-H1',
-        confirmed: true
-      }
-    }
-
-    showStartPage(session, { period: '2026-H1', lang: 'cy' })
-
-    expect(session[JOURNEY_SESSION_KEY]).toEqual({
-      dataCollectionPeriod: '2026-H1',
-      confirmed: true
-    })
-  })
-
-  test('Should start the journey afresh for a different period', () => {
-    const session = {
-      [JOURNEY_SESSION_KEY]: {
-        dataCollectionPeriod: '2025-H2',
-        confirmed: true
-      }
-    }
-
-    showStartPage(session, { period: '2026-H1' })
-
-    expect(session[JOURNEY_SESSION_KEY]).toEqual({
-      dataCollectionPeriod: '2026-H1'
-    })
-  })
-
-  test('Should start the journey when there is none yet', () => {
-    const session = {}
-
-    showStartPage(session, { period: '2026-H1' })
-
-    expect(session[JOURNEY_SESSION_KEY]).toEqual({
-      dataCollectionPeriod: '2026-H1'
-    })
+    expect(session).toEqual({})
   })
 })
 
@@ -785,11 +756,12 @@ describe('#reportPackagingDataUploadController', () => {
     expect(options.method).toBe('POST')
     const body = JSON.parse(options.body)
     // Its own reference for this upload: sent back to the backend with the result, and in the
-    // address of the "checking" page, so that page knows which upload it is waiting for.
+    // address of the "checking" page, so that page knows which upload it is waiting for. The
+    // address also names the submission and the file, so the page needs no session.
     const { uploadReference } = body.metadata
     expect(uploadReference).toMatch(/^[0-9a-f-]{36}$/)
     expect(body).toEqual({
-      redirect: `/report-packaging-data/checking-packaging-data-file?upload=${uploadReference}`,
+      redirect: `/report-packaging-data/checking-packaging-data-file?${SUBMISSION_QUERY}&file=${FILE_ID}&upload=${uploadReference}`,
       callback: `${apiUrl}${CALLBACK_PATH}`,
       metadata: { uploadReference },
       s3Bucket: config.get('cdpUploader.bucket'),
@@ -827,8 +799,10 @@ describe('#reportPackagingDataUploadController', () => {
     expect($('.govuk-back-link').attr('href')).toBe(
       '/submit-packaging/report-packaging-data/start?period=2026-H1'
     )
-    expect(JSON.parse(callsTo(initiateUrl)[0][1].body).redirect).toMatch(
-      /^\/submit-packaging\/report-packaging-data\/checking-packaging-data-file\?upload=[0-9a-f-]{36}$/
+    expect(
+      JSON.parse(callsTo(initiateUrl)[0][1].body).redirect.split('?')[0]
+    ).toBe(
+      '/submit-packaging/report-packaging-data/checking-packaging-data-file'
     )
   })
 
@@ -905,7 +879,7 @@ describe('#reportPackagingDataUploadController', () => {
 
     expect(response.statusCode).toBe(302)
     expect(response.headers.location).toBe(
-      '/report-packaging-data/checking-packaging-data-file'
+      `/report-packaging-data/checking-packaging-data-file?${SUBMISSION_QUERY}`
     )
     expect(callsTo(initiateUrl)).toHaveLength(0)
 
@@ -921,9 +895,9 @@ describe('#reportPackagingDataUploadController', () => {
     // Back from the "checking" page while it waits: the result that comes is theirs to be told.
     const headers = await signIn(server)
     await getPage(uploadPage, headers)
-    const ownReference = JSON.parse(callsTo(initiateUrl).at(-1)[1].body)
-      .metadata.uploadReference
-    const ownCheckingPage = `/report-packaging-data/checking-packaging-data-file?upload=${ownReference}`
+    const ownCheckingPage = JSON.parse(
+      callsTo(initiateUrl).at(-1)[1].body
+    ).redirect
     await getPage(ownCheckingPage, headers)
     const answering = fetchMock.getMockImplementation()
     fetchMock.mockImplementation(async (url, options) =>
@@ -963,6 +937,9 @@ describe('#reportPackagingDataCheckingFileController', () => {
   const uploadPage =
     '/report-packaging-data/packaging-report-upload?period=2026-H1'
   const checkingPage = '/report-packaging-data/checking-packaging-data-file'
+  /** The checking page as the upload page sends a user to it while somebody else's file is checked. */
+  const othersCheckingPage = `${checkingPage}?${SUBMISSION_QUERY}`
+  const checkYourAnswers = `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}`
   const OTHER_UPLOAD = '11111111-2222-4333-8444-555555555555'
   let server
 
@@ -997,7 +974,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
   /** The checking page as the uploader sends the browser to it, for the upload last started. */
   function ownCheckingPage() {
-    return `${checkingPage}?upload=${lastUploadReference()}`
+    return JSON.parse(callsTo(initiateUrl).at(-1)[1].body).redirect
   }
 
   function rejectedWith(rejectionCode) {
@@ -1095,9 +1072,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
       const response = await getPage(ownCheckingPage(), headers)
 
       expect(response.statusCode).toBe(302)
-      expect(response.headers.location).toBe(
-        '/report-packaging-data/check-your-answers'
-      )
+      expect(response.headers.location).toBe(checkYourAnswers)
     }
   )
 
@@ -1262,20 +1237,18 @@ describe('#reportPackagingDataCheckingFileController', () => {
       const own = lastUploadReference()
       backendReturns([tile()], kept(own))
 
-      const response = await getPage(`${checkingPage}?upload=${own}`, headers)
+      const response = await getPage(ownCheckingPage(), headers)
 
       expect(response.statusCode).toBe(302)
-      expect(response.headers.location).toBe(
-        '/report-packaging-data/check-your-answers'
-      )
+      expect(response.headers.location).toBe(checkYourAnswers)
     })
 
     test("Should send the user back to upload again when the file kept is another upload's", async () => {
       const headers = await userWhoStartedAnUpload()
-      const own = lastUploadReference()
+      const page = ownCheckingPage()
       backendReturns([tile()], kept(OTHER_UPLOAD))
 
-      const response = await getPage(`${checkingPage}?upload=${own}`, headers)
+      const response = await getPage(page, headers)
 
       expect(response.statusCode).toBe(302)
       expect(response.headers.location).toBe(uploadPage)
@@ -1288,10 +1261,10 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
     test("Should not show another upload's rejection as this one's", async () => {
       const headers = await userWhoStartedAnUpload()
-      const own = lastUploadReference()
+      const page = ownCheckingPage()
       backendReturns([tile()], kept(OTHER_UPLOAD, 'UploadFile'))
 
-      await getPage(`${checkingPage}?upload=${own}`, headers)
+      await getPage(page, headers)
 
       const { $ } = await getPage(uploadPage, headers)
       expect($('.govuk-error-summary__list a').text().trim()).toBe(
@@ -1306,27 +1279,185 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
       const response = await getPage(page, headers)
 
-      expect(response.headers.location).toBe(
-        '/report-packaging-data/check-your-answers'
-      )
-    })
-
-    test('Should show page not found for a reference that is not one', async () => {
-      const { statusCode } = await getPage(
-        `${checkingPage}?upload=not-a-reference`,
-        await userWhoStartedAnUpload()
-      )
-
-      expect(statusCode).toBe(statusCodes.notFound)
+      expect(response.headers.location).toBe(checkYourAnswers)
     })
   })
 
+  describe("when the address names this session's upload with another submission or file", () => {
+    // The uploader would be asked about this session's upload, and the backend told that another
+    // upload's file had been sent.
+    const ANOTHER_ID = '019ae6a0-0000-7000-8000-00000000000a'
+
+    test.each([
+      ['another file', (page) => page.replace(FILE_ID, ANOTHER_ID)],
+      ['another submission', (page) => page.replace(SUBMISSION_ID, ANOTHER_ID)]
+    ])(
+      'Should show page not found for %s, without asking the uploader or telling the backend',
+      async (_, changed) => {
+        const headers = await userWhoStartedAnUpload()
+        const page = changed(ownCheckingPage())
+        fetchMock.mockClear()
+
+        const { statusCode } = await getPage(page, headers)
+
+        expect(statusCode).toBe(statusCodes.notFound)
+        expect(fetchMock).not.toHaveBeenCalled()
+      }
+    )
+  })
+
+  describe('when the session ended before the form was sent, and the user has signed in again', () => {
+    // The uploader takes the form whether or not the session is still there. The user is sent to
+    // sign in, and comes back to the address the uploader gave, in a session that knows nothing of
+    // the upload: not the uploader's id for it, so the page can't ask whether the form held a file.
+    async function userWhoSignedInAgain() {
+      await userWhoStartedAnUpload()
+
+      return signIn(server)
+    }
+
+    /** What the backend has when it was never told a file was sent for the upload. */
+    const NOT_SENT = [
+      [
+        'has no file for the submission',
+        submission({ nextStep: 'UploadFile', latestFile: null })
+      ],
+      [
+        'still has an earlier file as the latest',
+        submission({
+          nextStep: 'SubmitToRegulator',
+          latestFile: {
+            id: '019ae6a0-0000-7000-8000-000000000009',
+            status: 'Valid',
+            rejectionCode: null
+          }
+        })
+      ]
+    ]
+
+    test.each(NOT_SENT)(
+      'Should send the user straight back to choose a file when the backend %s',
+      async (_, packagingSubmission) => {
+        const headers = await userWhoSignedInAgain()
+        const page = ownCheckingPage()
+        backendReturns([tile()], { packagingSubmission })
+
+        const response = await getPage(page, headers)
+
+        expect(response.statusCode).toBe(302)
+        expect(response.headers.location).toBe(uploadPage)
+
+        const { $ } = await getPage(uploadPage, headers)
+        expect($('.govuk-error-summary__title').text().trim()).toBe(
+          'There is a problem'
+        )
+        expect($('.govuk-error-summary__list a').text().trim()).toBe(
+          'Select a CSV file'
+        )
+      }
+    )
+
+    test('Should not tell the backend a file was sent, nor ask the uploader, as it cannot know', async () => {
+      const headers = await userWhoSignedInAgain()
+      const page = ownCheckingPage()
+      backendReturns([tile()], { packagingSubmission: NOT_SENT[0][1] })
+      fetchMock.mockClear()
+
+      await getPage(page, headers)
+
+      expect(callsTo(submissionUrl)).toHaveLength(1)
+      expect(callsTo(fileSentUrl)).toHaveLength(0)
+      expect(callsTo(uploadStatusUrl)).toHaveLength(0)
+    })
+
+    test('Should tell the backend the upload is abandoned when the upload page starts the next one, and only then', async () => {
+      // If a file did go to the uploader, it still reports it. The backend must not take that for
+      // the result of the upload started now.
+      const headers = await userWhoSignedInAgain()
+      const page = ownCheckingPage()
+      backendReturns([tile()], { packagingSubmission: NOT_SENT[0][1] })
+      await getPage(page, headers)
+      fetchMock.mockClear()
+
+      await getPage(uploadPage, headers)
+      await getPage(uploadPage, headers)
+
+      const started = callsTo(startUploadUrl).map(([, options]) =>
+        JSON.parse(options.body)
+      )
+      expect(started[0]).toMatchObject({ abandonedFileId: FILE_ID })
+      expect(started[1]).not.toHaveProperty('abandonedFileId')
+    })
+
+    test('Should carry on waiting when the backend already has the file as sent', async () => {
+      // The session ended while the user was on this page, after it had said the file was sent.
+      const headers = await userWhoSignedInAgain()
+      const page = ownCheckingPage()
+      fetchMock.mockClear()
+
+      const { statusCode, $ } = await getPage(page, headers)
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+      expect(callsTo(fileSentUrl)).toHaveLength(0)
+    })
+
+    test('Should go on to check your upload when the uploader has already reported the file', async () => {
+      const headers = await userWhoSignedInAgain()
+      const page = ownCheckingPage()
+      backendReturns([tile()], kept(lastUploadReference()))
+
+      const response = await getPage(page, headers)
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(checkYourAnswers)
+    })
+
+    test('Should send the user back to upload again, told why, when the uploader has already rejected the file', async () => {
+      const headers = await userWhoSignedInAgain()
+      const page = ownCheckingPage()
+      backendReturns([tile()], rejectedWith('FILE_VIRUS'))
+
+      const response = await getPage(page, headers)
+
+      expect(response.headers.location).toBe(uploadPage)
+      const { $ } = await getPage(uploadPage, headers)
+      expect($('.govuk-error-summary__list a').text().trim()).toBe(
+        'The selected file contains a virus'
+      )
+      expect(
+        JSON.parse(callsTo(startUploadUrl).at(-1)[1].body)
+      ).not.toHaveProperty('abandonedFileId')
+    })
+  })
+
+  test.each([
+    ['no submission', checkingPage],
+    ['a submission that is not an id', `${checkingPage}?submission=not-an-id`],
+    [
+      'a file that is not an id',
+      `${othersCheckingPage}&file=not-an-id&upload=${OTHER_UPLOAD}`
+    ],
+    [
+      'a reference that is not one',
+      `${othersCheckingPage}&file=${FILE_ID}&upload=not-a-reference`
+    ]
+  ])(
+    'Should show page not found for %s, without asking the backend',
+    async (_, page) => {
+      const { statusCode } = await getPage(page, await signIn(server))
+
+      expect(statusCode).toBe(statusCodes.notFound)
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
+
   describe("when it is waiting for a file this session didn't send", () => {
     test.each([
-      ['has no upload in its address', checkingPage],
+      ['has no upload in its address', othersCheckingPage],
       [
-        'names an upload this session did not start',
-        `${checkingPage}?upload=${OTHER_UPLOAD}`
+        'names an upload but not its file',
+        `${othersCheckingPage}&upload=${OTHER_UPLOAD}`
       ]
     ])(
       'Should only read the submission, and wait, when it %s',
@@ -1359,7 +1490,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
         const headers = await userWhoStartedAnUpload()
         backendReturns([tile()], result)
 
-        const response = await getPage(checkingPage, headers)
+        const response = await getPage(othersCheckingPage, headers)
 
         expect(response.statusCode).toBe(302)
         expect(response.headers.location).toBe(uploadPage)
@@ -1368,6 +1499,37 @@ describe('#reportPackagingDataCheckingFileController', () => {
         expect($('.govuk-error-summary')).toHaveLength(0)
       }
     )
+  })
+
+  test('Should ask the backend which period the submission is for only when sending the user back to upload', async () => {
+    const headers = await userWhoStartedAnUpload()
+    const page = ownCheckingPage()
+    fetchMock.mockClear()
+
+    // Waiting: it reloads every few seconds, and asks only about the file.
+    await getPage(page, headers)
+    expect(callsTo(tilesUrl)).toHaveLength(0)
+
+    backendReturns([tile()], rejectedWith('FILE_VIRUS'))
+    const response = await getPage(page, headers)
+
+    expect(response.headers.location).toBe(uploadPage)
+    expect(callsTo(tilesUrl)).toHaveLength(1)
+  })
+
+  test("Should show page not found, when sending the user back to upload, if the submission's period is not one the backend offers", async () => {
+    const headers = await userWhoStartedAnUpload()
+    const page = ownCheckingPage()
+    backendReturns([tile()], {
+      packagingSubmission: {
+        ...rejectedWith('FILE_VIRUS').packagingSubmission,
+        submissionPeriod: 'Another period'
+      }
+    })
+
+    const { statusCode } = await getPage(page, headers)
+
+    expect(statusCode).toBe(statusCodes.notFound)
   })
 
   test('Should show why a file was rejected only once', async () => {
@@ -1395,16 +1557,8 @@ describe('#reportPackagingDataCheckingFileController', () => {
     })
 
     expect(response.headers.location).toBe(
-      '/submit-packaging/report-packaging-data/check-your-answers'
+      `/submit-packaging${checkYourAnswers}`
     )
-  })
-
-  test('Should send the user to choose a period when they have not started an upload', async () => {
-    const response = await getPage(checkingPage, await signIn(server))
-
-    expect(response.statusCode).toBe(302)
-    expect(response.headers.location).toBe('/report-packaging-data')
-    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   test('Should show the service problem page when the backend cannot be reached', async () => {
@@ -1419,7 +1573,8 @@ describe('#reportPackagingDataCheckingFileController', () => {
 })
 
 describe('#reportPackagingDataCheckYourAnswersController', () => {
-  const checkYourAnswers = '/report-packaging-data/check-your-answers'
+  const checkYourAnswersPath = '/report-packaging-data/check-your-answers'
+  const checkYourAnswers = `${checkYourAnswersPath}?${SUBMISSION_QUERY}`
   let server
 
   beforeAll(async () => {
@@ -1448,17 +1603,14 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
       }
     })
 
-  /** Signs a user in and shows them the upload page, which starts an upload in their session. */
-  async function userWithAnUpload(packagingSubmission, extraHeaders = {}) {
+  /**
+   * Signs a user in, with the backend holding that submission. The page's address names the
+   * submission, so the session needs nothing but the sign-in.
+   */
+  async function userWithAnUpload(packagingSubmission) {
     backendReturns([tile()], { packagingSubmission })
-    const headers = { ...(await signIn(server)), ...extraHeaders }
-    await server.inject({
-      method: 'GET',
-      url: '/report-packaging-data/packaging-report-upload?period=2026-H1',
-      headers
-    })
 
-    return headers
+    return signIn(server)
   }
 
   /** The summary list as `{ key: value }`. */
@@ -1554,7 +1706,7 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
 
     const { result } = await server.inject({
       method: 'GET',
-      url: `${checkYourAnswers}?lang=cy`,
+      url: `${checkYourAnswers}&lang=cy`,
       headers
     })
 
@@ -1578,14 +1730,101 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     }
   )
 
-  test('Should send the user to choose a period when they have not started an upload', async () => {
-    const { statusCode, headers } = await server.inject({
+  test('Should ask the backend for the submission in the address, for the signed-in user', async () => {
+    const headers = await userWithAnUpload(readyToSubmit())
+
+    await server.inject({ method: 'GET', url: checkYourAnswers, headers })
+
+    const calls = callsTo(submissionUrl)
+    expect(calls).toHaveLength(1)
+    expect(calls[0][1].headers).toMatchObject({
+      'X-User-Id': USER_ID,
+      'X-User-Type': 'Producer',
+      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+    })
+  })
+
+  test.each([
+    ['no submission', checkYourAnswersPath],
+    [
+      'a submission that is not an id',
+      `${checkYourAnswersPath}?submission=not-an-id`
+    ]
+  ])(
+    'Should show page not found for %s, without asking the backend',
+    async (_, url) => {
+      const { statusCode } = await server.inject({
+        method: 'GET',
+        url,
+        headers: await signIn(server)
+      })
+
+      expect(statusCode).toBe(statusCodes.notFound)
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
+
+  test("Should take the period from the submission, by the backend's tiles", async () => {
+    // The first tile is another period's: the submission's is found by its name.
+    backendReturns(
+      [tile({ code: '2025-H2', name: 'Another period' }), tile()],
+      { packagingSubmission: readyToSubmit() }
+    )
+
+    const { result } = await server.inject({
       method: 'GET',
       url: checkYourAnswers,
       headers: await signIn(server)
     })
 
-    expect(statusCode).toBe(302)
-    expect(headers.location).toBe('/report-packaging-data')
+    expect(summaryOf(result)['Report period']).toBe('January to June 2026 (H1)')
+    expect(callsTo(tilesUrl)).toHaveLength(1)
+  })
+
+  test.each([
+    ['is not one the backend offers', [tile({ name: 'Another period' })]],
+    [
+      'has more than one data period',
+      [
+        {
+          ...tile(),
+          dataPeriods: [
+            ...tile().dataPeriods,
+            ...tile({ code: '2026-H2' }).dataPeriods
+          ]
+        }
+      ]
+    ],
+    [
+      'has a data period the locale files have no text for',
+      [tile({ code: '2099-H1' })]
+    ]
+  ])(
+    "Should show page not found when the submission's period %s",
+    async (_, tiles) => {
+      backendReturns(tiles, { packagingSubmission: readyToSubmit() })
+
+      const { statusCode, result } = await server.inject({
+        method: 'GET',
+        url: checkYourAnswers,
+        headers: await signIn(server)
+      })
+
+      expect(statusCode).toBe(statusCodes.notFound)
+      expect(result).not.toContain('packaging-data.csv')
+    }
+  )
+
+  test('Should still show an upload whose period has since closed', async () => {
+    const packagingSubmission = readyToSubmit()
+    backendReturns([tile({ isOpen: false })], { packagingSubmission })
+
+    const { statusCode } = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers: await signIn(server)
+    })
+
+    expect(statusCode).toBe(statusCodes.ok)
   })
 })
