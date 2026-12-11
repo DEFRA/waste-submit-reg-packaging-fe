@@ -48,7 +48,15 @@
     },
     "checkYourAnswers": {
       "pageTitle": "Check your upload",
-      "heading": "Check your upload"
+      "heading": "Check your upload",
+      "reportPeriod": "Report period",
+      "uploadedFile": "Uploaded file",
+      "warnings": "Warnings",
+      "uploadedAt": "Date and time uploaded",
+      "enforcementWarning": "Your organisation may face enforcement action if the data you submit is inaccurate.",
+      "warningFallback": "Warning",
+      "confirmAccurate": "I confirm that the data I am submitting is accurate to the best of my knowledge.",
+      "submit": "Submit packaging data"
     }
   }
 }
