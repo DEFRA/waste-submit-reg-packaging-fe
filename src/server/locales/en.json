@@ -3,6 +3,15 @@
     "periods": {
       "2026-H1": "January to June 2026 (H1)"
     },
+    "statuses": {
+      "notStarted": "Not started",
+      "inProgress": "In progress",
+      "submitted": "Submitted",
+      "accepted": "Accepted by regulator",
+      "rejected": "Rejected by regulator"
+    },
+    "reportNow": "Report now",
+    "viewSubmission": "View submission",
     "start": {
       "pageTitle": "Report packaging data",
       "heading": "Report packaging data",
@@ -56,7 +65,20 @@
       "enforcementWarning": "Your organisation may face enforcement action if the data you submit is inaccurate.",
       "warningFallback": "Warning",
       "confirmAccurate": "I confirm that the data I am submitting is accurate to the best of my knowledge.",
-      "submit": "Submit packaging data"
+      "submit": "Submit packaging data",
+      "errorPrefix": "Error:",
+      "errorSummaryTitle": "There is a problem",
+      "errors": {
+        "notConfirmed": "Confirm that the data you are submitting is accurate"
+      }
+    },
+    "submitted": {
+      "pageTitle": "Packaging report submitted",
+      "whatHappensNext": "What happens next",
+      "sentToRegulator": "We've sent your report to the regulator for approval. They will contact you if they need more information.",
+      "viewStatus": "You can view the status of your packaging report from the Report packaging data home page.",
+      "mustApprove": "The regulator needs to approve your report before you can manage your obligations or view your waste disposal fees.",
+      "returnHome": "Return to Report packaging data"
     }
   }
 }
