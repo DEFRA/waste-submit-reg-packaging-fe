@@ -100,7 +100,7 @@ export const v101CheckingPackagingDataFileController = getHandler(
     const autoRedirect = request.query.redirect !== 'off'
     return {
       pageTitle: 'Checking packaging data file',
-      heading: 'Checking packaging data file',
+      headingMode: 'none',
       showBackLink: false,
       autoRedirect,
       nextHref: v101Path(request, request.query.next || 'summary-of-uploads')
