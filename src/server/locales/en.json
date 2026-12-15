@@ -28,13 +28,20 @@
       "fileMustBeIn": "Your file must be in",
       "csvFormat": "CSV (comma-separated values) format (opens in a new tab)",
       "chooseFile": "Choose packaging data file",
+      "dropZone": {
+        "chooseFileButton": "Choose file",
+        "noFileChosen": "No file chosen",
+        "dropInstruction": "or drop file",
+        "enteredDropZone": "Entered drop zone",
+        "leftDropZone": "Left drop zone"
+      },
       "upload": "Upload",
       "errorSummaryTitle": "There is a problem",
       "errors": {
         "NO_FILE_SELECTED": "Select a CSV file",
         "FILE_VIRUS": "The selected file contains a virus",
         "FILE_EMPTY": "The selected file is empty",
-        "FILE_TOO_LARGE": "The selected file must be smaller than 256MB",
+        "FILE_TOO_LARGE": "The selected file must be smaller than 100MB",
         "FILE_INVALID_TYPE": "The selected file must be a CSV",
         "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again"
       }

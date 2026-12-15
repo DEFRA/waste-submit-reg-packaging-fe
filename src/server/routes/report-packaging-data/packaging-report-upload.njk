@@ -6,6 +6,9 @@
 {#
   The form posts the file straight to the CDP uploader (formAction), not to this service. The file
   input must be named "file": that is the name the backend looks for in the uploader's report.
+
+  With JavaScript the file input becomes a "Choose file" button and a place to drop a file
+  (`javascript: true`, and FileUpload in application.js). Without it, it is the browser's own input.
 #}
 {% block formContent %}
   {% if errorMessage %}
@@ -35,6 +38,12 @@
       text: chooseFile
     },
     errorMessage: { text: errorMessage } if errorMessage,
+    javascript: true,
+    chooseFilesButtonText: dropZone.chooseFileButton,
+    noFileChosenText: dropZone.noFileChosen,
+    dropInstructionText: dropZone.dropInstruction,
+    enteredDropZoneText: dropZone.enteredDropZone,
+    leftDropZoneText: dropZone.leftDropZone,
     attributes: {
       accept: ".csv"
     }

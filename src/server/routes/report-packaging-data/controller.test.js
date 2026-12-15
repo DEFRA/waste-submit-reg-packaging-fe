@@ -697,6 +697,21 @@ describe('#reportPackagingDataUploadController', () => {
     expect(file.attr('accept')).toBe('.csv')
   })
 
+  test('Should let the file be dropped onto the page, with the text for it from the locale files', async () => {
+    const { $ } = await getPage(uploadPage, await signIn(server))
+
+    // GOV.UK Frontend's FileUpload (application.js) turns this wrapper into a button and drop zone.
+    const dropZone = $('main form [data-module="govuk-file-upload"]')
+    expect(dropZone.find('input[type="file"]')).toHaveLength(1)
+    expect(dropZone.attr('data-i18n.choose-files-button')).toBe('Choose file')
+    expect(dropZone.attr('data-i18n.no-file-chosen')).toBe('No file chosen')
+    expect(dropZone.attr('data-i18n.drop-instruction')).toBe('or drop file')
+    expect(dropZone.attr('data-i18n.entered-drop-zone')).toBe(
+      'Entered drop zone'
+    )
+    expect(dropZone.attr('data-i18n.left-drop-zone')).toBe('Left drop zone')
+  })
+
   test('Should not send the uploader our CSRF token', async () => {
     const { $ } = await getPage(uploadPage, await signIn(server))
 

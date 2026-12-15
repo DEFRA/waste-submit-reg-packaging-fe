@@ -52,8 +52,8 @@ export const PACKAGING_FILE_MIME_TYPES = [
   'application/vnd.ms-excel'
 ]
 
-/** The largest packaging file accepted, in bytes: 256MB, as the existing EPR service allows. */
-export const PACKAGING_FILE_MAX_BYTES = 268435456
+/** The largest packaging file accepted, in bytes: 100MB. */
+export const PACKAGING_FILE_MAX_BYTES = 100000000
 
 /** How often the "checking your file" page asks again, in seconds. */
 export const CHECKING_FILE_REFRESH_SECONDS = 3
@@ -367,6 +367,13 @@ export const reportPackagingDataUploadController = {
       fileMustBeIn: t('fileMustBeIn'),
       csvFormat: { text: t('csvFormat'), href: CSV_FORMAT_GUIDANCE_LINK },
       chooseFile: t('chooseFile'),
+      dropZone: {
+        chooseFileButton: t('dropZone.chooseFileButton'),
+        noFileChosen: t('dropZone.noFileChosen'),
+        dropInstruction: t('dropZone.dropInstruction'),
+        enteredDropZone: t('dropZone.enteredDropZone'),
+        leftDropZone: t('dropZone.leftDropZone')
+      },
       errorSummaryTitle: t('errorSummaryTitle'),
       errorMessage
     })
