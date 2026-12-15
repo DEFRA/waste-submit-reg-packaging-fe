@@ -12,11 +12,13 @@
 
       <h2 class="govuk-heading-m">{{ whatHappensNext }}</h2>
       <p class="govuk-body">{{ sentToRegulator }}</p>
-      <p class="govuk-body">{{ viewStatus }}</p>
+      <p class="govuk-body">
+        {{ viewStatus }} <a class="govuk-link" href="{{ homeHref }}" data-testid="view-status">{{ viewStatusLink }}</a>.
+      </p>
       <p class="govuk-body">{{ mustApprove }}</p>
 
       <p class="govuk-body">
-        <a class="govuk-link" href="{{ homeHref }}">{{ returnHome }}</a>
+        <a class="govuk-link" href="{{ homeHref }}" data-testid="return-to-report-packaging-data">{{ returnHome }}</a>
       </p>
     </div>
   </div>

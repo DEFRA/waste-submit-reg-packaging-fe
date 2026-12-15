@@ -897,6 +897,7 @@ export const reportPackagingDataSubmittedController = {
       whatHappensNext: t('whatHappensNext'),
       sentToRegulator: t('sentToRegulator'),
       viewStatus: t('viewStatus'),
+      viewStatusLink: t('viewStatusLink'),
       mustApprove: t('mustApprove'),
       returnHome: t('returnHome'),
       homeHref: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)

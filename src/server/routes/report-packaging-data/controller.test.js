@@ -2357,7 +2357,17 @@ describe('#reportPackagingDataSubmittedController', () => {
     )
     // No email is sent yet, so the page doesn't say one was.
     expect(body.text()).not.toContain('email')
-    expect(body.find('a').attr('href')).toBe('/report-packaging-data')
+
+    const viewStatus = body.find('[data-testid="view-status"]')
+    expect(viewStatus.attr('href')).toBe('/report-packaging-data')
+    expect(viewStatus.parent().text().trim()).toBe(
+      'You can view the status of your packaging report from Report packaging data.'
+    )
+    const returnHome = body.find(
+      '[data-testid="return-to-report-packaging-data"]'
+    )
+    expect(returnHome.attr('href')).toBe('/report-packaging-data')
+    expect(returnHome.text().trim()).toBe('Return to Report packaging data')
   })
 
   test('Should show the page in Welsh', async () => {
@@ -2369,8 +2379,10 @@ describe('#reportPackagingDataSubmittedController', () => {
       headers: await signIn(server)
     })
 
-    expect(load(result)('h1').text().trim()).toBe(
-      'Packaging report submitted (welsh)'
+    const $ = load(result)
+    expect($('h1').text().trim()).toBe('Packaging report submitted (welsh)')
+    expect($('[data-testid="app-page-body"] h2').text().trim()).toBe(
+      'Beth sy’n digwydd nesaf'
     )
   })
 

@@ -79,9 +79,10 @@
     },
     "submitted": {
       "pageTitle": "Packaging report submitted (welsh)",
-      "whatHappensNext": "What happens next (welsh)",
+      "whatHappensNext": "Beth sy’n digwydd nesaf",
       "sentToRegulator": "We've sent your report to the regulator for approval. They will contact you if they need more information. (welsh)",
-      "viewStatus": "You can view the status of your packaging report from the Report packaging data home page. (welsh)",
+      "viewStatus": "You can view the status of your packaging report from (welsh)",
+      "viewStatusLink": "Report packaging data (welsh)",
       "mustApprove": "The regulator needs to approve your report before you can manage your obligations or view your waste disposal fees. (welsh)",
       "returnHome": "Return to Report packaging data (welsh)"
     }
