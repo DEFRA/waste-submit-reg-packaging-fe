@@ -37,6 +37,11 @@
       "fileMustBeIn": "Your file must be in",
       "csvFormat": "CSV (comma-separated values) format (opens in a new tab)",
       "chooseFile": "Choose packaging data file",
+      "chooseFileButton": "Choose CSV file",
+      "dropInstruction": "or drop CSV file",
+      "noFileChosen": "No file chosen",
+      "enteredDropZone": "Entered drop zone",
+      "leftDropZone": "Left drop zone",
       "upload": "Upload",
       "errorSummaryTitle": "There is a problem",
       "errors": {

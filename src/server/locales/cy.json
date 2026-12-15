@@ -37,6 +37,11 @@
       "fileMustBeIn": "Your file must be in (welsh)",
       "csvFormat": "CSV (comma-separated values) format (opens in a new tab) (welsh)",
       "chooseFile": "Choose packaging data file (welsh)",
+      "chooseFileButton": "Choose CSV file (welsh)",
+      "dropInstruction": "or drop CSV file (welsh)",
+      "noFileChosen": "No file chosen (welsh)",
+      "enteredDropZone": "Entered drop zone (welsh)",
+      "leftDropZone": "Left drop zone (welsh)",
       "upload": "Upload (welsh)",
       "errorSummaryTitle": "There is a problem (welsh)",
       "errors": {

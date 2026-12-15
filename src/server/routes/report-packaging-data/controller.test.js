@@ -790,6 +790,21 @@ describe('#reportPackagingDataUploadController', () => {
     expect(file.attr('accept')).toBe('.csv')
   })
 
+  test('Should offer the improved file upload, around a file input that works without JavaScript', async () => {
+    const { $ } = await getPage(uploadPage, await signIn(server))
+
+    const upload = $('main form [data-module="govuk-file-upload"]')
+    expect(upload.attr('data-i18n.choose-files-button')).toBe('Choose CSV file')
+    expect(upload.attr('data-i18n.drop-instruction')).toBe('or drop CSV file')
+    expect(upload.attr('data-i18n.no-file-chosen')).toBe('No file chosen')
+    expect(upload.attr('data-i18n.entered-drop-zone')).toBe('Entered drop zone')
+    expect(upload.attr('data-i18n.left-drop-zone')).toBe('Left drop zone')
+
+    const file = upload.find('input[type="file"]')
+    expect(file.attr('id')).toBe('packaging-report-file')
+    expect(file.attr('hidden')).toBeUndefined()
+  })
+
   test('Should not send the uploader our CSRF token', async () => {
     const { $ } = await getPage(uploadPage, await signIn(server))
 

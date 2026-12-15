@@ -457,6 +457,11 @@ export const reportPackagingDataUploadController = {
       fileMustBeIn: t('fileMustBeIn'),
       csvFormat: { text: t('csvFormat'), href: CSV_FORMAT_GUIDANCE_LINK },
       chooseFile: t('chooseFile'),
+      chooseFileButton: t('chooseFileButton'),
+      dropInstruction: t('dropInstruction'),
+      noFileChosen: t('noFileChosen'),
+      enteredDropZone: t('enteredDropZone'),
+      leftDropZone: t('leftDropZone'),
       errorSummaryTitle: t('errorSummaryTitle'),
       errorMessage
     })
