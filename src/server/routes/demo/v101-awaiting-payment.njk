@@ -1,0 +1,33 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/task-list/macro.njk" import govukTaskList %}
+
+{% block formContent %}
+  {{ govukNotificationBanner({
+    type: "success",
+    disableAutoFocus: true,
+    titleText: "Packaging data submitted",
+    titleHeadingLevel: "1",
+    html: '<h2 class="govuk-notification-banner__heading">You need to ask someone to pay the resubmission fee.</h2><p class="govuk-body">Your packaging data file will not be reviewed by the regulator until the fee has been paid.</p>'
+  }) }}
+
+  {{ govukTaskList({
+    idPrefix: "awaiting-payment",
+    items: [
+      {
+        title: { text: "Packaging data upload" },
+        status: { tag: { text: "Ready", classes: "govuk-tag--blue" } }
+      },
+      {
+        title: { text: "Resubmission fee" },
+        status: { tag: { text: "Awaiting payment", classes: "govuk-tag--yellow" } }
+      }
+    ]
+  }) }}
+
+  <p class="govuk-body">
+    <a class="govuk-link" href="{{ homePageHref }}">Return to {{ homePageTitle }}</a>
+  </p>
+{% endblock %}
+
+{% block formButton %}{% endblock %}

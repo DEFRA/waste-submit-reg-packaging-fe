@@ -1,0 +1,36 @@
+{% extends "layouts/main.njk" %}
+{% from "govuk/components/task-list/macro.njk" import govukTaskList %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-xl">Continue your packaging data resubmission</h1>
+
+      {{ govukTaskList({
+        idPrefix: "resubmission",
+        items: [
+          {
+            title: { text: "Resubmit packaging data" },
+            hint: { text: "You have resubmitted your packaging data" },
+            status: { text: "Completed" }
+          },
+          {
+            title: { text: "View resubmission fee" },
+            href: resubFeeHref,
+            hint: { text: "View the resubmission fee and choose how to pay" },
+            status: { tag: { text: "Not started", classes: "govuk-tag--grey" } }
+          },
+          {
+            title: { text: "Submit to environment regulator" },
+            hint: { text: "View the resubmission fee first" },
+            status: { tag: { text: "Cannot start yet", classes: "govuk-tag--grey" } }
+          }
+        ]
+      }) }}
+
+      <p class="govuk-body govuk-!-margin-top-6">
+        <a class="govuk-link" href="{{ homePageHref }}">Return to {{ homePageTitle }}</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

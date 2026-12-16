@@ -1,0 +1,14 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/panel/macro.njk" import govukPanel %}
+
+{% block formContent %}
+  {{ govukPanel({
+    titleText: "Resubmission submitted",
+    html: caption
+  }) }}
+  <p class="govuk-body">
+    <a class="govuk-link" href="{{ homePageHref }}">Return to {{ homePageTitle }}</a>
+  </p>
+{% endblock %}
+
+{% block formButton %}{% endblock %}

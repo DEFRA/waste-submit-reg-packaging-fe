@@ -36,6 +36,42 @@ services:
       retries: 3
       start_period: 30s
 
+  # The CDP uploader, for the packaging file upload: it takes the file from the browser, scans it and
+  # puts it in the bucket (github.com/DEFRA/cdp-uploader). Its mock scanner rejects any file with
+  # "virus" in its name. The buckets and queues it needs are made in compose/floci/start.d.
+  # `docker compose up -d floci redis cdp-uploader` is enough for `npm run dev`.
+  cdp-uploader:
+    image: defradigital/cdp-uploader:${CDP_UPLOADER_VERSION:-latest}
+    ports:
+      - '7337:7337'
+    # Healthy, not just started: its queues must exist before the uploader starts listening to them.
+    depends_on:
+      floci:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    env_file:
+      - 'compose/aws.env'
+    environment:
+      PORT: 7337
+      NODE_ENV: development
+      REDIS_HOST: redis
+      USE_SINGLE_INSTANCE_CACHE: true
+      MOCK_VIRUS_SCAN_ENABLED: true
+      # The mock scanner's own pattern is lower case only. This one matches "virus" in any case.
+      MOCK_VIRUS_REGEX: '.*[Vv][Ii][Rr][Uu][Ss].*'
+      MOCK_VIRUS_RESULT_DELAY: 3
+      SQS_ENDPOINT: http://floci:4566
+      S3_ENDPOINT: http://floci:4566
+      # The uploader names its queues by name alone, which floci doesn't find. Their full URLs:
+      SQS_SCAN_RESULTS: http://floci:4566/000000000000/cdp-clamav-results
+      SQS_SCAN_RESULTS_CALLBACK: http://floci:4566/000000000000/cdp-uploader-scan-results-callback.fifo
+      SQS_DOWNLOAD_REQUESTS: http://floci:4566/000000000000/cdp-uploader-download-requests
+      SQS_MOCK_CLAMAV: http://floci:4566/000000000000/mock-clamav
+      CONSUMER_BUCKETS: waste-submit-packaging-files
+    networks:
+      - cdp-tenant
+
   ################################################################################
 
   your-frontend:

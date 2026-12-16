@@ -1,0 +1,33 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/task-list/macro.njk" import govukTaskList %}
+
+{% block formContent %}
+  {{ govukNotificationBanner({
+    type: "success",
+    disableAutoFocus: true,
+    titleText: "Request for approval sent",
+    titleHeadingLevel: "1",
+    html: '<h2 class="govuk-notification-banner__heading">An email has been sent to tony.jackson@bqmld.com asking them to sign in to approve and submit this packaging data.</h2><p class="govuk-body">It will not be sent to the regulator until this step has been completed.</p>'
+  }) }}
+
+  {{ govukTaskList({
+    idPrefix: "awaiting-approval",
+    items: [
+      {
+        title: { text: "Packaging data file uploaded" },
+        status: { tag: { text: "Complete", classes: "govuk-tag--green" } }
+      },
+      {
+        title: { text: "Approval and submission" },
+        status: { tag: { text: "Awaiting approval", classes: "govuk-tag--yellow" } }
+      }
+    ]
+  }) }}
+
+  <p class="govuk-body">
+    <a class="govuk-link" href="{{ homePageHref }}">Return to {{ homePageTitle }}</a>
+  </p>
+{% endblock %}
+
+{% block formButton %}{% endblock %}

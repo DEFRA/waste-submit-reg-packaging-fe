@@ -6,7 +6,7 @@ import { config } from '#/config/config.js'
 
 describe('cookiesModel', () => {
   test('returns analytics radios with no checked when no policy', () => {
-    const result = cookiesModel(false)
+    const result = cookiesModel('en', false)
 
     expect(result.analytics.items[0].checked).toBe(undefined)
     expect(result.analytics.items[1].checked).toBe(true)
@@ -14,21 +14,21 @@ describe('cookiesModel', () => {
   })
 
   test('returns analytics radios with Yes checked when analytics accepted', () => {
-    const result = cookiesModel(false, { analytics: true })
+    const result = cookiesModel('en', false, { analytics: true })
 
     expect(result.analytics.items[0].checked).toBe(true)
     expect(result.analytics.items[1].checked).toBe(false)
   })
 
   test('returns analytics radios with No checked when analytics rejected', () => {
-    const result = cookiesModel(false, { analytics: false })
+    const result = cookiesModel('en', false, { analytics: false })
 
     expect(result.analytics.items[0].checked).toBe(false)
     expect(result.analytics.items[1].checked).toBe(true)
   })
 
   test('sets updated to true when preferences saved', () => {
-    const result = cookiesModel(true)
+    const result = cookiesModel('en', true)
 
     expect(result.updated).toBe(true)
   })
@@ -52,6 +52,15 @@ describe('Cookies route', () => {
     expect(response.statusCode).toBe(200)
   })
 
+  test.each([
+    '/cookies?lang=cy',
+    '/cookies?utm_source=newsletter&updated=true'
+  ])('GET %s returns 200: other query parameters are allowed', async (url) => {
+    const res = await server.inject({ method: 'GET', url })
+
+    expect(res.statusCode).toBe(200)
+  })
+
   test('GET /cookies renders cookie policy page', async () => {
     const response = await server.inject({ method: 'GET', url: '/cookies' })
 
@@ -62,8 +71,24 @@ describe('Cookies route', () => {
     const response = await server.inject({ method: 'GET', url: '/cookies' })
     const $ = cheerio.load(response.payload)
 
-    expect($('title').text()).toContain('Cookies')
-    expect($('title').text()).toContain(config.get('serviceName'))
+    expect($('head > title').text()).toBe(
+      `Cookies - ${config.get('serviceName')} - GOV.UK`
+    )
+  })
+
+  test('GET /cookies uses the shared service header chrome', async () => {
+    const response = await server.inject({ method: 'GET', url: '/cookies' })
+    const $ = cheerio.load(response.payload)
+
+    expect(response.payload).toContain(config.get('serviceName'))
+    expect($('.govuk-phase-banner').length).toBe(1)
+    expect($('.govuk-phase-banner').text()).toContain('Beta')
+    expect($('.govuk-language-navigation').length).toBe(1)
+    expect($('[data-module="govuk-service-navigation"]').length).toBe(1)
+    expect($('.govuk-service-navigation__link').text()).toContain('Home')
+    expect($('.govuk-service-navigation__link').text()).not.toContain(
+      'Manage account'
+    )
   })
 
   test('GET /cookies shows analytics radio buttons', async () => {
@@ -241,6 +266,45 @@ describe('Cookies route', () => {
 
     expect(result.statusCode).toBe(400)
   })
+
+  test.each([
+    [
+      'the page the banner was on',
+      { returnUrl: '/report-packaging-data' },
+      '/report-packaging-data?lang=cy'
+    ],
+    ['the cookies page', {}, '/cookies?updated=true&lang=cy']
+  ])(
+    'POST /cookies?lang=cy (the Welsh banner and page) redirects back to %s in Welsh',
+    async (_, payload, location) => {
+      const getResponse = await server.inject({
+        method: 'GET',
+        url: '/cookies?lang=cy'
+      })
+      const $ = cheerio.load(getResponse.payload)
+      const cookies = getResponse.headers['set-cookie']
+      const crumb = $('input[name="crumb"]').val()
+
+      // The banner's form and the page's own both post in Welsh.
+      expect(
+        $('form[action^="/cookies"]')
+          .map((_, form) => $(form).attr('action'))
+          .get()
+      ).toEqual(['/cookies?lang=cy', '/cookies?lang=cy'])
+
+      const result = await server.inject({
+        method: 'POST',
+        url: '/cookies?lang=cy',
+        headers: {
+          cookie: cookies ? cookies.join(';') : ''
+        },
+        payload: { analytics: true, async: false, crumb, ...payload }
+      })
+
+      expect(result.statusCode).toBe(302)
+      expect(result.headers.location).toBe(location)
+    }
+  )
 
   test('POST /cookies sync without returnUrl redirects to /cookies?updated=true', async () => {
     const getResponse = await server.inject({ method: 'GET', url: '/cookies' })

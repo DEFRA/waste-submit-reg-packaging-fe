@@ -1,7 +1,112 @@
-@use "variables/colours" as *;
+@use "govuk-frontend" as *;
+@use "../variables/colours" as *;
 
-// Example namespaced custom element style CSS classes
+$app-header-link-underline-thickness: 3px;
 
 .app-header {
   border-bottom-color: $app-light-grey;
+}
+
+.app-header__container {
+  display: flex;
+  position: relative;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.app-header__nav-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include govuk-media-query($from: tablet) {
+    display: flex;
+    align-items: center;
+  }
+}
+
+.app-header__nav-list-item {
+  @include govuk-media-query($from: tablet) {
+    display: flex;
+    align-items: center;
+  }
+}
+
+.app-header__nav-link {
+  @include govuk-font($size: 16, $weight: bold);
+
+  &:link,
+  &:visited {
+    @include govuk-link-style-inverse;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+      text-decoration-thickness: $app-header-link-underline-thickness;
+
+      @if $govuk-link-underline-offset {
+        text-underline-offset: $govuk-link-underline-offset;
+      }
+    }
+
+    &:focus {
+      @include govuk-focused-text;
+    }
+  }
+
+  @include govuk-media-query($from: tablet) {
+    position: relative;
+    padding: govuk-spacing(3) 0;
+
+    &::after {
+      content: "";
+      display: none;
+      position: absolute;
+      height: $app-header-link-underline-thickness;
+      width: calc(100% - #{govuk-spacing(6)});
+      bottom: 0;
+      left: govuk-spacing(3);
+    }
+
+    &:link:hover,
+    &:visited:hover,
+    &:link:active,
+    &:visited:active {
+      text-decoration: none;
+
+      &::after {
+        display: block;
+        background-color: govuk-colour("white");
+      }
+    }
+
+    &:link:focus,
+    &:visited:focus {
+      box-shadow: none;
+
+      &::after {
+        display: block;
+        background-color: govuk-colour("black");
+      }
+    }
+
+    @media (forced-colors: active) {
+      &:link:hover::after,
+      &:visited:hover::after,
+      &:link:active::after,
+      &:visited:active::after,
+      &:link:focus::after,
+      &:visited:focus::after {
+        background-color: linktext;
+      }
+    }
+  }
+}
+
+// Matches @govuk-one-login/service-header .one-login-header__nav__text
+.app-header__nav-text {
+  display: flex;
+  align-items: center;
+  padding: 0 govuk-spacing(3);
 }

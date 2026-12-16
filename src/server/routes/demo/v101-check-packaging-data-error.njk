@@ -1,0 +1,35 @@
+{% extends "layouts/form.njk" %}
+
+{% block formContent %}
+  <span class="govuk-caption-l">{{ caption }}</span>
+  <h1 class="govuk-heading-l">File cannot be uploaded</h1>
+
+  <p class="govuk-body">We checked your file and found:</p>
+  <ul class="govuk-list govuk-list--bullet">
+    <li>3 errors that you must fix before you can upload your file</li>
+    {% if hasAdvisories %}
+      <li>12 warnings that you should check, but do not stop you uploading your file</li>
+    {% endif %}
+  </ul>
+
+  <h2 class="govuk-heading-m">What you need to do</h2>
+  <ol class="govuk-list govuk-list--number">
+    <li><a class="govuk-link" href="#">Download check results file (CSV)</a> It lists each error and warning, and shows where it is in your file.</li>
+    <li>Fix the errors. You cannot upload a file that contains errors.</li>
+    {% if hasAdvisories %}
+      <li>Check any warnings. They show values that might be wrong. You can still upload your file if you decide they're correct.</li>
+    {% endif %}
+    <li>
+      <a class="govuk-link" href="{{ homePageHref }}">Return to {{ homePageTitle }}</a> and upload a correct file.
+    </li>
+  </ol>
+
+  <p class="govuk-body">
+    <a class="govuk-link" href="{{ errorListHref }}">View full error list</a>
+    {% if hasAdvisories %} |
+    <a class="govuk-link" href="{{ advisoryListHref }}">View full warning list</a>
+    {% endif %}
+  </p>
+{% endblock %}
+
+{% block formButton %}{% endblock %}

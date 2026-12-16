@@ -42,12 +42,13 @@ export const config = convict({
     env: 'STATIC_CACHE_TIMEOUT'
   },
   serviceName: {
-    doc: 'Applications Service Name',
+    doc: "The service's name in logs. Pages show common.serviceName from src/server/locales, in the page's language.",
     format: String,
-    default: 'waste-submit-reg-packaging-fe'
+    default: 'Report packaging data',
+    env: 'SERVICE_NAME'
   },
   manageAccountUrl: {
-    doc: 'Where the Manage account link in the service navigation goes',
+    doc: 'Where the Manage account link goes (header and service navigation)',
     format: String,
     default: 'http://manage-waste-account.defra.gov.uk/',
     env: 'MANAGE_ACCOUNT_URL'
@@ -285,6 +286,28 @@ export const config = convict({
       default: isProduction ? '' : 'developer-pwd',
       env: 'WASTE_SUBMIT_REG_PACKAGING_API_CLIENT_SECRET',
       sensitive: true
+    },
+    callbackBaseUrl: {
+      doc: 'The URL the CDP uploader calls the waste submit reg packaging API on, when it differs from the base URL. Only when run locally, where the uploader is in Docker and reaches the API by another host name',
+      format: String,
+      default: '',
+      env: 'WASTE_SUBMIT_REG_PACKAGING_API_CALLBACK_BASE_URL'
+    }
+  },
+  // The CDP uploader, which takes the user's packaging file, scans it and puts it in our S3 bucket.
+  // As for the backend API, the local defaults are not used in production (CDP).
+  cdpUploader: {
+    url: {
+      doc: 'CDP uploader base URL',
+      format: String,
+      default: isProduction ? '' : 'http://localhost:7337',
+      env: 'CDP_UPLOADER_URL'
+    },
+    bucket: {
+      doc: "The S3 bucket the CDP uploader puts packaging files in. Its full name, with the environment's prefix and suffix",
+      format: String,
+      default: isProduction ? '' : 'waste-submit-packaging-files',
+      env: 'CDP_UPLOADER_S3_BUCKET'
     }
   },
   backendApiTimeoutMs: {
@@ -327,6 +350,11 @@ export const config = convict({
         doc: 'Secure flag — only send cookie over HTTPS in production',
         format: Boolean,
         default: isProduction
+      },
+      path: {
+        doc: 'Path attribute — the whole site, so the browser never keeps a second copy for the folder of the page that set it',
+        format: String,
+        default: '/'
       }
     },
     config: {

@@ -1,0 +1,27 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/file-upload/macro.njk" import govukFileUpload %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block formContent %}
+  <span class="govuk-caption-l">{{ caption }}</span>
+  <h1 class="govuk-heading-l">Upload packaging data</h1>
+
+  <p class="govuk-body">
+    Your file must be in <a class="govuk-link" href="https://www.gov.uk/guidance/report-packaging-data-create-your-reporting-file" rel="noreferrer noopener" target="_blank">CSV (comma-separated values) format (opens in a new tab)</a>.
+  </p>
+
+  {{ govukFileUpload({
+    id: "packaging-report-file",
+    name: "packaging-report-file",
+    label: {
+      text: "Choose packaging data file"
+    },
+    attributes: {
+      accept: ".csv"
+    }
+  }) }}
+
+  {{ govukButton({ text: "Upload" }) }}
+{% endblock %}
+
+{% block formButton %}{% endblock %}

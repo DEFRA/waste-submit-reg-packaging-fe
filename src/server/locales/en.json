@@ -1,8 +1,73 @@
 {
+  "common": {
+    "serviceName": "Report packaging data",
+    "skipLink": "Skip to main content",
+    "nav": {
+      "home": "Home",
+      "back": "Back",
+      "signOut": "Sign out",
+      "account": "Account"
+    },
+    "languageSwitcher": {
+      "label": "Language",
+      "english": "English",
+      "welsh": "Cymraeg"
+    },
+    "phaseBanner": {
+      "tag": "Beta",
+      "html": "This is a new service – your <a class=\"govuk-link\" rel=\"noreferrer noopener\" target=\"_blank\" href=\"https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C\">feedback (opens in a new tab)</a> will help us to improve it."
+    },
+    "footer": {
+      "supportLinks": "Support links",
+      "privacy": "Privacy",
+      "cookies": "Cookies",
+      "accessibility": "Accessibility statement",
+      "oglPrefix": "All content is available under the",
+      "oglLink": "Open Government Licence v3.0",
+      "oglSuffix": ", except where otherwise stated",
+      "crownCopyright": "Crown copyright"
+    },
+    "cookieBanner": {
+      "heading": "Cookies on {{serviceName}}",
+      "essential": "We use some essential cookies to make this service work.",
+      "analytics": "We'd also like to use analytics cookies so we can understand how you use the service and make improvements.",
+      "acceptAnalytics": "Accept analytics cookies",
+      "rejectAnalytics": "Reject analytics cookies",
+      "viewCookies": "View cookies",
+      "preferenceAccepted": "You've accepted analytics cookies. You can <a class=\"govuk-link\" href=\"{{cookiesUrl}}\">change your cookie settings</a> at any time.",
+      "preferenceRejected": "You've rejected analytics cookies. You can <a class=\"govuk-link\" href=\"{{cookiesUrl}}\">change your cookie settings</a> at any time.",
+      "hideMessage": "Hide this message"
+    },
+    "continue": "Continue",
+    "yes": "Yes",
+    "no": "No",
+    "errorPrefix": "Error:",
+    "serviceNavigation": {
+      "menu": "Menu",
+      "label": "Service information"
+    },
+    "breadcrumbs": {
+      "label": "Breadcrumb"
+    },
+    "errorMessageHidden": "Error",
+    "dateTime": {
+      "am": "am",
+      "pm": "pm"
+    }
+  },
   "reportPackagingData": {
     "periods": {
       "2026-H1": "January to June 2026 (H1)"
     },
+    "statuses": {
+      "notStarted": "Not started",
+      "inProgress": "In progress",
+      "submitted": "Submitted",
+      "accepted": "Accepted by regulator",
+      "rejected": "Rejected by regulator"
+    },
+    "reportNow": "Report now",
+    "viewSubmission": "View submission",
     "start": {
       "pageTitle": "Report packaging data",
       "heading": "Report packaging data",
@@ -20,6 +85,130 @@
         "body2": "You’re still responsible for making sure your data is accurate, so check what it tells you against the guidance."
       },
       "startNow": "Start now"
+    },
+    "upload": {
+      "pageTitle": "Upload packaging data",
+      "heading": "Upload packaging data",
+      "errorPrefix": "Error:",
+      "fileMustBeIn": "Your file must be in",
+      "csvFormat": "CSV (comma-separated values) format (opens in a new tab)",
+      "chooseFile": "Choose packaging data file",
+      "chooseFileButton": "Choose CSV file",
+      "dropInstruction": "or drop CSV file",
+      "noFileChosen": "No file chosen",
+      "enteredDropZone": "Entered drop zone",
+      "leftDropZone": "Left drop zone",
+      "upload": "Upload",
+      "errorSummaryTitle": "There is a problem",
+      "errors": {
+        "NO_FILE_SELECTED": "Select a CSV file",
+        "FILE_VIRUS": "The selected file contains a virus",
+        "FILE_EMPTY": "The selected file is empty",
+        "FILE_TOO_LARGE": "The selected file must be smaller than 256MB",
+        "FILE_INVALID_TYPE": "The selected file must be a CSV",
+        "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again"
+      }
+    },
+    "checkingFile": {
+      "pageTitle": "Checking packaging data file",
+      "heading": "Checking packaging data file",
+      "takesAFewSeconds": "This will take a few seconds.",
+      "doNotClose": "Do not close the page and do not refresh it yourself.",
+      "loading": "Loading"
+    },
+    "checkYourAnswers": {
+      "pageTitle": "Check your upload",
+      "heading": "Check your upload",
+      "reportPeriod": "Report period",
+      "uploadedFile": "Uploaded file",
+      "warnings": "Warnings",
+      "uploadedAt": "Date and time uploaded",
+      "enforcementWarning": "Your organisation may face enforcement action if the data you submit is inaccurate.",
+      "warningFallback": "Warning",
+      "confirmAccurate": "I confirm that the data I am submitting is accurate to the best of my knowledge.",
+      "submit": "Submit packaging data",
+      "errorPrefix": "Error:",
+      "errorSummaryTitle": "There is a problem",
+      "errors": {
+        "notConfirmed": "Confirm that the data you are submitting is accurate"
+      }
+    },
+    "submitted": {
+      "pageTitle": "Packaging report submitted",
+      "whatHappensNext": "What happens next",
+      "sentToRegulator": "We've sent your report to the regulator for approval. They will contact you if they need more information.",
+      "viewStatus": "You can view the status of your packaging report from",
+      "viewStatusLink": "Report packaging data",
+      "mustApprove": "The regulator needs to approve your report before you can manage your obligations or view your waste disposal fees.",
+      "returnHome": "Return to Report packaging data"
+    },
+    "periodList": {
+      "pageTitle": "Report packaging data",
+      "heading": "Report packaging data",
+      "reportingPeriod": "Reporting period",
+      "deadline": "Deadline",
+      "status": "Status",
+      "action": "Action",
+      "reportNowFor": "for {{period}}",
+      "months": {
+        "2026-H1": "January to June (H1)"
+      }
     }
+  },
+  "errors": {
+    "pageNotFound": "Page not found",
+    "forbidden": "Forbidden",
+    "unauthorized": "Unauthorized",
+    "badRequest": "Bad Request",
+    "serviceUnavailable": "Sorry, there is a problem with the service. Try again later.",
+    "somethingWentWrong": "Something went wrong",
+    "signInFailed": {
+      "heading": "Sorry, there is a problem signing you in",
+      "message": "Try again later."
+    }
+  },
+  "home": {
+    "pageTitle": "Home",
+    "heading": "Home",
+    "caption": "waste-submit-reg-packaging-fe",
+    "backendServices": "Backend services",
+    "healthy": "Healthy",
+    "unavailable": "Unavailable"
+  },
+  "about": {
+    "pageTitle": "About",
+    "heading": "About",
+    "caption": "waste-submit-reg-packaging-fe"
+  },
+  "cookies": {
+    "pageTitle": "Cookies",
+    "successHeading": "Success",
+    "successMessage": "You've set your cookie preferences.",
+    "intro1": "Cookies are small files saved on your phone, tablet or computer when you visit a website.",
+    "intro2": "We use cookies to make this site work and collect information about how you use the service.",
+    "essentialHeading": "Essential cookies",
+    "essentialIntro": "Essential cookies keep your information secure while you use this service. We do not need to ask permission to use them.",
+    "essentialTableHeading": "Essential cookies we use",
+    "tableName": "Name",
+    "tablePurpose": "Purpose",
+    "tableExpires": "Expires",
+    "consentPurpose": "Saves your cookie consent settings",
+    "oneYear": "1 year",
+    "analyticsHeading": "Analytics cookies (optional)",
+    "analyticsIntro1": "With your permission, we use Google Analytics to collect data about how you use the service. This information helps us to improve our service.",
+    "analyticsIntro2": "Google is not allowed to use or share our analytics data with anyone.",
+    "analyticsStores": "Google Analytics stores anonymised information about:",
+    "analyticsList": {
+      "howYouGotHere": "how you got to this service",
+      "pagesYouVisit": "the pages you visit on the service and how long you spend on them",
+      "errorsYouSee": "any errors you see while using this service"
+    },
+    "analyticsTableHeading": "Analytics cookies we use",
+    "gaPurpose": "Checks if you've visited the service before. Helps us count how many people visit our site.",
+    "gaContainerPurpose": "Used by Google Analytics to persist session state.",
+    "twoYears": "2 years",
+    "changeHeading": "Change your cookie settings",
+    "analyticsQuestion": "Do you want to accept analytics cookies?",
+    "saveSettings": "Save cookie settings"
   }
 }

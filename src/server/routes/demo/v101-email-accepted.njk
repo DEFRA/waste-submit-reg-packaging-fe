@@ -1,0 +1,17 @@
+{% extends "layouts/main.njk" %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l">You've received an email</h1>
+      <p class="govuk-body">The environmental regulator has accepted your packaging data submission.</p>
+
+      <span class="govuk-caption-m">Department for Environment, Food &amp; Rural Affairs</span>
+      <h2 class="govuk-heading-m">Your packaging data submission has been accepted</h2>
+      <p class="govuk-body">Dear Tom Bond,</p>
+      <p class="govuk-body">The environmental regulator has accepted your packaging data submission for:</p>
+      <p class="govuk-body">{{ periodLabel }}</p>
+      <p class="govuk-body">Regards,<br>The Department for Environment, Food and Rural Affairs</p>
+    </div>
+  </div>
+{% endblock %}

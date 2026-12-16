@@ -1,0 +1,14 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+
+{% block formContent %}
+  {{ govukCheckboxes({
+    name: "resub-confirm",
+    items: [
+      {
+        value: "confirmed",
+        text: "I confirm the resubmitted data is accurate to the best of my knowledge."
+      }
+    ]
+  }) }}
+{% endblock %}

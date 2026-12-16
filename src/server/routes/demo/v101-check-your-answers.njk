@@ -1,0 +1,66 @@
+{% extends "layouts/form.njk" %}
+{% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
+{% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block formContent %}
+  {{ govukSummaryList({
+    rows: [
+      {
+        key: { text: "Report period" },
+        value: { text: periodLabel }
+      },
+      {
+        key: { text: "Uploaded file" },
+        value: { html: '<a class="govuk-link" href="#">packaging_data_example_file_v2.0 (5).csv (CSV, 6KB)</a>' }
+      },
+      {
+        key: { text: "Warnings" },
+        value: { text: "3" }
+      },
+      {
+        key: { text: "Date and time uploaded" },
+        value: { text: "13 November 2026, 11:34am" }
+      },
+      {
+        key: { text: "Submitted by" },
+        value: { text: "Helen Carter" }
+      }
+    ]
+  }) }}
+
+  {% if isBasicTeamMember %}
+    <h2 class="govuk-heading-m">What happens next</h2>
+    <p class="govuk-body">You need to get an Approved or Delegated person from your organisation to sign in to Report packaging data and submit the file you've uploaded.</p>
+    <p class="govuk-body">
+      <a class="govuk-link" href="{{ homePageHref }}">Return to {{ homePageTitle }}</a>
+    </p>
+  {% elif canSubmit %}
+    {{ govukWarningText({
+      text: "Your organisation may face enforcement action if the data you submit is inaccurate.",
+      iconFallbackText: "Warning"
+    }) }}
+
+    {{ govukCheckboxes({
+      name: "packaging-data-confirmation",
+      idPrefix: "packaging-data-confirmation",
+      items: [
+        {
+          value: "confirmed",
+          text: "I confirm that the data I am submitting is accurate to the best of my knowledge."
+        }
+      ]
+    }) }}
+  {% endif %}
+{% endblock %}
+
+{% block formButton %}
+  {% if canSubmit and not isBasicTeamMember %}
+    {{ govukButton({
+      text: buttonText,
+      preventDoubleClick: true,
+      type: "submit"
+    }) }}
+  {% endif %}
+{% endblock %}

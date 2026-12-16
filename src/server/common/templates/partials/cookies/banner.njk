@@ -39,17 +39,20 @@
 
 {% from "govuk/components/cookie-banner/macro.njk" import govukCookieBanner %}
 
+{% set cookiesHeading = t(locale, "common.cookieBanner.heading", { serviceName: serviceName }) %}
+
 {% set questionHtml %}
-  <p class="govuk-body">We use some essential cookies to make this service work.</p>
-  <p class="govuk-body">We'd also like to use analytics cookies so we can understand how you use the service and make improvements.</p>
+  <p class="govuk-body">{{ t(locale, "common.cookieBanner.essential") }}</p>
+  <p class="govuk-body">{{ t(locale, "common.cookieBanner.analytics") }}</p>
 {% endset %}
 
+{# The locale text holds the link's markup, so cookiesHref is escaped before it goes in. #}
 {% set acceptedHtml %}
-  <p class="govuk-body">You've accepted analytics cookies. You can <a class="govuk-link" href="{{ cookiesHref }}">change your cookie settings</a> at any time.</p>
+  <p class="govuk-body">{{ t(locale, "common.cookieBanner.preferenceAccepted", { cookiesUrl: cookiesHref | escape }) | safe }}</p>
 {% endset %}
 
 {% set rejectedHtml %}
-  <p class="govuk-body">You've rejected analytics cookies. You can <a class="govuk-link" href="{{ cookiesHref }}">change your cookie settings</a> at any time.</p>
+  <p class="govuk-body">{{ t(locale, "common.cookieBanner.preferenceRejected", { cookiesUrl: cookiesHref | escape }) | safe }}</p>
 {% endset %}
 
 <form action="{{ cookiesHref }}" method="post" novalidate>
@@ -58,7 +61,7 @@
   <input type="hidden" name="returnUrl" value="{{ currentPath }}">
 
   {{ govukCookieBanner({
-    ariaLabel: "Cookies on " + serviceName,
+    ariaLabel: cookiesHeading,
     classes: "js-cookies-container js-cookies-banner",
     attributes: {
       "data-crumb": crumb,
@@ -67,26 +70,26 @@
     },
     messages: [
       {
-        headingText: "Cookies on " + serviceName,
+        headingText: cookiesHeading,
         html: questionHtml,
         classes: "js-question-banner",
         actions: [
           {
-            text: "Accept analytics cookies",
+            text: t(locale, "common.cookieBanner.acceptAnalytics"),
             type: "submit",
             name: "analytics",
             value: "true",
             classes: "js-cookies-button-accept"
           },
           {
-            text: "Reject analytics cookies",
+            text: t(locale, "common.cookieBanner.rejectAnalytics"),
             type: "submit",
             name: "analytics",
             value: "false",
             classes: "js-cookies-button-reject"
           },
           {
-            text: "View cookies",
+            text: t(locale, "common.cookieBanner.viewCookies"),
             href: cookiesHref
           }
         ]
@@ -98,7 +101,7 @@
         classes: "js-cookies-accepted",
         actions: [
           {
-            text: "Hide this message",
+            text: t(locale, "common.cookieBanner.hideMessage"),
             type: "button",
             classes: "js-hide"
           }
@@ -111,7 +114,7 @@
         classes: "js-cookies-rejected",
         actions: [
           {
-            text: "Hide this message",
+            text: t(locale, "common.cookieBanner.hideMessage"),
             type: "button",
             classes: "js-hide"
           }

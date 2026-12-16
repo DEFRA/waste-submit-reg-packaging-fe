@@ -42,6 +42,80 @@ describe('#BaseApiService', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 
+  test('Should post a JSON body, with any extra headers beside our own', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: 'abc' }))
+    const api = new BaseApiService({ ...options, fetchImpl })
+
+    const result = await api.postJson(
+      '/things',
+      { name: 'A thing' },
+      { headers: { 'X-User-Id': 'user-1' } }
+    )
+
+    expect(result).toEqual({ id: 'abc' })
+    const [url, init] = fetchImpl.mock.calls[0]
+    expect(url).toBe('http://backend.test/things')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBe('{"name":"A thing"}')
+    expect(init.headers).toEqual({
+      'X-User-Id': 'user-1',
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      Authorization: `Basic ${Buffer.from('TestClient:test-secret').toString('base64')}`,
+      'x-cdp-request-id': 'trace-id-123'
+    })
+  })
+
+  test('Should send extra headers with a GET, and no body', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }))
+    const api = new BaseApiService({ ...options, fetchImpl })
+
+    await api.getJson('/things/1', { headers: { 'X-User-Id': 'user-1' } })
+
+    const [, init] = fetchImpl.mock.calls[0]
+    expect(init.headers['X-User-Id']).toBe('user-1')
+    expect(init.headers['Content-Type']).toBeUndefined()
+    expect(init.body).toBeUndefined()
+  })
+
+  test('Should not let an extra header replace the API key', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }))
+    const api = new BaseApiService({ ...options, fetchImpl })
+
+    await api.getJson('/things/1', {
+      headers: { Authorization: 'Basic other' }
+    })
+
+    expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBe(
+      `Basic ${Buffer.from('TestClient:test-secret').toString('base64')}`
+    )
+  })
+
+  test('Should send no API key to a service that takes none', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ ok: true }))
+    const api = new BaseApiService({
+      serviceName: 'platform-service',
+      baseUrl: 'http://platform.test',
+      authenticated: false,
+      fetchImpl
+    })
+
+    await api.postJson('/initiate', {})
+
+    expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBeUndefined()
+  })
+
+  test('Should still need a base URL for a service that takes no API key', () => {
+    expect(
+      () =>
+        new BaseApiService({
+          serviceName: 'platform-service',
+          baseUrl: '',
+          authenticated: false
+        })
+    ).toThrow('missing baseUrl')
+  })
+
   test('Should throw an ApiError with the status when the backend refuses the request', async () => {
     const fetchImpl = vi
       .fn()
@@ -67,6 +141,55 @@ describe('#BaseApiService', () => {
     expect(error.status).toBeUndefined()
     expect(error.cause).toBeInstanceOf(TypeError)
   })
+
+  test("Should carry the backend's errorCode from an error response", async () => {
+    const response = new Response(
+      JSON.stringify({
+        status: 409,
+        errorCode: 'packaging.step_not_available'
+      }),
+      { status: 409, headers: { 'Content-Type': 'application/problem+json' } }
+    )
+    const api = new BaseApiService({
+      ...options,
+      fetchImpl: vi.fn().mockResolvedValue(response)
+    })
+
+    const error = await api.getJson('/describe').catch((e) => e)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error.status).toBe(409)
+    expect(error.errorCode).toBe('packaging.step_not_available')
+    expect(error.problem).toEqual({
+      status: 409,
+      errorCode: 'packaging.step_not_available'
+    })
+  })
+
+  test.each([
+    ['is JSON with no errorCode', '{"status":500}', 'application/json'],
+    ['says it is JSON but is not', '<html>', 'application/json'],
+    ['is not JSON', 'Bad gateway', 'text/html']
+  ])(
+    'Should have no errorCode when the error body %s',
+    async (_, body, contentType) => {
+      const api = new BaseApiService({
+        ...options,
+        fetchImpl: vi.fn().mockResolvedValue(
+          new Response(body, {
+            status: 502,
+            headers: { 'Content-Type': contentType }
+          })
+        )
+      })
+
+      const error = await api.getJson('/describe').catch((e) => e)
+
+      expect(error).toBeInstanceOf(ApiError)
+      expect(error.status).toBe(502)
+      expect(error.errorCode).toBeUndefined()
+    }
+  )
 
   test('Should cancel the body of a refused response', async () => {
     const response = new Response('refused', { status: 401 })

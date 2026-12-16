@@ -6,6 +6,7 @@ import { router } from './plugins/router.js'
 import { config } from '#/config/config.js'
 import { pulse } from './plugins/pulse.js'
 import { catchAll } from './common/helpers/errors.js'
+import { pageParameterFailAction } from './common/helpers/validation/page-parameters.js'
 import { nunjucksConfig } from '#/config/nunjucks/nunjucks.js'
 import { requestTracing } from './plugins/request-tracing.js'
 import { requestLogger } from './plugins/request-logger.js'
@@ -35,7 +36,9 @@ export async function createServer({ authPlugin = azureAdB2cAuth } = {}) {
       validate: {
         options: {
           abortEarly: false
-        }
+        },
+        // A bad query or path parameter is "Page not found" on every page.
+        failAction: pageParameterFailAction
       },
       files: {
         relativeTo: path.resolve(config.get('root'), '.public')
@@ -46,7 +49,9 @@ export async function createServer({ authPlugin = azureAdB2cAuth } = {}) {
           includeSubDomains: true,
           preload: false
         },
-        xss: 'enabled',
+        // 0 turns off the old browsers' XSS filter, which could itself be used for attacks; the CSP protects instead.
+        xss: 'disabled',
+        referrer: 'strict-origin-when-cross-origin',
         noSniff: true,
         xframe: true
       }
@@ -83,9 +88,14 @@ export async function createServer({ authPlugin = azureAdB2cAuth } = {}) {
   ])
 
   // catchAll replaces an error with a rendered error page. It must run before
-  // blankie, which adds the Content-Security-Policy header (and the nonces the
-  // view uses) to whatever response it finds; otherwise error pages have no CSP.
-  server.ext('onPreResponse', catchAll, { before: ['blankie'] })
+  // the hooks that fill in every page: blankie adds the Content-Security-Policy
+  // header (and the nonces the view uses), crumb adds the anti-CSRF token, and
+  // cookie-consent adds the user's cookie choice. Each only acts on a rendered
+  // page, so after them an error page would have no CSP, and a cookie banner
+  // that shows after the user has chosen and can't be submitted.
+  server.ext('onPreResponse', catchAll, {
+    before: ['blankie', '@hapi/crumb', 'cookie-consent']
+  })
 
   return server
 }

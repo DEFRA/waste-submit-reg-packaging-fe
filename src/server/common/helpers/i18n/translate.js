@@ -2,7 +2,11 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { DEFAULT_LOCALE, isSupportedLocale } from './locales.js'
+import {
+  DEFAULT_LOCALE,
+  isSupportedLocale,
+  normaliseLocale
+} from './locales.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const localesPath = path.resolve(dirname, '../../../locales')
@@ -48,14 +52,25 @@ function interpolate(template, params) {
  * @param {Record<string, unknown>} [params] - replace `{{name}}` placeholders
  */
 export function translate(locale, key, params = {}) {
+  // cy-GB and CY are cy: the files are named by the plain lower-case code.
   const dictionary = loadDictionary(
-    isSupportedLocale(locale) ? locale : DEFAULT_LOCALE
+    isSupportedLocale(locale) ? normaliseLocale(locale) : DEFAULT_LOCALE
   )
   const value =
     getNestedValue(dictionary, key) ??
     getNestedValue(loadDictionary(DEFAULT_LOCALE), key)
 
   return typeof value === 'string' ? interpolate(value, params) : key
+}
+
+/**
+ * Whether there is text for a key. `translate` returns the key itself when there is none, which
+ * suits a missed label but not a heading built from a value in the URL: check this first.
+ *
+ * @param {string} key - dotted, for example `reportPackagingData.periods.2026-H1`
+ */
+export function hasTranslation(key) {
+  return typeof getNestedValue(loadDictionary(DEFAULT_LOCALE), key) === 'string'
 }
 
 /**

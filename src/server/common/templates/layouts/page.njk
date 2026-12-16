@@ -1,8 +1,16 @@
+{# The page's language, from the context (getLocale): ?lang=cy, the language kept for sign-in, the
+   browser's language, or English. All of a page's text is in it: it all comes from
+   src/server/locales. #}
+{% set htmlLang = locale %}
 {% extends "govuk/template.njk" %}
 
 {# Import GOVUK components globally #}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/breadcrumbs/macro.njk" import govukBreadcrumbs %}
+{% from "govuk/components/header/macro.njk" import govukHeader %}
 {% from "govuk/components/service-navigation/macro.njk" import govukServiceNavigation %}
+{% from "govuk/components/skip-link/macro.njk" import govukSkipLink %}
+{% from "govuk/macros/logo.njk" import govukLogo %}
 
 {# Import custom components globally #}
 {% from "heading/macro.njk" import appHeading %}
@@ -38,61 +46,107 @@
   {% endif %}
 {% endblock %}
 
-{% block header %}
-  {# serviceName being used in govukHeader will be @deprecated in v6. It has moved to govukServiceNavigation - https://github.com/alphagov/govuk-frontend/blob/main/CHANGELOG.md#move-service-name-and-navigation-links-from-the-govuk-header-to-service-navigation-component #}
-  {{ govukHeader({
-    homepageUrl: "https://www.gov.uk/",
-    classes: "app-header",
-    containerClasses: "govuk-width-container",
+{% block skipLink %}
+  {{ govukSkipLink({
+    href: "#main-content",
+    text: t(locale, "common.skipLink")
+  }) }}
+{% endblock %}
+
+{% block govukHeader %}
+  {# Sign out uses the same placement as the former GOV.UK One Login header.
+     Manage account is deferred until account management ships. #}
+  {% if isSignedIn %}
+    <div class="govuk-header app-header">
+      <div class="govuk-header__container govuk-width-container app-header__container">
+        <div class="govuk-header__logo">
+          <a href="https://www.gov.uk/" class="govuk-header__homepage-link">
+            {{ govukLogo({
+              classes: "govuk-header__logotype",
+              ariaLabelText: "GOV.UK"
+            }) | trim }}
+          </a>
+        </div>
+        <nav aria-label="{{ t(locale, 'common.nav.account') }}" class="app-header__nav">
+          <ul class="app-header__nav-list">
+            <li class="app-header__nav-list-item">
+              <a class="app-header__nav-link" href="{{ signOutHref }}">
+                <span class="app-header__nav-text">{{ t(locale, "common.nav.signOut") }}</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  {% else %}
+    {{ govukHeader({
+      homepageUrl: "https://www.gov.uk/",
+      classes: "app-header",
+      containerClasses: "govuk-width-container"
+    }) }}
+  {% endif %}
+{% endblock %}
+
+{% block govukServiceNavigation %}
+  {{ govukServiceNavigation({
     serviceName: serviceName,
     serviceUrl: serviceUrl,
-    useTudorCrown: true
-  }) }}
-
-  {% set signOutHtml %}
-    <div class="govuk-service-navigation__item">
-      <a class="govuk-service-navigation__link" href="{{ signOutHref }}">Sign out</a>
-    </div>
-  {% endset %}
-
-  {{ govukServiceNavigation({
     navigation: navigation,
-    slots: { end: { html: signOutHtml, align: "inline" } } if isSignedIn else {}
+    menuButtonText: t(locale, "common.serviceNavigation.menu"),
+    ariaLabel: t(locale, "common.serviceNavigation.label")
   }) }}
 {% endblock %}
 
-{% block pageTitle %}
-  {{ pageTitle }} | {{ serviceName }}
-{% endblock %}
+{% block pageTitle %}{{ pageTitle }} - {{ serviceName }} - GOV.UK{% endblock %}
 
 {% block beforeContent %}
-  {% if breadcrumbs.length > 1 %}
+  {# GOV.UK Design System: do not show breadcrumbs and a back link together #}
+  {% if showBreadcrumbs and breadcrumbs.length > 1 %}
     {{ govukBreadcrumbs({
-      items: breadcrumbs
+      items: breadcrumbs,
+      labelText: t(locale, "common.breadcrumbs.label")
+    }) }}
+  {# Real previous-step URL only — never render href="#" as a default #}
+  {% elif showBackLink and backLinkHref and backLinkHref != "#" %}
+    {{ govukBackLink({
+      text: backLinkText,
+      href: backLinkHref
+    }) }}
+  {# Default trail for a page with none of its own: Home > this page #}
+  {% elif showBreadcrumbs and breadcrumbHome and pageTitle %}
+    {{ govukBreadcrumbs({
+      items: [breadcrumbHome, { text: pageTitle }],
+      labelText: t(locale, "common.breadcrumbs.label")
     }) }}
   {% endif %}
 {% endblock %}
 
 {% block content %}{% endblock %}
 
-{% block footer %}
+{% block govukFooter %}
+  {% set contentLicenceHtml %}
+    {{ t(locale, "common.footer.oglPrefix") }} <a class="govuk-footer__link" href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" rel="license">{{ t(locale, "common.footer.oglLink") }}</a>{{ t(locale, "common.footer.oglSuffix") }}
+  {% endset %}
   {{ govukFooter({
     meta: {
+      visuallyHiddenTitle: t(locale, "common.footer.supportLinks"),
       items: [
         {
           href: "https://www.gov.uk/help/privacy-notice",
-          text: "Privacy"
+          text: t(locale, "common.footer.privacy")
         },
         {
           href: cookiesHref,
-          text: "Cookies"
+          text: t(locale, "common.footer.cookies")
         },
         {
           href: "https://www.gov.uk/help/accessibility-statement",
-          text: "Accessibility statement"
+          text: t(locale, "common.footer.accessibility")
         }
       ]
-    }
+    },
+    contentLicence: { html: contentLicenceHtml },
+    copyright: { text: "© " + t(locale, "common.footer.crownCopyright") }
   }) }}
 {% endblock %}
 

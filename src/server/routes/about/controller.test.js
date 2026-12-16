@@ -22,7 +22,29 @@ describe('#aboutController', () => {
       headers: authHeaders
     })
 
-    expect(result).toEqual(expect.stringContaining('About |'))
+    expect(result).toEqual(
+      expect.stringContaining('About - Report packaging data - GOV.UK')
+    )
+    expect(result).toEqual(expect.stringContaining('govuk-phase-banner'))
+    expect(result).toEqual(expect.stringContaining('Beta'))
+    expect(result).toEqual(expect.stringContaining('govuk-language-navigation'))
+    expect(result).toEqual(expect.stringContaining('govuk-breadcrumbs'))
+    expect(result).toEqual(
+      expect.stringContaining('href="/report-packaging-data"')
+    )
+    expect(result).not.toEqual(expect.stringContaining('Manage account'))
     expect(statusCode).toBe(statusCodes.ok)
+  })
+
+  test('Should keep Welsh in the breadcrumb link', async () => {
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/about?lang=cy',
+      headers: authHeaders
+    })
+
+    expect(result).toContain(
+      '<a class="govuk-breadcrumbs__link" href="/?lang=cy">'
+    )
   })
 })
