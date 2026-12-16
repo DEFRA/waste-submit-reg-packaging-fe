@@ -1,20 +1,22 @@
+import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
+import { translate } from '#/server/common/helpers/i18n/translate.js'
 import { ApiError } from '#/server/services/base/api-error.js'
 import { statusCodes } from '../constants/status-codes.js'
 
-function statusCodeMessage(statusCode) {
+function statusCodeMessage(locale, statusCode) {
   switch (statusCode) {
     case statusCodes.notFound:
-      return 'Page not found'
+      return translate(locale, 'errors.pageNotFound')
     case statusCodes.forbidden:
-      return 'Forbidden'
+      return translate(locale, 'errors.forbidden')
     case statusCodes.unauthorized:
-      return 'Unauthorized'
+      return translate(locale, 'errors.unauthorized')
     case statusCodes.badRequest:
-      return 'Bad Request'
+      return translate(locale, 'errors.badRequest')
     case statusCodes.serviceUnavailable:
-      return 'Sorry, there is a problem with the service. Try again later.'
+      return translate(locale, 'errors.serviceUnavailable')
     default:
-      return 'Something went wrong'
+      return translate(locale, 'errors.somethingWentWrong')
   }
 }
 
@@ -87,7 +89,8 @@ export async function catchAll(request, h) {
   const statusCode = isApiError
     ? apiErrorStatusCode(response)
     : response.output.statusCode
-  const errorMessage = statusCodeMessage(statusCode)
+  const locale = getLocale(request)
+  const errorMessage = statusCodeMessage(locale, statusCode)
 
   if (isApiError) {
     logApiError(request.logger, response)
@@ -97,7 +100,7 @@ export async function catchAll(request, h) {
 
   return h
     .view('error/index', {
-      pageTitle: `Error: ${errorMessage}`,
+      pageTitle: `${translate(locale, 'common.errorPrefix')} ${errorMessage}`,
       heading: statusCode,
       message: errorMessage,
       // crumb adds it to a matched route's page itself; the not-found route needs it set here.

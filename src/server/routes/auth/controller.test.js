@@ -16,14 +16,19 @@ const credentials = {
   profile: { sub: '00000000-0000-4000-8000-000000000001' }
 }
 
-function createRequest({ auth = {}, query = {}, returnUrl } = {}) {
+function createRequest({ auth = {}, query = {}, returnUrl, authLocale } = {}) {
+  const session = { authReturnUrl: returnUrl, authLocale }
+
   return {
     auth: { isAuthenticated: true, credentials, ...auth },
+    // The sign-in return, where the language kept for sign-in is read.
+    path: '/signin-oidc',
     query,
+    headers: {},
     info: { host: 'localhost:3000' },
     logger: { warn: vi.fn() },
     yar: {
-      get: vi.fn((key) => (key === 'authReturnUrl' ? returnUrl : undefined)),
+      get: vi.fn((key) => session[key]),
       set: vi.fn(),
       reset: vi.fn()
     }
@@ -72,6 +77,36 @@ describe('signInOidcController', () => {
     const response = signInOidcController.handler(request, createToolkit())
 
     expect(response).toEqual({ location: '/about?section=2' })
+  })
+
+  test('Should return the user in the language they were in before signing in', () => {
+    const request = createRequest({
+      returnUrl: '/report-packaging-data',
+      authLocale: 'cy'
+    })
+
+    const response = signInOidcController.handler(request, createToolkit())
+
+    expect(response).toEqual({ location: '/report-packaging-data?lang=cy' })
+  })
+
+  test('Should send the user home in the language they were in, when there is no return URL', () => {
+    const request = createRequest({ authLocale: 'cy' })
+
+    const response = signInOidcController.handler(request, createToolkit())
+
+    expect(response).toEqual({ location: '/?lang=cy' })
+  })
+
+  test('Should not add the language twice to a return URL that names it', () => {
+    const request = createRequest({
+      returnUrl: '/report-packaging-data?lang=cy',
+      authLocale: 'cy'
+    })
+
+    const response = signInOidcController.handler(request, createToolkit())
+
+    expect(response).toEqual({ location: '/report-packaging-data?lang=cy' })
   })
 
   test.each(['https://example.com/', '//example.com/'])(

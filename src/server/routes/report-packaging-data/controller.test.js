@@ -169,6 +169,42 @@ describe('#reportPackagingDataController', () => {
     await server.stop({ timeout: 0 })
   })
 
+  // All of the page's text comes from the locale files, so it is all in the page's language, and
+  // <html lang> says so for the whole page.
+  test('Should show the page in Welsh, marking text whose Welsh is awaited', async () => {
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=cy',
+      headers: authHeaders
+    })
+
+    const $ = load(result)
+    expect($('html').attr('lang')).toBe('cy')
+    expect($('main').attr('lang')).toBeUndefined()
+    expect($('h1').text().trim()).toBe('Report packaging data (welsh)')
+    expect(
+      $('thead th')
+        .map((_, cell) => $(cell).text().trim())
+        .get()
+    ).toEqual([
+      'Reporting period (welsh)',
+      'Deadline (welsh)',
+      'Statws',
+      'Action (welsh)'
+    ])
+    expect($('tbody td').first().text()).toContain(
+      'January to June (H1) (welsh)'
+    )
+    expect($('tbody td').eq(1).text().trim()).toBe('1 Hydref 2026')
+    expect($('tbody .govuk-tag').text().trim()).toBe('Not started (welsh)')
+    expect($('[data-testid="report-now-2026-H1"]').text()).toBe(
+      'Report now (welsh) for January to June 2026 (H1) (welsh) (welsh)'
+    )
+    expect($('[data-testid="report-now-2026-H1"]').attr('href')).toBe(
+      '/report-packaging-data/start?period=2026-H1&lang=cy'
+    )
+  })
+
   test('Should show the data collection periods a producer can report for', async () => {
     const { result, statusCode } = await server.inject({
       method: 'GET',
@@ -339,11 +375,11 @@ describe('#reportPackagingDataController', () => {
   })
 
   test('Should escape the period text it shows', async () => {
+    // The period's text is looked up by its id, so the id is what reaches the page: with no text
+    // for it, translate gives back the key, which holds the id.
     dataCollectionPeriods.push({
-      id: '2099-"><b>',
+      id: '2099-"><img src=x onerror="alert(1)"><b>',
       year: 2099,
-      months: '<img src=x onerror="alert(1)">',
-      half: 'H1',
       deadline: '2099-10-01'
     })
 
@@ -563,7 +599,7 @@ describe('#reportPackagingDataStartController', () => {
     expect(statusCode).toBe(statusCodes.ok)
     expect($('html').attr('lang')).toBe('cy')
     expect($('head > title').text()).toBe(
-      'Rhoi gwybod am ddata pecynwaith - Report packaging data - GOV.UK'
+      'Rhoi gwybod am ddata pecynwaith - Report packaging data (welsh) - GOV.UK'
     )
     expect($('[data-testid="app-heading-title"]').text().trim()).toBe(
       'Rhoi gwybod am ddata pecynwaith'
@@ -590,9 +626,41 @@ describe('#reportPackagingDataStartController', () => {
     expect($('.govuk-language-navigation__link').attr('href')).toBe(
       '/report-packaging-data/start?period=2026-H1&lang=en'
     )
+    expect($('.govuk-language-navigation').attr('aria-label')).toBe('Iaith')
+    // The GOV.UK components' own labels, which default to English
+    expect($('.govuk-breadcrumbs').attr('aria-label')).toBe(
+      'Breadcrumb (welsh)'
+    )
+    expect($('section.govuk-service-navigation').attr('aria-label')).toBe(
+      'Service information (welsh)'
+    )
+    expect($('.govuk-service-navigation__wrapper').attr('aria-label')).toBe(
+      'Menu (welsh)'
+    )
+    expect($('.govuk-skip-link').text().trim()).toBe("Neidio i'r prif gynnwys")
+    expect($('.govuk-footer__inline-list').text()).toContain('Preifatrwydd')
   })
 
-  test('Should remember Welsh for the rest of the session', async () => {
+  test('Should keep Welsh in the links to the next page, the breadcrumb and the service', async () => {
+    const { $ } = await getPage(
+      '/report-packaging-data/start?period=2026-H1&lang=cy',
+      await signIn(server)
+    )
+
+    expect($('[data-testid="start-now"]').attr('href')).toBe(
+      '/report-packaging-data/packaging-report-upload?period=2026-H1&lang=cy'
+    )
+    expect($('.govuk-breadcrumbs__link').attr('href')).toBe(
+      '/report-packaging-data?lang=cy'
+    )
+    expect($('.govuk-service-navigation__service-name a').attr('href')).toBe(
+      '/?lang=cy'
+    )
+  })
+
+  // The language is carried in the address, as in the regulators' and obligations services, not
+  // remembered in the session (SUB-450).
+  test('Should show English when the address has no lang, after a page in Welsh', async () => {
     const headers = await signIn(server)
     await getPage(
       '/report-packaging-data/start?period=2026-H1&lang=cy',
@@ -603,6 +671,33 @@ describe('#reportPackagingDataStartController', () => {
       '/report-packaging-data/start?period=2026-H1',
       headers
     )
+
+    expect($('html').attr('lang')).toBe('en')
+    expect($('[data-testid="start-now"]').text().trim()).toBe('Start now')
+  })
+
+  // A browser in Welsh gets Welsh with no lang. English chosen with the toggle must then be carried
+  // in the links, or the next page falls back to the browser's Welsh.
+  test('Should keep English in the links for a browser whose language is Welsh', async () => {
+    const { $ } = await getPage(
+      '/report-packaging-data/start?period=2026-H1&lang=en',
+      { ...(await signIn(server)), 'accept-language': 'cy' }
+    )
+
+    expect($('html').attr('lang')).toBe('en')
+    expect($('[data-testid="start-now"]').attr('href')).toBe(
+      '/report-packaging-data/packaging-report-upload?period=2026-H1&lang=en'
+    )
+    expect($('.govuk-breadcrumbs__link').attr('href')).toBe(
+      '/report-packaging-data?lang=en'
+    )
+  })
+
+  test('Should show Welsh to a browser whose language is Welsh', async () => {
+    const { $ } = await getPage('/report-packaging-data/start?period=2026-H1', {
+      ...(await signIn(server)),
+      'accept-language': 'cy-GB,cy;q=0.9'
+    })
 
     expect($('html').attr('lang')).toBe('cy')
     expect($('[data-testid="start-now"]').text().trim()).toBe('Dechrau nawr')
@@ -1827,6 +1922,23 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     )
   })
 
+  // The day and month come from Intl's Welsh; am and pm from the locale files, as Intl gives
+  // English ones for Welsh.
+  test.each([
+    ['2026-07-01T13:05:00+00:00', '1 Gorffennaf 2026, 2:05pm (welsh)'],
+    ['2026-11-13T09:34:00+00:00', '13 Tachwedd 2026, 9:34am (welsh)']
+  ])('Should show the upload time %s in Welsh', async (sentAt, expected) => {
+    const headers = await userWithAnUpload(readyToSubmit({ sentAt }))
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: `${checkYourAnswers}&lang=cy`,
+      headers
+    })
+
+    expect(summaryOf(result)['Date and time uploaded (welsh)']).toBe(expected)
+  })
+
   test('Should link the file name to its download', async () => {
     const headers = await userWithAnUpload(readyToSubmit())
 
@@ -1975,6 +2087,25 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
       expect(fetchMock).not.toHaveBeenCalled()
     }
   )
+
+  // Not expected of the backend, but the page sends the user back rather than showing an error.
+  test('Should send the user back to choose a period when the submission has no file', async () => {
+    backendReturns([tile()], {
+      packagingSubmission: submission({
+        nextStep: 'SubmitToRegulator',
+        latestFile: null
+      })
+    })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers: await signIn(server)
+    })
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe('/report-packaging-data')
+  })
 
   test("Should take the period from the submission, by the backend's tiles", async () => {
     // The first tile is another period's: the submission's is found by its id.
@@ -2407,5 +2538,230 @@ describe('#reportPackagingDataSubmittedController', () => {
     })
 
     expect(statusCode).toBe(statusCodes.notFound)
+  })
+})
+
+// SUB-450: Welsh is carried in the address (?lang=cy) through the journey, including the CDP
+// uploader's redirect and this service's own redirects.
+describe('report packaging data journey in Welsh', () => {
+  const uploadPage =
+    '/report-packaging-data/packaging-report-upload?period=2026-H1&lang=cy'
+  const checkYourAnswers = `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}&lang=cy`
+  let server
+
+  beforeAll(async () => {
+    server = await createTestServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  async function getPage(url, headers) {
+    const response = await server.inject({ method: 'GET', url, headers })
+
+    return { ...response, $: load(response.result) }
+  }
+
+  /** The checking page as the uploader sends the browser to it, for the upload last started. */
+  function ownCheckingPage() {
+    return JSON.parse(callsTo(initiateUrl).at(-1)[1].body).redirect
+  }
+
+  test('Should show the upload page in Welsh, with its back link in Welsh', async () => {
+    const { $ } = await getPage(uploadPage, await signIn(server))
+
+    expect($('html').attr('lang')).toBe('cy')
+    expect($('.govuk-back-link').attr('href')).toBe(
+      '/report-packaging-data/start?period=2026-H1&lang=cy'
+    )
+    expect($('.govuk-back-link').text().trim()).toBe('Yn ôl')
+  })
+
+  test('Should have the uploader send the browser on in Welsh', async () => {
+    await getPage(uploadPage, await signIn(server))
+
+    expect(ownCheckingPage()).toMatch(
+      /^\/report-packaging-data\/checking-packaging-data-file\?.*&lang=cy$/
+    )
+  })
+
+  test('Should show the checking page in Welsh', async () => {
+    const headers = await signIn(server)
+    await getPage(uploadPage, headers)
+
+    const { $ } = await getPage(ownCheckingPage(), headers)
+
+    expect($('html').attr('lang')).toBe('cy')
+  })
+
+  test('Should go on to check your answers in Welsh', async () => {
+    const headers = await signIn(server)
+    await getPage(uploadPage, headers)
+    backendReturns([tile()], {
+      packagingSubmission: submission({ nextStep: 'SubmitToRegulator' })
+    })
+
+    const response = await getPage(ownCheckingPage(), headers)
+
+    expect(response.headers.location).toBe(checkYourAnswers)
+  })
+
+  test('Should send the user back to upload again in Welsh', async () => {
+    const headers = await signIn(server)
+    await getPage(uploadPage, headers)
+    backendReturns([tile()], {
+      packagingSubmission: submission({
+        nextStep: 'UploadFile',
+        latestFile: {
+          id: FILE_ID,
+          status: 'Rejected',
+          rejectionCode: 'FILE_VIRUS'
+        }
+      })
+    })
+
+    const response = await getPage(ownCheckingPage(), headers)
+
+    expect(response.headers.location).toBe(uploadPage)
+  })
+
+  test('Should send English redirects with no lang', async () => {
+    const headers = await signIn(server)
+    await getPage(
+      '/report-packaging-data/packaging-report-upload?period=2026-H1',
+      headers
+    )
+    backendReturns([tile()], {
+      packagingSubmission: submission({ nextStep: 'SubmitToRegulator' })
+    })
+
+    const response = await getPage(ownCheckingPage(), headers)
+
+    expect(response.headers.location).toBe(
+      `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}`
+    )
+  })
+
+  const submittedPage = `/report-packaging-data/upload-success?${SUBMISSION_QUERY}&lang=cy`
+
+  test('Should link a submitted period to what was submitted, in Welsh', async () => {
+    backendReturns([tile()], {
+      foundSubmission: { ...submission(), status: 'SubmittedToRegulator' }
+    })
+
+    const { $ } = await getPage(
+      '/report-packaging-data?lang=cy',
+      await signIn(server)
+    )
+
+    expect($('[data-testid="report-now-2026-H1"]').attr('href')).toBe(
+      submittedPage
+    )
+  })
+
+  test('Should send the user to the submitted page in Welsh when the period has been submitted', async () => {
+    const answering = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation(async (url, options) =>
+      url === startUploadUrl
+        ? json(
+            {
+              errorCode: 'packaging.upload_not_allowed',
+              packagingSubmissionId: SUBMISSION_ID
+            },
+            409
+          )
+        : answering(url, options)
+    )
+
+    const response = await getPage(uploadPage, await signIn(server))
+
+    expect(response.headers.location).toBe(submittedPage)
+  })
+
+  test("Should keep Welsh in check your upload's form and download link", async () => {
+    backendReturns([tile()], { packagingSubmission: checkedSubmission() })
+
+    const { $ } = await getPage(checkYourAnswers, await signIn(server))
+
+    expect($('[data-testid="app-page-body"] form').attr('action')).toBe(
+      checkYourAnswers
+    )
+    expect($('a[download]').attr('href')).toBe(
+      `/report-packaging-data/uploaded-file?${SUBMISSION_QUERY}&file=${FILE_ID}&lang=cy`
+    )
+  })
+
+  test('Should send a submission already with the regulator to its submitted page in Welsh', async () => {
+    backendReturns([tile()], { packagingSubmission: submittedSubmission() })
+
+    const response = await getPage(checkYourAnswers, await signIn(server))
+
+    expect(response.headers.location).toBe(submittedPage)
+  })
+
+  /** Posts check your upload's form, in Welsh, as a browser would after loading the page. */
+  async function submitInWelsh(fields) {
+    backendReturns([tile()], { packagingSubmission: checkedSubmission() })
+    backendAlsoReturns({
+      [`${submissionUrl}/submit`]: () => json(submittedSubmission())
+    })
+    const headers = await signIn(server)
+    const page = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers
+    })
+    const crumb = /name="crumb" value="([^"]*)"/.exec(page.result)?.[1]
+    const newCookies = [page.headers['set-cookie'] ?? []]
+      .flat()
+      .map((cookie) => cookie.split(';')[0])
+
+    return server.inject({
+      method: 'POST',
+      url: checkYourAnswers,
+      headers: {
+        cookie: [headers.cookie, ...newCookies].join('; '),
+        'content-type': 'application/x-www-form-urlencoded'
+      },
+      payload: new URLSearchParams({ crumb, ...fields }).toString()
+    })
+  }
+
+  test('Should submit and go to the submitted page in Welsh', async () => {
+    const response = await submitInWelsh({
+      file: FILE_ID,
+      'packaging-data-confirmation': 'confirmed'
+    })
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(submittedPage)
+  })
+
+  test('Should show the confirmation error in Welsh', async () => {
+    const response = await submitInWelsh({ file: FILE_ID })
+
+    const $ = load(response.result)
+    expect($('html').attr('lang')).toBe('cy')
+    expect($('.govuk-error-summary__list').text().trim()).toBe(
+      'Confirm that the data you are submitting is accurate (welsh)'
+    )
+    expect($('.govuk-error-message .govuk-visually-hidden').text()).toBe(
+      'Error (welsh):'
+    )
+  })
+
+  test("Should keep Welsh in the submitted page's links", async () => {
+    backendReturns([tile()], { packagingSubmission: submittedSubmission() })
+
+    const { $ } = await getPage(submittedPage, await signIn(server))
+
+    expect($('[data-testid="view-status"]').attr('href')).toBe(
+      '/report-packaging-data?lang=cy'
+    )
+    expect(
+      $('[data-testid="return-to-report-packaging-data"]').attr('href')
+    ).toBe('/report-packaging-data?lang=cy')
   })
 })

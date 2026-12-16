@@ -4,7 +4,10 @@
 
 {% if languageNavigationItems %}
   {% set languageNavigationHtml %}
-    {{ govukLanguageNavigation({ items: languageNavigationItems }) }}
+    {{ govukLanguageNavigation({
+      ariaLabel: languageNavigationLabel,
+      items: languageNavigationItems
+    }) }}
   {% endset %}
 {% endif %}
 
@@ -13,6 +16,8 @@
     serviceName: serviceName,
     serviceUrl: serviceUrl,
     navigation: navigation,
+    menuButtonText: t(locale, "common.serviceNavigation.menu"),
+    ariaLabel: t(locale, "common.serviceNavigation.label"),
     slots: {
       end: {
         html: languageNavigationHtml,
@@ -25,8 +30,8 @@
 {% block headerEnd %}
   {{ govukPhaseBanner({
     tag: {
-      text: "Beta"
+      text: t(locale, "common.phaseBanner.tag")
     },
-    html: 'This is a new service – your <a class="govuk-link" rel="noreferrer noopener" target="_blank" href="https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C">feedback (opens in a new tab)</a> will help us to improve it.'
+    html: t(locale, "common.phaseBanner.html")
   }) }}
 {% endblock %}

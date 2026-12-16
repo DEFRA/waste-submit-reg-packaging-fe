@@ -58,6 +58,122 @@ describe('Sign-in, with a mock identity provider', () => {
     expect(signedIn.headers.location).toBe('/about?section=2')
   })
 
+  test('Should return the user to the page they asked for in Welsh, in Welsh', async () => {
+    const signedOut = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=cy'
+    })
+
+    const signedIn = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc',
+      headers: cookieHeadersFromResponse(signedOut)
+    })
+
+    expect(signedIn.headers.location).toBe('/report-packaging-data?lang=cy')
+  })
+
+  // A sign-in left unfinished leaves Welsh in the session. The next sign-in keeps the language
+  // the user is in then, not that one.
+  test('Should keep the language of the latest sign-in, not one left unfinished', async () => {
+    const welsh = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=cy'
+    })
+    const session = cookieHeadersFromResponse(welsh)
+
+    await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data',
+      headers: session
+    })
+    const error = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc?error=access_denied',
+      headers: session
+    })
+
+    expect(error.result).toContain('<html lang="en"')
+  })
+
+  // The language kept for sign-in is only read when B2C sends the user back.
+  test('Should not let an unfinished sign-in change the language of other pages', async () => {
+    const welsh = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=cy'
+    })
+
+    const cookies = await server.inject({
+      method: 'GET',
+      url: '/cookies',
+      headers: cookieHeadersFromResponse(welsh)
+    })
+
+    expect(cookies.statusCode).toBe(statusCodes.ok)
+    expect(cookies.result).toContain('<html lang="en"')
+  })
+
+  test("Should keep English in the sign-in error page's links when the browser language is Welsh", async () => {
+    const signedOut = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=en',
+      headers: { 'accept-language': 'cy' }
+    })
+
+    const error = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc?error=access_denied',
+      headers: {
+        ...cookieHeadersFromResponse(signedOut),
+        'accept-language': 'cy'
+      }
+    })
+
+    expect(error.result).toContain('<html lang="en"')
+    expect(error.result).toContain('href="/cookies?lang=en"')
+  })
+
+  // A browser in Welsh, with English chosen: sign-in keeps English, so it isn't lost to the
+  // browser's language on the way back.
+  test('Should keep English for sign-in when the browser language is Welsh', async () => {
+    const signedOut = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=en',
+      headers: { 'accept-language': 'cy' }
+    })
+
+    const error = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc?error=access_denied',
+      headers: {
+        ...cookieHeadersFromResponse(signedOut),
+        'accept-language': 'cy'
+      }
+    })
+
+    expect(error.result).toContain('<html lang="en"')
+  })
+
+  test('Should keep the language only until the user is signed in', async () => {
+    const signedOut = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=cy'
+    })
+    const signedIn = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc',
+      headers: cookieHeadersFromResponse(signedOut)
+    })
+
+    const page = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data',
+      headers: cookieHeadersFromResponse(signedIn)
+    })
+
+    expect(page.result).toContain('<html lang="en"')
+  })
+
   test('Should start a new session when the user signs in', async () => {
     const signedOut = await server.inject({ method: 'GET', url: '/about' })
     const oldSession = cookieHeadersFromResponse(signedOut)
@@ -83,6 +199,23 @@ describe('Sign-in, with a mock identity provider', () => {
     expect(response.result).toContain(
       'Sorry, there is a problem signing you in'
     )
+  })
+
+  // B2C returns to /signin-oidc with no ?lang, so the language is kept in the session meanwhile.
+  test('Should show the error page in the language the user was in before signing in', async () => {
+    const signedOut = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data?lang=cy'
+    })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc?error=access_denied',
+      headers: cookieHeadersFromResponse(signedOut)
+    })
+
+    expect(response.statusCode).toBe(statusCodes.unauthorized)
+    expect(response.result).toContain('<html lang="cy"')
   })
 
   test('Should show a sign out link to signed-in users', async () => {

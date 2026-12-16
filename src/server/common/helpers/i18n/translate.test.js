@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -18,6 +18,13 @@ function keysOf(dictionary, prefix = '') {
 }
 
 describe('#translate', () => {
+  test.each(['cy-GB', 'CY'])(
+    'Should read a locale given as %s as cy',
+    (locale) => {
+      expect(translate(locale, 'common.nav.home')).toBe('Hafan')
+    }
+  )
+
   test('Should return the English text', () => {
     expect(translate('en', 'reportPackagingData.start.startNow')).toBe(
       'Start now'
@@ -104,5 +111,34 @@ describe('locale files', () => {
 
   test('Should not have Welsh for a key that has no English', () => {
     expect(cy.filter((key) => !en.includes(key))).toEqual([])
+  })
+})
+
+describe('text used in templates', () => {
+  const templatesPath = path.resolve(localesPath, '..')
+
+  function templateFiles(dir) {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const entryPath = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        return templateFiles(entryPath)
+      }
+      return entry.name.endsWith('.njk') ? [entryPath] : []
+    })
+  }
+
+  // t() shows the key itself when there is no text for it, so a mistyped key would reach the page.
+  const keys = templateFiles(templatesPath).flatMap((file) =>
+    [...readFileSync(file, 'utf-8').matchAll(/\bt\(locale, "([^"]+)"/g)].map(
+      ([, key]) => key
+    )
+  )
+
+  test('Should find the keys the layouts use', () => {
+    expect(keys).toContain('common.skipLink')
+  })
+
+  test('Should have English for every key a template uses', () => {
+    expect(keys.filter((key) => !hasTranslation(key))).toEqual([])
   })
 })

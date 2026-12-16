@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto'
 import Boom from '@hapi/boom'
 
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
-import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
+import {
+  localeUrlFor,
+  redirectWithLocale
+} from '#/server/common/helpers/i18n/locale-url.js'
 import {
   hasTranslation,
   pageI18n,
@@ -17,11 +20,13 @@ import {
 } from '#/server/services/backend-api.service.js'
 import { trimTrailingSlashes } from '#/server/services/base/base-api.service.js'
 import { createCdpUploaderService } from '#/server/services/cdp-uploader.service.js'
+import { dataCollectionPeriods } from './data-collection-periods.js'
 import {
-  dataCollectionPeriods,
-  describeDataCollectionPeriod
-} from './data-collection-periods.js'
-import { dataPeriodOf, producerUser, SUBMITTER } from './data-period.js'
+  dataPeriodOf,
+  dataPeriodTextKey,
+  producerUser,
+  SUBMITTER
+} from './data-period.js'
 import {
   checkYourAnswersPath,
   pathWithQuery,
@@ -31,8 +36,6 @@ import {
   REPORT_PACKAGING_DATA_UPLOAD_PATH,
   submittedPath
 } from './paths.js'
-
-const PAGE_HEADING = 'Report packaging data'
 
 /**
  * The session key holding what this session knows about the uploads it started. The journey itself
@@ -111,9 +114,14 @@ function periodPath(path, periodId) {
   return `${path}?${new URLSearchParams({ period: periodId })}`
 }
 
+/** A link to one of this service's pages, in the request's language (see locale-url.js). */
+function pageHref(request, path) {
+  return localeUrlFor(request, withForwardedPrefix(request, path))
+}
+
 /** A link to a page about one data period. */
 function periodHref(request, path, periodId) {
-  return withForwardedPrefix(request, periodPath(path, periodId))
+  return pageHref(request, periodPath(path, periodId))
 }
 
 /**
@@ -192,7 +200,12 @@ export const reportPackagingDataController = {
 
         return {
           ...period,
-          description: describeDataCollectionPeriod(period),
+          // Keys built from the period's id: data-collection-periods.test.js checks each has text.
+          months: translate(
+            locale,
+            `reportPackagingData.periodList.months.${period.id}`
+          ),
+          description: translate(locale, dataPeriodTextKey(period.id)),
           status: {
             text: translate(locale, `reportPackagingData.statuses.${textKey}`),
             classes: tagClasses
@@ -202,10 +215,7 @@ export const reportPackagingDataController = {
             submission?.status === 'SubmittedToRegulator'
               ? {
                   text: translate(locale, 'reportPackagingData.viewSubmission'),
-                  href: withForwardedPrefix(
-                    request,
-                    submittedPath(submission.id)
-                  )
+                  href: pageHref(request, submittedPath(submission.id))
                 }
               : {
                   text: translate(locale, 'reportPackagingData.reportNow'),
@@ -216,8 +226,8 @@ export const reportPackagingDataController = {
     )
 
     return h.view('report-packaging-data/index', {
-      pageTitle: PAGE_HEADING,
-      heading: PAGE_HEADING,
+      pageTitle: translate(locale, 'reportPackagingData.periodList.pageTitle'),
+      heading: translate(locale, 'reportPackagingData.periodList.heading'),
       periods
     })
   }
@@ -269,7 +279,6 @@ export const reportPackagingDataStartController = {
     const t = pageI18n(locale, 'reportPackagingData.start')
 
     return h.view('report-packaging-data/start', {
-      htmlLang: locale,
       pageTitle: t('pageTitle'),
       heading: t('heading'),
       caption: translate(locale, period.textKey),
@@ -277,13 +286,12 @@ export const reportPackagingDataStartController = {
       breadcrumbs: [
         {
           text: t('breadcrumbPackagingEpr'),
-          href: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)
+          href: pageHref(request, REPORT_PACKAGING_DATA_PATH)
         },
         {
           text: t('heading')
         }
       ],
-      languageNavigationItems: buildLanguageNavigationItems(request, locale),
       beforeYouStart: t('beforeYouStart'),
       readTheGuidanceOn: t('readTheGuidanceOn'),
       guidanceLinks: Object.entries(GUIDANCE_LINKS).map(([key, href]) => ({
@@ -356,7 +364,7 @@ export const reportPackagingDataUploadController = {
 
     // The period's submission is with the regulator: there is nothing to upload until they decide.
     if (upload.uploadNotAllowed) {
-      return h.redirect(submittedPath(submission))
+      return redirectWithLocale(h, request, submittedPath(submission))
     }
 
     if (upload.uploadInProgress) {
@@ -366,7 +374,9 @@ export const reportPackagingDataUploadController = {
 
       // Named in the address only if this session sent its file, as after Back from its own
       // "checking" page. Otherwise the file being waited for is someone else's.
-      return h.redirect(
+      return redirectWithLocale(
+        h,
+        request,
         checkingPath({
           submission,
           file: sentByThisSession ? newest.fileId : undefined,
@@ -378,7 +388,9 @@ export const reportPackagingDataUploadController = {
     const uploadReference = randomUUID()
 
     const { uploadId, uploadUrl } = await createCdpUploaderService().initiate({
-      redirect: withForwardedPrefix(
+      // The uploader sends the browser here once it has the file: in the user's language, or a
+      // Welsh user would see the rest of the journey in English.
+      redirect: pageHref(
         request,
         checkingPath({
           submission,
@@ -409,41 +421,48 @@ export const reportPackagingDataUploadController = {
       newestUpload: uploadReference
     })
 
-    const locale = getLocale(request)
-    const t = pageI18n(locale, 'reportPackagingData.upload')
-    const [errorCode] = request.yar.flash(UPLOAD_ERROR_FLASH)
-    const errorMessage = errorCode
-      ? uploadErrorText(locale, errorCode)
-      : undefined
-
-    return h.view('report-packaging-data/packaging-report-upload', {
-      htmlLang: locale,
-      pageTitle: errorMessage
-        ? `${t('errorPrefix')} ${t('pageTitle')}`
-        : t('pageTitle'),
-      // The page writes its own caption and heading, below the error summary.
-      headingMode: 'none',
-      heading: t('heading'),
-      caption: translate(locale, period.textKey),
-      backLinkHref: startHref(request, period),
-      formAction: uploadUrl,
-      formEnctype: 'multipart/form-data',
-      // The form goes to the uploader, which has no use for our CSRF token and would store it.
-      omitCrumb: true,
-      buttonText: t('upload'),
-      preventDoubleClick: true,
-      fileMustBeIn: t('fileMustBeIn'),
-      csvFormat: { text: t('csvFormat'), href: CSV_FORMAT_GUIDANCE_LINK },
-      chooseFile: t('chooseFile'),
-      chooseFileButton: t('chooseFileButton'),
-      dropInstruction: t('dropInstruction'),
-      noFileChosen: t('noFileChosen'),
-      enteredDropZone: t('enteredDropZone'),
-      leftDropZone: t('leftDropZone'),
-      errorSummaryTitle: t('errorSummaryTitle'),
-      errorMessage
-    })
+    return uploadPageView(request, h, period, uploadUrl)
   }
+}
+
+/**
+ * The upload page itself, once the upload has started: the form posts to the uploader's
+ * `uploadUrl`. An error flashed by the "checking" page is shown once.
+ */
+function uploadPageView(request, h, period, uploadUrl) {
+  const locale = getLocale(request)
+  const t = pageI18n(locale, 'reportPackagingData.upload')
+  const [errorCode] = request.yar.flash(UPLOAD_ERROR_FLASH)
+  const errorMessage = errorCode
+    ? uploadErrorText(locale, errorCode)
+    : undefined
+
+  return h.view('report-packaging-data/packaging-report-upload', {
+    pageTitle: errorMessage
+      ? `${t('errorPrefix')} ${t('pageTitle')}`
+      : t('pageTitle'),
+    // The page writes its own caption and heading, below the error summary.
+    headingMode: 'none',
+    heading: t('heading'),
+    caption: translate(locale, period.textKey),
+    backLinkHref: startHref(request, period),
+    formAction: uploadUrl,
+    formEnctype: 'multipart/form-data',
+    // The form goes to the uploader, which has no use for our CSRF token and would store it.
+    omitCrumb: true,
+    buttonText: t('upload'),
+    preventDoubleClick: true,
+    fileMustBeIn: t('fileMustBeIn'),
+    csvFormat: { text: t('csvFormat'), href: CSV_FORMAT_GUIDANCE_LINK },
+    chooseFile: t('chooseFile'),
+    chooseFileButton: t('chooseFileButton'),
+    dropInstruction: t('dropInstruction'),
+    noFileChosen: t('noFileChosen'),
+    enteredDropZone: t('enteredDropZone'),
+    leftDropZone: t('leftDropZone'),
+    errorSummaryTitle: t('errorSummaryTitle'),
+    errorMessage
+  })
 }
 
 /**
@@ -504,7 +523,8 @@ export const reportPackagingDataCheckingFileController = {
     const user = producerUser(request)
 
     // A redirect is given this service's own path: the forwarded prefix is added for every
-    // redirect in one place (plugins/forwarded-prefix-redirects.js).
+    // redirect in one place (plugins/forwarded-prefix-redirects.js). redirectWithLocale keeps the
+    // user's language.
 
     // Someone else's file: wait for it, then go back to the upload page with nothing to say.
     if (!fileId || !ownReference) {
@@ -513,7 +533,11 @@ export const reportPackagingDataCheckingFileController = {
 
       return nextStep === 'AwaitFileCheck'
         ? checkingFileView(request, h)
-        : h.redirect(await uploadPathFor(submissionPeriodId))
+        : redirectWithLocale(
+            h,
+            request,
+            await uploadPathFor(submissionPeriodId)
+          )
     }
 
     // What the session that showed the upload form remembers of this upload. A session started
@@ -603,7 +627,7 @@ async function uploadAgain(request, h, reason, submissionPeriodId) {
   const uploadPath = await uploadPathFor(submissionPeriodId)
   request.yar.flash(UPLOAD_ERROR_FLASH, reason)
 
-  return h.redirect(uploadPath)
+  return redirectWithLocale(h, request, uploadPath)
 }
 
 /**
@@ -626,7 +650,11 @@ function afterFileSent(
 
   return errorCode
     ? uploadAgain(request, h, errorCode, submission.submissionPeriodId)
-    : h.redirect(checkYourAnswersPath(packagingSubmissionId))
+    : redirectWithLocale(
+        h,
+        request,
+        checkYourAnswersPath(packagingSubmissionId)
+      )
 }
 
 /**
@@ -663,7 +691,6 @@ function checkingFileView(request, h) {
   const t = pageI18n(locale, 'reportPackagingData.checkingFile')
 
   return h.view('report-packaging-data/checking-packaging-data-file', {
-    htmlLang: locale,
     pageTitle: t('pageTitle'),
     heading: t('heading'),
     takesAFewSeconds: t('takesAFewSeconds'),

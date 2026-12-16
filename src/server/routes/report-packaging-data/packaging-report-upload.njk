@@ -37,7 +37,10 @@
     label: {
       text: chooseFile
     },
-    errorMessage: { text: errorMessage } if errorMessage,
+    errorMessage: {
+      text: errorMessage,
+      visuallyHiddenText: t(locale, "common.errorMessageHidden")
+    } if errorMessage,
     javascript: true,
     chooseFilesButtonText: chooseFileButton,
     dropInstructionText: dropInstruction,
