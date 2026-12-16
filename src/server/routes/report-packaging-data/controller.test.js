@@ -2088,25 +2088,6 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     }
   )
 
-  // Not expected of the backend, but the page sends the user back rather than showing an error.
-  test('Should send the user back to choose a period when the submission has no file', async () => {
-    backendReturns([tile()], {
-      packagingSubmission: submission({
-        nextStep: 'SubmitToRegulator',
-        latestFile: null
-      })
-    })
-
-    const response = await server.inject({
-      method: 'GET',
-      url: checkYourAnswers,
-      headers: await signIn(server)
-    })
-
-    expect(response.statusCode).toBe(302)
-    expect(response.headers.location).toBe('/report-packaging-data')
-  })
-
   test("Should take the period from the submission, by the backend's tiles", async () => {
     // The first tile is another period's: the submission's is found by its id.
     backendReturns([tile({ code: '2025-H2', id: 99 }), tile()], {

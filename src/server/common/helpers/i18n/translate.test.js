@@ -129,13 +129,14 @@ describe('text used in templates', () => {
 
   // t() shows the key itself when there is no text for it, so a mistyped key would reach the page.
   const keys = templateFiles(templatesPath).flatMap((file) =>
-    [...readFileSync(file, 'utf-8').matchAll(/\bt\(locale, "([^"]+)"/g)].map(
-      ([, key]) => key
-    )
+    [
+      ...readFileSync(file, 'utf-8').matchAll(/\bt\(locale, (["'])([^"']+)\1/g)
+    ].map(([, , key]) => key)
   )
 
-  test('Should find the keys the layouts use', () => {
+  test('Should find the keys the layouts use, in either kind of quotes', () => {
     expect(keys).toContain('common.skipLink')
+    expect(keys).toContain('common.nav.account')
   })
 
   test('Should have English for every key a template uses', () => {

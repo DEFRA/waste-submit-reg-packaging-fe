@@ -73,6 +73,24 @@ describe('Sign-in, with a mock identity provider', () => {
     expect(signedIn.headers.location).toBe('/report-packaging-data?lang=cy')
   })
 
+  // A form posted after the session ended has no page to return to, but keeps its language.
+  test('Should keep Welsh when a form posted in Welsh sends the user to sign in', async () => {
+    const signedOut = await server.inject({
+      method: 'POST',
+      url: '/report-packaging-data/check-your-answers?submission=abc&lang=cy'
+    })
+
+    expect(signedOut.headers.location).toBe('/signin-oidc')
+
+    const signedIn = await server.inject({
+      method: 'GET',
+      url: '/signin-oidc',
+      headers: cookieHeadersFromResponse(signedOut)
+    })
+
+    expect(signedIn.headers.location).toBe('/?lang=cy')
+  })
+
   // A sign-in left unfinished leaves Welsh in the session. The next sign-in keeps the language
   // the user is in then, not that one.
   test('Should keep the language of the latest sign-in, not one left unfinished', async () => {

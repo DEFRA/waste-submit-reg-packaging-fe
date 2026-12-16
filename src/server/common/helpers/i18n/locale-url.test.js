@@ -1,7 +1,6 @@
 import { vi } from 'vitest'
 
 import {
-  clearAuthLocale,
   localeUrl,
   localeUrlFor,
   persistAuthLocale,
@@ -176,8 +175,7 @@ describe('#persistAuthLocale', () => {
 
     return {
       store,
-      set: (key, value) => store.set(key, value),
-      clear: (key) => store.delete(key)
+      set: (key, value) => store.set(key, value)
     }
   }
 
@@ -187,15 +185,6 @@ describe('#persistAuthLocale', () => {
     persistAuthLocale({ yar }, 'cy')
 
     expect(yar.store.get('authLocale')).toBe('cy')
-  })
-
-  test('Should forget a language left by an earlier sign-in', () => {
-    const yar = createYar()
-    yar.set('authLocale', 'cy')
-
-    clearAuthLocale({ yar })
-
-    expect(yar.store.has('authLocale')).toBe(false)
   })
 
   test('Should keep English too, replacing a language left by an earlier sign-in', () => {

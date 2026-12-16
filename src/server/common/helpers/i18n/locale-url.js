@@ -89,13 +89,3 @@ export function redirectWithLocale(h, request, path) {
 export function persistAuthLocale(request, locale) {
   request.yar?.set(AUTH_LOCALE_SESSION_KEY, locale)
 }
-
-/**
- * Forgets the language kept for sign-in, when this trip to sign in has no page to return to, so
- * one kept by an earlier, unfinished sign-in isn't used.
- *
- * @param {import('@hapi/hapi').Request} request
- */
-export function clearAuthLocale(request) {
-  request.yar?.clear(AUTH_LOCALE_SESSION_KEY)
-}

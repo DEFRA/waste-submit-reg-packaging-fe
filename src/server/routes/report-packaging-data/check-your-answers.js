@@ -98,8 +98,7 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
     return redirectWithLocale(h, request, submittedPath(packagingSubmissionId))
   }
 
-  // Not ready, or (unexpectedly) no file to show: back to choose a period, not an error page.
-  if (nextStep !== 'SubmitToRegulator' || !cycle?.latestFile) {
+  if (nextStep !== 'SubmitToRegulator') {
     return redirectWithLocale(h, request, REPORT_PACKAGING_DATA_PATH)
   }
 
