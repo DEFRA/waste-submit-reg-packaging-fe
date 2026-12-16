@@ -102,13 +102,6 @@ const NO_FILE_SELECTED = 'NO_FILE_SELECTED'
  */
 const FILE_UPLOAD_FAILED = 'FILE_UPLOAD_FAILED'
 
-export const GUIDANCE_LINKS = {
-  eprForPackaging:
-    'https://www.gov.uk/government/collections/extended-producer-responsibility-for-packaging',
-  buildACsvFile: 'https://www.gov.uk/guidance/prepare-your-packaging-data-file',
-  regulations: 'https://www.legislation.gov.uk/uksi/2024/1332/contents'
-}
-
 /** The path of a page about one data period, which names it with `?period=`. */
 function periodPath(path, periodId) {
   return `${path}?${new URLSearchParams({ period: periodId })}`
@@ -309,21 +302,21 @@ export const reportPackagingDataStartController = {
             locale,
             'reportPackagingData.start.guidanceLinks.eprForPackaging'
           ),
-          href: GUIDANCE_LINKS.eprForPackaging
+          href: 'https://www.gov.uk/government/collections/extended-producer-responsibility-for-packaging'
         },
         {
           text: translate(
             locale,
             'reportPackagingData.start.guidanceLinks.buildACsvFile'
           ),
-          href: GUIDANCE_LINKS.buildACsvFile
+          href: 'https://www.gov.uk/guidance/prepare-your-packaging-data-file'
         },
         {
           text: translate(
             locale,
             'reportPackagingData.start.guidanceLinks.regulations'
           ),
-          href: GUIDANCE_LINKS.regulations
+          href: 'https://www.legislation.gov.uk/uksi/2024/1332/contents'
         }
       ],
       aiAssistant: {
