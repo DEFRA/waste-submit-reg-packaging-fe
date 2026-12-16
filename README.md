@@ -223,19 +223,28 @@ services keeps their language.
   service navigation on every page (`layouts/main.njk`, items from `language-navigation.js`). Each language is named
   in its own language. The regulators' and obligations services put the same links in their own components.
 - **Text.** Every word a page shows is in `src/server/locales/en.json` and `cy.json`, under the same key. Controllers
-  use `translate(locale, 'a.full.key')` (or `pageI18n(locale, 'a.page')` for one page's keys) from
-  `src/server/common/helpers/i18n/translate.js`; templates use `t(locale, "a.full.key")`. The layout's
+  use `translate(locale, 'a.full.key')` from `src/server/common/helpers/i18n/translate.js`; templates use
+  `t(locale, "a.full.key")`. Write the whole key, so lint can check it and a search finds where it's used. The layout's
   text (header, footer, cookie banner, phase banner) is under `common`. Where the Welsh hasn't come yet, `cy.json` has
   the English with ` (welsh)` on the end: see [src/server/locales/README.md](src/server/locales/README.md).
 - **Marking the language.** `page.njk` sets `<html lang>` from `locale`, and all of a page's text is in it.
-- **Trying it.** Select Cymraeg in the service navigation, or add `?lang=cy` to any address.
 
 #### Adding text
 
-Add the key to `en.json` with the English and to `cy.json` with the Welsh, or the English and ` (welsh)`, then use the
-key. The unit tests fail when `en.json` and `cy.json` don't have the same keys, or a template's `t(locale, "…")` key has
-no English. A key built at run time, such as one from a period id, needs a test of its own
-(`data-collection-periods.test.js` has one) or `hasTranslation()`.
+`npm run lint` (and so every pull request) fails when a page's text isn't in the locale files:
+
+| Check                 | Tool                                                                                                                    | Fails on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `lint:js`             | [eslint-plugin-i18next](https://github.com/edvardchen/eslint-plugin-i18next) `no-literal-string`, in `eslint.config.js` | Text written in a controller or helper that builds a page, for example `pageTitle: 'About'`, even one lower-case word in a text property (`heading: 'submitted'`), or text in an UPPER_CASE constant                                                                                                                                                                                                                                                                                                               |
+| `lint:js`             | [eslint-plugin-i18n-json](https://github.com/godaddy/eslint-plugin-i18n-json) `identical-keys`                          | A key in `en.json` that isn't in `cy.json`, or the other way round                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `lint:i18n-keys`      | [i18n-unused](https://github.com/mxmvshnvsk/i18n-unused) `display-missed`, in `i18n-unused.config.cjs`                  | A `translate(locale, '…')`, `hasTranslation('…')` or template `t(locale, "…")` whose key isn't in the locale files                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `lint:i18n-templates` | `scripts/lint-i18n-templates.js` (no published tool checks Nunjucks)                                                    | Text in a template's markup (including `alt`, `title`, `aria-label`); static text given to a component (`text: "…"`, `html: "…"`, `attributes: { "aria-label": "…" }`), output (`{{ "…" }}`, `{{ x or "…" }}`), set (`{% set heading = "…" %}`) or given by position (`myMacro("…")`, `x \| replace("a", "…")`); a GOV.UK component called without the param that replaces its built-in English, such as `govukBreadcrumbs` without `labelText`, or a form component's `errorMessage` without `visuallyHiddenText` |
+
+To fix one, add the key to `en.json` with the English and to `cy.json` with the Welsh, or the English and ` (welsh)`,
+then use the key. A key built at run time, such as one from a period id, can't be checked by lint: check it in a test
+(`data-collection-periods.test.js` does) or with `hasTranslation()`. The demo pages (`routes/demo`) aren't checked.
+
+- **Trying it.** Select Cymraeg in the service navigation, or add `?lang=cy` to any address.
 
 ## Uploading a packaging file
 

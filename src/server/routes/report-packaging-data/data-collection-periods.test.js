@@ -9,7 +9,7 @@ const locales = ['en', 'cy'].map((locale) => [
   )
 ])
 
-// The period list builds these keys from each period's id, so a search for the key won't find them.
+// The period list builds these keys from each period's id, so npm run lint can't see them.
 describe.each(dataCollectionPeriods.map(({ id }) => id))(
   'data collection period %s',
   (id) => {

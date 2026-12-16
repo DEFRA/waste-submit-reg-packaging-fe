@@ -72,13 +72,3 @@ export function translate(locale, key, params = {}) {
 export function hasTranslation(key) {
   return typeof getNestedValue(loadDictionary(DEFAULT_LOCALE), key) === 'string'
 }
-
-/**
- * A translate function for one page's keys.
- *
- * @param {string} locale
- * @param {string} pageKey - for example `reportPackagingData.start`
- */
-export function pageI18n(locale, pageKey) {
-  return (key, params = {}) => translate(locale, `${pageKey}.${key}`, params)
-}
