@@ -11,9 +11,24 @@
 // - Does NOT start with "//" (protocol-relative URL, which would navigate
 //   to an external domain)
 
+// - Has no backslash and no control character (tab, newline and the like):
+//   browsers read a backslash as a slash, and drop tabs and newlines from an
+//   address, so "/\evil.com" and "/<tab>/evil.com" would both go to
+//   //evil.com. An encoded one (%5C, %09) stays in the path, so it's safe.
+
+const isControlCharacter = (character) => {
+  const code = character.codePointAt(0)
+  return code < 0x20 || code === 0x7f
+}
+
 export function isSafeRedirect(url) {
   if (!url || typeof url !== 'string') {
     return false
   }
-  return url.startsWith('/') && !url.startsWith('//')
+  return (
+    url.startsWith('/') &&
+    !url.startsWith('//') &&
+    !url.includes('\\') &&
+    ![...url].some(isControlCharacter)
+  )
 }
