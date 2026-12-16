@@ -16,6 +16,7 @@ const apiUrl = config.get('wasteSubmitRegPackagingApi.baseUrl')
 const uploaderUrl = config.get('cdpUploader.url')
 const tilesUrl = `${apiUrl}/submission-periods/packaging-tiles?submitterType=DirectProducer&producerSize=Large`
 const startUploadUrl = `${apiUrl}/packaging/submissions/file-uploads`
+const findSubmissionUrl = `${apiUrl}/packaging/submissions?organisationId=${PLACEHOLDER_ORGANISATION_ID}&submissionPeriodId=7`
 const initiateUrl = `${uploaderUrl}/initiate`
 const uploadStatusUrl = `${uploaderUrl}/status/upload-1`
 
@@ -39,12 +40,12 @@ const USER_ID = '00000000-0000-4000-8000-000000000001'
 function submission({
   nextStep = 'AwaitFileCheck',
   latestFile = { id: FILE_ID, status: 'Uploading', rejectionCode: null },
-  submissionPeriod = 'A name'
+  submissionPeriodId = 7
 } = {}) {
   return {
     id: SUBMISSION_ID,
-    // The name of the tile the submission is for: tile() gives the same one.
-    submissionPeriod,
+    // The id of the tile the submission is for: tile() gives the same one.
+    submissionPeriodId,
     status: 'InProgress',
     nextStep,
     cycle: {
@@ -55,14 +56,20 @@ function submission({
 }
 
 /** A packaging submission period tile, as the backend returns it for a large direct producer. */
-function tile({ code = '2026-H1', isOpen = true, name = 'A name' } = {}) {
+function tile({
+  code = '2026-H1',
+  isOpen = true,
+  id = 7,
+  name = 'A name'
+} = {}) {
   return {
+    id,
     name,
     year: 2026,
     openingDate: '2026-07-01T00:00:00+01:00',
     deadlineDate: '2026-10-01T23:59:00+01:00',
     isOpen,
-    dataPeriods: [
+    dataCollectionPeriods: [
       {
         code,
         shortCode: code.split('-')[1],
@@ -91,6 +98,8 @@ function backendReturns(
   tiles,
   {
     packagingSubmission = submission(),
+    // The organisation's submission for the period, as the list of periods asks: none yet.
+    foundSubmission = null,
     uploadUrl = UPLOAD_URL,
     // What the uploader says of an upload it has received, with its file still being scanned.
     uploadStatus = {
@@ -118,6 +127,10 @@ function backendReturns(
         )
       case uploadStatusUrl:
         return json(uploadStatus)
+      case findSubmissionUrl:
+        return foundSubmission
+          ? json(foundSubmission)
+          : json({ errorCode: 'packaging.not_started' }, 404)
       case submissionUrl:
       case fileSentUrl:
         return json(packagingSubmission)
@@ -195,6 +208,86 @@ describe('#reportPackagingDataController', () => {
       'Not started',
       'Report now for January to June 2026 (H1)'
     ])
+  })
+
+  test.each([
+    ['InProgress', 'In progress', 'Report now for January to June 2026 (H1)'],
+    [
+      'SubmittedToRegulator',
+      'Submitted',
+      'View submission for January to June 2026 (H1)'
+    ],
+    [
+      'AcceptedByRegulator',
+      'Accepted by regulator',
+      'Report now for January to June 2026 (H1)'
+    ],
+    [
+      'RejectedByRegulator',
+      'Rejected by regulator',
+      'Report now for January to June 2026 (H1)'
+    ]
+  ])(
+    "Should show the status of the organisation's submission for the period: %s",
+    async (status, tag, action) => {
+      backendReturns([tile()], {
+        foundSubmission: { ...submission(), status }
+      })
+
+      const { result } = await server.inject({
+        method: 'GET',
+        url: '/report-packaging-data',
+        headers: authHeaders
+      })
+
+      const $ = load(result)
+      const cells = $('[data-testid="data-collection-periods"] tbody tr')
+        .first()
+        .find('td')
+        .map((_, cell) => $(cell).text().replaceAll(/\s+/g, ' ').trim())
+        .get()
+      expect(cells.slice(2)).toEqual([tag, action])
+
+      const [, options] = callsTo(findSubmissionUrl)[0]
+      expect(options.headers['X-User-Id']).toBe(USER_ID)
+      expect(options.headers['X-Organisation-Id']).toBe(
+        PLACEHOLDER_ORGANISATION_ID
+      )
+    }
+  )
+
+  test('Should link a submitted period to what was submitted', async () => {
+    backendReturns([tile()], {
+      foundSubmission: { ...submission(), status: 'SubmittedToRegulator' }
+    })
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data',
+      headers: authHeaders
+    })
+
+    expect(
+      load(result)('[data-testid="report-now-2026-H1"]').attr('href')
+    ).toBe(`/report-packaging-data/upload-success?${SUBMISSION_QUERY}`)
+  })
+
+  test('Should show a period the backend does not offer as not started, without asking for a submission', async () => {
+    backendReturns([])
+
+    const { result, statusCode } = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data',
+      headers: authHeaders
+    })
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(
+      load(result)('[data-testid="data-collection-periods"] .govuk-tag')
+        .text()
+        .trim()
+    ).toBe('Not started')
+    expect(callsTo(findSubmissionUrl)).toHaveLength(0)
   })
 
   test('Should link the 2026 H1 option to the start page for that period', async () => {
@@ -697,6 +790,21 @@ describe('#reportPackagingDataUploadController', () => {
     expect(file.attr('accept')).toBe('.csv')
   })
 
+  test('Should offer the improved file upload, around a file input that works without JavaScript', async () => {
+    const { $ } = await getPage(uploadPage, await signIn(server))
+
+    const upload = $('main form [data-module="govuk-file-upload"]')
+    expect(upload.attr('data-i18n.choose-files-button')).toBe('Choose CSV file')
+    expect(upload.attr('data-i18n.drop-instruction')).toBe('or drop CSV file')
+    expect(upload.attr('data-i18n.no-file-chosen')).toBe('No file chosen')
+    expect(upload.attr('data-i18n.entered-drop-zone')).toBe('Entered drop zone')
+    expect(upload.attr('data-i18n.left-drop-zone')).toBe('Left drop zone')
+
+    const file = upload.find('input[type="file"]')
+    expect(file.attr('id')).toBe('packaging-report-file')
+    expect(file.attr('hidden')).toBeUndefined()
+  })
+
   test('Should not send the uploader our CSRF token', async () => {
     const { $ } = await getPage(uploadPage, await signIn(server))
 
@@ -726,7 +834,7 @@ describe('#reportPackagingDataUploadController', () => {
   })
 
   test("Should start the upload with the backend, for the signed-in user and the period's submission period", async () => {
-    backendReturns([tile({ name: 'January to June 2026' })])
+    backendReturns([tile({ id: 7 })])
 
     await getPage(uploadPage, await signIn(server))
 
@@ -736,7 +844,7 @@ describe('#reportPackagingDataUploadController', () => {
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({
       organisationId: PLACEHOLDER_ORGANISATION_ID,
-      submissionPeriod: 'January to June 2026'
+      submissionPeriodId: 7
     })
     expect(options.headers).toMatchObject({
       'X-User-Id': USER_ID,
@@ -889,6 +997,29 @@ describe('#reportPackagingDataUploadController', () => {
     expect(callsTo(submissionUrl)).toHaveLength(1)
     expect(callsTo(fileSentUrl)).toHaveLength(0)
     expect(callsTo(uploadStatusUrl)).toHaveLength(0)
+  })
+
+  test('Should show the submitted page when the period has already been submitted, without starting an upload', async () => {
+    const answering = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation(async (url, options) =>
+      url === startUploadUrl
+        ? json(
+            {
+              errorCode: 'packaging.upload_not_allowed',
+              packagingSubmissionId: SUBMISSION_ID
+            },
+            409
+          )
+        : answering(url, options)
+    )
+
+    const response = await getPage(uploadPage, await signIn(server))
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(
+      `/report-packaging-data/upload-success?${SUBMISSION_QUERY}`
+    )
+    expect(callsTo(initiateUrl)).toHaveLength(0)
   })
 
   test('Should send the user back to their own waiting page when the file being uploaded is the one they sent', async () => {
@@ -1181,6 +1312,38 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
     expect(statusCode).toBe(statusCodes.ok)
     expect($('meta[http-equiv="refresh"]')).toHaveLength(1)
+  })
+
+  test('Should ask the uploader only until the backend has been told the file was sent, so a later reload works without it', async () => {
+    const headers = await userWhoStartedAnUpload()
+    const page = ownCheckingPage()
+
+    // The first load asks the uploader whether a file came, and tells the backend one did.
+    await getPage(page, headers)
+    expect(callsTo(uploadStatusUrl)).toHaveLength(1)
+
+    // The uploader has since gone, and the backend has the file's result.
+    backendReturns([tile()], {
+      packagingSubmission: submission({
+        nextStep: 'SubmitToRegulator',
+        latestFile: { id: FILE_ID, status: 'Valid', rejectionCode: null }
+      })
+    })
+    const backend = fetchMock.getMockImplementation()
+    fetchMock.mockImplementation(async (url, options) =>
+      url === uploadStatusUrl
+        ? json({ message: 'Not found' }, 404)
+        : backend(url, options)
+    )
+
+    const response = await getPage(page, headers)
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(
+      `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}`
+    )
+    expect(callsTo(uploadStatusUrl)).toHaveLength(1)
+    expect(callsTo(fileSentUrl)).toHaveLength(2)
   })
 
   describe('when the session has started more than one upload', () => {
@@ -1523,7 +1686,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
     backendReturns([tile()], {
       packagingSubmission: {
         ...rejectedWith('FILE_VIRUS').packagingSubmission,
-        submissionPeriod: 'Another period'
+        submissionPeriodId: 99
       }
     })
 
@@ -1664,7 +1827,7 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     )
   })
 
-  test('Should not link the file name: changing the file is not built yet', async () => {
+  test('Should link the file name to its download', async () => {
     const headers = await userWithAnUpload(readyToSubmit())
 
     const { result } = await server.inject({
@@ -1674,11 +1837,35 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     })
 
     const $ = load(result)
-    expect($('.govuk-summary-list a')).toHaveLength(0)
+    const link = $('.govuk-summary-list a')
+    expect(link).toHaveLength(1)
+    expect(link.text().trim()).toBe('packaging-data.csv')
+    expect(link.attr('href')).toBe(
+      `/report-packaging-data/uploaded-file?${SUBMISSION_QUERY}&file=${FILE_ID}`
+    )
+    // Changing the file is not built yet.
     expect($('.govuk-summary-list__actions')).toHaveLength(0)
   })
 
-  test('Should show the confirmation and a button that submits nothing', async () => {
+  test('Should escape a file name that has markup in it', async () => {
+    const headers = await userWithAnUpload(
+      readyToSubmit({ fileName: '<img src=x onerror=alert(1)>.csv' })
+    )
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers
+    })
+
+    const $ = load(result)
+    expect($('.govuk-summary-list img')).toHaveLength(0)
+    expect($('.govuk-summary-list a').text().trim()).toBe(
+      '<img src=x onerror=alert(1)>.csv'
+    )
+  })
+
+  test('Should show the confirmation and a button that submits the file shown', async () => {
     const headers = await userWithAnUpload(readyToSubmit())
 
     const { result } = await server.inject({
@@ -1695,10 +1882,35 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     expect(body.find('.govuk-checkboxes__label').text().trim()).toBe(
       'I confirm that the data I am submitting is accurate to the best of my knowledge.'
     )
-    const button = body.find('button.govuk-button')
+    expect(body.find('.govuk-checkboxes__input').prop('checked')).toBe(false)
+    const form = body.find('form')
+    expect(form.attr('method')).toBe('post')
+    expect(form.attr('action')).toBe(checkYourAnswers)
+    expect(form.find('input[name="crumb"]').attr('value')).toBeTruthy()
+    expect(form.find('input[name="file"]').attr('value')).toBe(FILE_ID)
+    const button = form.find('button.govuk-button')
     expect(button.text().trim()).toBe('Submit packaging data')
-    expect(button.attr('type')).toBe('button')
-    expect(body.find('form')).toHaveLength(0)
+    expect(button.attr('type')).toBe('submit')
+    expect(button.attr('data-prevent-double-click')).toBe('true')
+    expect($('.govuk-error-summary')).toHaveLength(0)
+  })
+
+  test('Should send a submission that is already with the regulator to its submitted page', async () => {
+    const headers = await userWithAnUpload({
+      ...submission({ nextStep: null }),
+      status: 'SubmittedToRegulator'
+    })
+
+    const { statusCode, headers: responseHeaders } = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers
+    })
+
+    expect(statusCode).toBe(302)
+    expect(responseHeaders.location).toBe(
+      `/report-packaging-data/upload-success?${SUBMISSION_QUERY}`
+    )
   })
 
   test('Should show the page in Welsh', async () => {
@@ -1765,11 +1977,10 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
   )
 
   test("Should take the period from the submission, by the backend's tiles", async () => {
-    // The first tile is another period's: the submission's is found by its name.
-    backendReturns(
-      [tile({ code: '2025-H2', name: 'Another period' }), tile()],
-      { packagingSubmission: readyToSubmit() }
-    )
+    // The first tile is another period's: the submission's is found by its id.
+    backendReturns([tile({ code: '2025-H2', id: 99 }), tile()], {
+      packagingSubmission: readyToSubmit()
+    })
 
     const { result } = await server.inject({
       method: 'GET',
@@ -1782,15 +1993,15 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
   })
 
   test.each([
-    ['is not one the backend offers', [tile({ name: 'Another period' })]],
+    ['is not one the backend offers', [tile({ id: 99 })]],
     [
       'has more than one data period',
       [
         {
           ...tile(),
-          dataPeriods: [
-            ...tile().dataPeriods,
-            ...tile({ code: '2026-H2' }).dataPeriods
+          dataCollectionPeriods: [
+            ...tile().dataCollectionPeriods,
+            ...tile({ code: '2026-H2' }).dataCollectionPeriods
           ]
         }
       ]
@@ -1826,5 +2037,375 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     })
 
     expect(statusCode).toBe(statusCodes.ok)
+  })
+})
+
+/**
+ * Adds to what the backend returns: `responses` maps a URL to a function of the request's options
+ * that gives its response. Every other URL is answered as before.
+ */
+function backendAlsoReturns(responses) {
+  const others = fetchMock.getMockImplementation()
+
+  fetchMock.mockImplementation(async (url, options) =>
+    url in responses ? responses[url](options) : others(url, options)
+  )
+}
+
+/** The backend's answer once a file has been checked: ready to submit. */
+function checkedSubmission() {
+  return submission({
+    nextStep: 'SubmitToRegulator',
+    latestFile: {
+      id: FILE_ID,
+      status: 'Valid',
+      fileName: 'packaging-data.csv',
+      warningCount: 0,
+      sentAt: '2026-11-13T11:34:56+00:00',
+      rejectionCode: null
+    }
+  })
+}
+
+/** The backend's answer for a submission that has gone to the regulator. */
+function submittedSubmission(id = SUBMISSION_ID) {
+  return {
+    ...submission({ nextStep: null }),
+    id,
+    status: 'SubmittedToRegulator'
+  }
+}
+
+describe('#reportPackagingDataSubmitController', () => {
+  const checkYourAnswers = `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}`
+  const submitUrl = `${submissionUrl}/submit`
+  let server
+
+  beforeAll(async () => {
+    server = await createTestServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  /**
+   * Sends the page's form as a browser would: it loads the page for its CSRF token and cookie,
+   * then posts the fields with them.
+   */
+  async function sendForm(headers, fields, { withCrumb = true } = {}) {
+    const page = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers
+    })
+    const crumb = /name="crumb" value="([^"]*)"/.exec(page.result)?.[1]
+    const newCookies = [page.headers['set-cookie'] ?? []]
+      .flat()
+      .map((cookie) => cookie.split(';')[0])
+
+    return server.inject({
+      method: 'POST',
+      url: checkYourAnswers,
+      headers: {
+        cookie: [headers.cookie, ...newCookies].join('; '),
+        'content-type': 'application/x-www-form-urlencoded'
+      },
+      payload: new URLSearchParams({
+        ...(withCrumb && { crumb }),
+        ...fields
+      }).toString()
+    })
+  }
+
+  const ticked = {
+    file: FILE_ID,
+    'packaging-data-confirmation': 'confirmed'
+  }
+
+  async function userReadyToSubmit(submit = () => json(submittedSubmission())) {
+    backendReturns([tile()], { packagingSubmission: checkedSubmission() })
+    backendAlsoReturns({ [submitUrl]: submit })
+
+    return signIn(server)
+  }
+
+  test('Should submit the file the user was shown, and go to the submitted page', async () => {
+    const headers = await userReadyToSubmit()
+
+    const { statusCode, headers: responseHeaders } = await sendForm(
+      headers,
+      ticked
+    )
+
+    expect(statusCode).toBe(302)
+    expect(responseHeaders.location).toBe(
+      `/report-packaging-data/upload-success?${SUBMISSION_QUERY}`
+    )
+    const calls = callsTo(submitUrl)
+    expect(calls).toHaveLength(1)
+    expect(calls[0][1].method).toBe('POST')
+    expect(JSON.parse(calls[0][1].body)).toEqual({ fileId: FILE_ID })
+    expect(calls[0][1].headers).toMatchObject({
+      'X-User-Id': USER_ID,
+      'X-User-Type': 'Producer',
+      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+    })
+  })
+
+  test("Should follow the submission in the backend's answer", async () => {
+    const answered = '019ae6a0-0000-8000-8000-000000000001'
+    const headers = await userReadyToSubmit(() =>
+      json(submittedSubmission(answered))
+    )
+
+    const { headers: responseHeaders } = await sendForm(headers, ticked)
+
+    expect(responseHeaders.location).toBe(
+      `/report-packaging-data/upload-success?submission=${answered}`
+    )
+  })
+
+  test('Should show the page again with an error when the confirmation is not ticked', async () => {
+    const headers = await userReadyToSubmit()
+
+    const { statusCode, result } = await sendForm(headers, { file: FILE_ID })
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(callsTo(submitUrl)).toHaveLength(0)
+    const $ = load(result)
+    expect($('title').text().trim()).toMatch(/^Error: Check your upload/)
+    expect($('.govuk-error-summary__title').text().trim()).toBe(
+      'There is a problem'
+    )
+    const summaryLink = $('.govuk-error-summary__list a')
+    expect(summaryLink.text().trim()).toBe(
+      'Confirm that the data you are submitting is accurate'
+    )
+    // The link goes to the checkbox the message is about.
+    expect($(summaryLink.attr('href'))).toHaveLength(1)
+    expect($('.govuk-error-message').text()).toContain(
+      'Confirm that the data you are submitting is accurate'
+    )
+    // The rest of the page is as it was.
+    expect($('.govuk-summary-list a').text().trim()).toBe('packaging-data.csv')
+  })
+
+  test('Should send the user back to check the upload when the backend refuses to submit', async () => {
+    // A newer file has been uploaded since the page was shown, or it has already been submitted.
+    const headers = await userReadyToSubmit(() =>
+      json({ errorCode: 'packaging.file_not_current' }, 409)
+    )
+
+    const { statusCode, headers: responseHeaders } = await sendForm(
+      headers,
+      ticked
+    )
+
+    expect(statusCode).toBe(302)
+    expect(responseHeaders.location).toBe(checkYourAnswers)
+  })
+
+  test('Should show the error page when the backend fails', async () => {
+    const headers = await userReadyToSubmit(() => json({}, 500))
+
+    const { statusCode } = await sendForm(headers, ticked)
+
+    expect(statusCode).toBe(statusCodes.serviceUnavailable)
+  })
+
+  test('Should refuse a form sent without the CSRF token', async () => {
+    const headers = await userReadyToSubmit()
+
+    const { statusCode } = await sendForm(headers, ticked, { withCrumb: false })
+
+    expect(statusCode).toBe(statusCodes.forbidden)
+    expect(callsTo(submitUrl)).toHaveLength(0)
+  })
+
+  test('Should refuse a form that does not name a file', async () => {
+    const headers = await userReadyToSubmit()
+
+    const { statusCode } = await sendForm(headers, {
+      file: 'not-an-id',
+      'packaging-data-confirmation': 'confirmed'
+    })
+
+    expect(statusCode).toBe(statusCodes.badRequest)
+    expect(callsTo(submitUrl)).toHaveLength(0)
+  })
+})
+
+describe('#reportPackagingDataUploadedFileController', () => {
+  const uploadedFilePath = '/report-packaging-data/uploaded-file'
+  const uploadedFile = `${uploadedFilePath}?${SUBMISSION_QUERY}&file=${FILE_ID}`
+  const contentUrl = `${submissionUrl}/files/${FILE_ID}/content`
+  const csv = 'organisation_id,subsidiary_id\n100001,\n'
+  let server
+
+  beforeAll(async () => {
+    server = await createTestServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  test('Should download the file as the backend gives it', async () => {
+    backendAlsoReturns({
+      [contentUrl]: () =>
+        new Response(csv, {
+          headers: {
+            'Content-Type': 'text/csv',
+            'Content-Disposition':
+              "attachment; filename=packaging-data.csv; filename*=UTF-8''packaging-data.csv"
+          }
+        })
+    })
+
+    const { statusCode, headers, payload } = await server.inject({
+      method: 'GET',
+      url: uploadedFile,
+      headers: await signIn(server)
+    })
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect(headers['content-type']).toContain('text/csv')
+    expect(headers['content-disposition']).toBe(
+      "attachment; filename=packaging-data.csv; filename*=UTF-8''packaging-data.csv"
+    )
+    expect(payload).toBe(csv)
+    const calls = callsTo(contentUrl)
+    expect(calls).toHaveLength(1)
+    expect(calls[0][1].headers).toMatchObject({
+      'X-User-Id': USER_ID,
+      'X-User-Type': 'Producer',
+      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+    })
+  })
+
+  test('Should show page not found for a file the backend does not have', async () => {
+    backendAlsoReturns({
+      [contentUrl]: () =>
+        json({ errorCode: 'packaging.file_not_found' }, statusCodes.notFound)
+    })
+
+    const { statusCode } = await server.inject({
+      method: 'GET',
+      url: uploadedFile,
+      headers: await signIn(server)
+    })
+
+    expect(statusCode).toBe(statusCodes.notFound)
+  })
+
+  test.each([
+    ['no file', `${uploadedFilePath}?${SUBMISSION_QUERY}`],
+    ['a file that is not an id', `${uploadedFile}x`],
+    ['no submission', `${uploadedFilePath}?file=${FILE_ID}`]
+  ])(
+    'Should show page not found for %s, without asking the backend',
+    async (_, url) => {
+      const { statusCode } = await server.inject({
+        method: 'GET',
+        url,
+        headers: await signIn(server)
+      })
+
+      expect(statusCode).toBe(statusCodes.notFound)
+      expect(fetchMock).not.toHaveBeenCalled()
+    }
+  )
+})
+
+describe('#reportPackagingDataSubmittedController', () => {
+  const submitted = `/report-packaging-data/upload-success?${SUBMISSION_QUERY}`
+  let server
+
+  beforeAll(async () => {
+    server = await createTestServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  test('Should say the report was submitted, and for which period', async () => {
+    backendReturns([tile()], { packagingSubmission: submittedSubmission() })
+
+    const { statusCode, result } = await server.inject({
+      method: 'GET',
+      url: submitted,
+      headers: await signIn(server)
+    })
+
+    expect(statusCode).toBe(statusCodes.ok)
+    const $ = load(result)
+    expect($('h1.govuk-panel__title').text().trim()).toBe(
+      'Packaging report submitted'
+    )
+    expect($('.govuk-panel__body').text().trim()).toBe(
+      'January to June 2026 (H1)'
+    )
+    const body = $('[data-testid="app-page-body"]')
+    expect(body.find('h2').text().trim()).toBe('What happens next')
+    expect(body.text()).toContain(
+      "We've sent your report to the regulator for approval."
+    )
+    // No email is sent yet, so the page doesn't say one was.
+    expect(body.text()).not.toContain('email')
+
+    const viewStatus = body.find('[data-testid="view-status"]')
+    expect(viewStatus.attr('href')).toBe('/report-packaging-data')
+    expect(viewStatus.parent().text().trim()).toBe(
+      'You can view the status of your packaging report from Report packaging data.'
+    )
+    const returnHome = body.find(
+      '[data-testid="return-to-report-packaging-data"]'
+    )
+    expect(returnHome.attr('href')).toBe('/report-packaging-data')
+    expect(returnHome.text().trim()).toBe('Return to Report packaging data')
+  })
+
+  test('Should show the page in Welsh', async () => {
+    backendReturns([tile()], { packagingSubmission: submittedSubmission() })
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: `${submitted}&lang=cy`,
+      headers: await signIn(server)
+    })
+
+    const $ = load(result)
+    expect($('h1').text().trim()).toBe('Packaging report submitted (welsh)')
+    expect($('[data-testid="app-page-body"] h2').text().trim()).toBe(
+      'Beth sy’n digwydd nesaf'
+    )
+  })
+
+  test('Should send the user to choose a period when the submission has not been submitted', async () => {
+    backendReturns([tile()], { packagingSubmission: checkedSubmission() })
+
+    const { statusCode, headers } = await server.inject({
+      method: 'GET',
+      url: submitted,
+      headers: await signIn(server)
+    })
+
+    expect(statusCode).toBe(302)
+    expect(headers.location).toBe('/report-packaging-data')
+  })
+
+  test('Should show page not found without a submission in the address', async () => {
+    const { statusCode } = await server.inject({
+      method: 'GET',
+      url: '/report-packaging-data/upload-success',
+      headers: await signIn(server)
+    })
+
+    expect(statusCode).toBe(statusCodes.notFound)
   })
 })

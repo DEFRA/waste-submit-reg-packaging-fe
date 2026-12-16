@@ -12,13 +12,14 @@ English and its place on the page match exactly.
 
 ## Where the Welsh came from
 
-| Key                                           | Source                                                                                                 |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `reportPackagingData.start.pageTitle`         | epr-packaging-frontend, `FileUploadSubLanding.cy.resx` `report_packaging_data` (the same page in .NET) |
-| `reportPackagingData.start.heading`           | as above                                                                                               |
-| `reportPackagingData.start.beforeYouStart`    | `FileUploadSubLanding.cy.resx` `before_you_start`                                                      |
-| `reportPackagingData.start.readTheGuidanceOn` | `FileUploadSubLanding.cy.resx` `read_the_guidance_on`                                                  |
-| `reportPackagingData.start.startNow`          | `FileUploadSubLanding.cy.resx` `start_now`                                                             |
+| Key                                             | Source                                                                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `reportPackagingData.start.pageTitle`           | epr-packaging-frontend, `FileUploadSubLanding.cy.resx` `report_packaging_data` (the same page in .NET) |
+| `reportPackagingData.start.heading`             | as above                                                                                               |
+| `reportPackagingData.start.beforeYouStart`      | `FileUploadSubLanding.cy.resx` `before_you_start`                                                      |
+| `reportPackagingData.start.readTheGuidanceOn`   | `FileUploadSubLanding.cy.resx` `read_the_guidance_on`                                                  |
+| `reportPackagingData.start.startNow`            | `FileUploadSubLanding.cy.resx` `start_now`                                                             |
+| `reportPackagingData.submitted.whatHappensNext` | `FileUploadSubmissionConfirmation.cy.resx` `what_happens_next`                                         |
 
 ## Awaiting Welsh
 
@@ -28,6 +29,7 @@ These keys have `(welsh)` placeholders (SUB-437):
 - `reportPackagingData.start.breadcrumbPackagingEpr`
 - `reportPackagingData.upload.*`, `reportPackagingData.checkingFile.*` and `reportPackagingData.checkYourAnswers.*`
   (SUB-432): the text is the prototype's, which has no Welsh
+- `reportPackagingData.submitted.*`, except `whatHappensNext`, for the same reason
 - `reportPackagingData.start.guidanceLinks.*`: the .NET page's CSV link says "(opens in a new window)", so its Welsh
   doesn't match ours, which says "(opens in a new tab)"
 - `reportPackagingData.start.aiAssistant.*`

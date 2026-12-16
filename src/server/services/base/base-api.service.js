@@ -64,7 +64,44 @@ export class BaseApiService {
     return this.#requestJson('POST', path, { headers, body })
   }
 
-  async #requestJson(method, path, { headers = {}, body }) {
+  /**
+   * A file from the backend: the response, once its headers have arrived, for its body to be
+   * passed on as a stream. The time limit is for the backend to start answering. It doesn't cover
+   * the body, because a large file takes as long as the user's connection takes to download it.
+   *
+   * @param {string} path
+   * @param {{ headers?: Record<string, string> }} [options] - headers to send with our own
+   * @returns {Promise<Response>}
+   */
+  async getStream(path, { headers } = {}) {
+    const abort = new AbortController()
+    const timer = setTimeout(
+      () => abort.abort(new DOMException('Timed out', 'TimeoutError')),
+      this.timeoutMs
+    )
+
+    try {
+      return await this.#request('GET', path, {
+        headers,
+        accept: '*/*',
+        signal: abort.signal
+      })
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /** Sends a request and returns its response, or throws an ApiError if it failed or wasn't a 2xx. */
+  async #request(
+    method,
+    path,
+    {
+      headers = {},
+      body,
+      accept = 'application/json',
+      signal = AbortSignal.timeout(this.timeoutMs)
+    }
+  ) {
     let response
 
     try {
@@ -72,12 +109,12 @@ export class BaseApiService {
         method,
         headers: withTraceId(config.get('tracing.header'), {
           ...headers,
-          Accept: 'application/json',
+          Accept: accept,
           ...(body !== undefined && { 'Content-Type': 'application/json' }),
           ...(this.#authorization && { Authorization: this.#authorization })
         }),
         ...(body !== undefined && { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(this.timeoutMs)
+        signal
       })
     } catch (error) {
       throw new ApiError(`${this.serviceName} request to ${path} failed`, {
@@ -104,6 +141,12 @@ export class BaseApiService {
         }
       )
     }
+
+    return response
+  }
+
+  async #requestJson(method, path, { headers = {}, body }) {
+    const response = await this.#request(method, path, { headers, body })
 
     try {
       return await response.json()

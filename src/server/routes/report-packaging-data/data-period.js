@@ -56,8 +56,8 @@ export function dataPeriodTextKey(code) {
  * period with no text there isn't offered either.
  *
  * @param {import('@hapi/hapi').Request} request - its `query.period` already has a code's shape
- * @returns {Promise<{ id: string, textKey: string, submissionPeriod: string }>} as
- *   `request.pre.dataPeriod`. `submissionPeriod` is the backend's name for the submission period
+ * @returns {Promise<{ id: string, textKey: string, submissionPeriodId: number }>} as
+ *   `request.pre.dataPeriod`. `submissionPeriodId` is the backend's id for the submission period
  *   the data period is reported in: what its other calls take, and never shown to the user
  */
 export async function requireOpenDataPeriod(request) {
@@ -73,18 +73,20 @@ export async function requireOpenDataPeriod(request) {
   ).packagingSubmissionPeriodTiles(SUBMITTER)
 
   const tile = tiles.find((candidate) =>
-    candidate.dataPeriods?.some((dataPeriod) => dataPeriod.code === code)
+    candidate.dataCollectionPeriods?.some(
+      (dataPeriod) => dataPeriod.code === code
+    )
   )
 
   if (!tile?.isOpen) {
     throw Boom.notFound('This data period is not open to this submitter')
   }
 
-  return { id: code, textKey, submissionPeriod: tile.name }
+  return { id: code, textKey, submissionPeriodId: tile.id }
 }
 
 /**
- * The data period a packaging submission is for, as a code, from the backend's name for its
+ * The data period a packaging submission is for, as a code, from the backend's id for its
  * submission period. So a page about a submission needs only the submission in its address.
  *
  * The backend's tiles say which data periods this submitter reports in each submission period: from
@@ -94,17 +96,17 @@ export async function requireOpenDataPeriod(request) {
  * It doesn't ask whether the period is still open. A file uploaded while it was can still be looked
  * at; the backend decides what can be done with it.
  *
- * @param {string} submissionPeriod - the backend's name for the submission's period
+ * @param {number} submissionPeriodId - the backend's id for the submission's period
  * @returns {Promise<string>} the data period's code, for example `2026-H1`
  */
-export async function dataPeriodOf(submissionPeriod) {
+export async function dataPeriodOf(submissionPeriodId) {
   const tiles = await createBackendApiService(
     WASTE_SUBMIT_REG_PACKAGING_API
   ).packagingSubmissionPeriodTiles(SUBMITTER)
 
   const dataPeriods =
-    tiles.find((candidate) => candidate.name === submissionPeriod)
-      ?.dataPeriods ?? []
+    tiles.find((candidate) => candidate.id === submissionPeriodId)
+      ?.dataCollectionPeriods ?? []
 
   if (dataPeriods.length !== 1) {
     throw Boom.notFound('No one data period for this submission period')

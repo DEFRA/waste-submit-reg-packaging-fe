@@ -18,10 +18,10 @@
         text: period.deadline | formatDate('d MMMM yyyy')
       },
       {
-        html: govukTag({ text: "Not started" })
+        html: govukTag({ text: period.status.text, classes: period.status.classes })
       },
       {
-        html: '<a class="govuk-link" href="' + (period.startHref | escape) + '" data-testid="report-now-' + (period.id | escape) + '">Report now<span class="govuk-visually-hidden"> for ' + (period.description | escape) + '</span></a>',
+        html: '<a class="govuk-link" href="' + (period.action.href | escape) + '" data-testid="report-now-' + (period.id | escape) + '">' + (period.action.text | escape) + '<span class="govuk-visually-hidden"> for ' + (period.description | escape) + '</span></a>',
         format: "numeric"
       }
     ]), rows) %}
