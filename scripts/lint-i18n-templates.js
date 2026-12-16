@@ -5,7 +5,8 @@
 // every key is in the locale files. No published tool checks Nunjucks templates, hence this script.
 //
 // It reports, as file:line:
-// - text in the markup: text between tags, and in alt, title, aria-label and placeholder
+// - text in the markup: text between tags, in alt, title, aria-label and placeholder, and a button's
+//   value
 // - a static string given to a component as text: a param named text, html, label, hint, legend,
 //   caption, heading, message or title, or ending in Text, Html, Label, Title… (`html` is read as
 //   markup), and a default("…") or {% set %} for a variable named like one
@@ -30,19 +31,24 @@ const IGNORED = [path.join(templatesPath, 'routes/demo')]
 // Words that are the same in every language: the GOV.UK brand.
 const ALLOWED_WORDS = ['GOV.UK']
 const TEXT_ATTRIBUTES = ['alt', 'title', 'aria-label', 'placeholder']
+// An input that is a button shows its value.
+const BUTTON_INPUT =
+  'input[type="submit" i], input[type="button" i], input[type="reset" i]'
 const TEXT_PARAM =
   /^(text|html|label|hint|legend|caption|heading|message|title|pageTitle)$|(Text|Html|Label|Title|Heading|Caption|Message|Hint|Legend)$/
 // GOV.UK Frontend components whose templates have English defaults (govuk-frontend 6.6), and the
 // params that replace them, which a call must pass from the locale files.
 // - `a|b`: either param
 // - `a.b`: when the call gives `a` (an object), it must have `b`. Without `a`, nothing shows.
-// Not listed: pagination and password input, which have more English and aren't used here.
+// - `a?b`: when the call gives `a` (and not as false), it must have `b`.
+// Not listed: pagination, password input and exit this page, which have more English and aren't
+// used here, and the file upload's multipleFilesChosenText, which only a `multiple` input shows.
 const ERROR_MESSAGE = 'errorMessage.visuallyHiddenText' // govukErrorMessage's "Error"
 const COMPONENT_TEXT_PARAMS = {
   govukBackLink: ['text|html'],
   govukBreadcrumbs: ['labelText'],
   govukCookieBanner: ['ariaLabel'],
-  govukFooter: ['meta.visuallyHiddenTitle'],
+  govukFooter: ['meta.visuallyHiddenTitle', 'contentLicence', 'copyright'],
   govukLanguageNavigation: ['ariaLabel'],
   govukNotificationBanner: ['titleText|titleHtml'],
   govukServiceNavigation: ['menuButtonText', 'ariaLabel'],
@@ -51,7 +57,15 @@ const COMPONENT_TEXT_PARAMS = {
   govukCharacterCount: [ERROR_MESSAGE],
   govukCheckboxes: [ERROR_MESSAGE],
   govukDateInput: [ERROR_MESSAGE],
-  govukFileUpload: [ERROR_MESSAGE],
+  // `javascript: true` puts a button and a drop zone in place of the input, with text of their own.
+  govukFileUpload: [
+    ERROR_MESSAGE,
+    'javascript?chooseFilesButtonText',
+    'javascript?dropInstructionText',
+    'javascript?noFileChosenText',
+    'javascript?enteredDropZoneText',
+    'javascript?leftDropZoneText'
+  ],
   govukInput: [ERROR_MESSAGE],
   govukRadios: [ERROR_MESSAGE],
   govukSelect: [ERROR_MESSAGE],
@@ -77,14 +91,37 @@ function templateFiles(dir) {
   })
 }
 
-/** The text a user would read, or '' when there is none (only placeholders, punctuation or brands). */
+/**
+ * The text a user would read, on one line with "…" for what Nunjucks outputs, or '' when there is
+ * none (only placeholders, punctuation or brands).
+ */
 function readableText(text) {
   const words = ALLOWED_WORDS.reduce(
     (remaining, word) => remaining.replaceAll(word, ' '),
     text.replaceAll(PLACEHOLDER, ' ')
   )
 
-  return /\p{L}/u.test(words) ? text.replaceAll(PLACEHOLDER, '…').trim() : ''
+  return /\p{L}/u.test(words)
+    ? text
+        .replaceAll(/\s+/g, ' ')
+        .replaceAll(PLACEHOLDER, '…')
+        .replace(/^[\s…]+|[\s…]+$/g, '')
+    : ''
+}
+
+/** Where in some markup the text starting at an offset begins: past spaces and placeholders. */
+function firstTextAt(markup, offset) {
+  const skipped = markup.slice(offset).search(/[^\s\uE000]/)
+
+  return skipped === -1 ? offset : offset + skipped
+}
+
+/** Where an element's attribute is in the markup, or the element's start if it can't be found. */
+function attributeAt(markup, element, attribute) {
+  const tag = markup.slice(element.startIndex, element.endIndex + 1)
+  const at = tag.search(new RegExp(`\\s${attribute}\\s*=`, 'i'))
+
+  return element.startIndex + (at === -1 ? 0 : at + 1)
 }
 
 /**
@@ -92,10 +129,17 @@ function readableText(text) {
  * text.
  */
 function textInMarkup(markup) {
-  // htmlparser2 (not cheerio's default, parse5) gives each node its offset, for the line number.
+  // htmlparser2 (not cheerio's default, parse5) gives each node its offsets, for the line number.
   const $ = load(
     markup,
-    { xml: { xmlMode: false, withStartIndices: true, decodeEntities: true } },
+    {
+      xml: {
+        xmlMode: false,
+        withStartIndices: true,
+        withEndIndices: true,
+        decodeEntities: true
+      }
+    },
     false
   )
   const found = []
@@ -107,13 +151,16 @@ function textInMarkup(markup) {
       if (node.type !== 'text' || $(node).parents('script, style').length) {
         return
       }
-      found.push([node.startIndex, node.data])
+      found.push([firstTextAt(markup, node.startIndex), node.data])
     })
   $('*').each((_, element) => {
-    for (const attribute of TEXT_ATTRIBUTES) {
+    const attributes = $(element).is(BUTTON_INPUT)
+      ? [...TEXT_ATTRIBUTES, 'value']
+      : TEXT_ATTRIBUTES
+    for (const attribute of attributes) {
       const value = $(element).attr(attribute)
       if (value !== undefined) {
-        found.push([element.startIndex, value])
+        found.push([attributeAt(markup, element, attribute), value])
       }
     }
   })
@@ -180,6 +227,10 @@ function literalText(node) {
       .filter(Boolean)
       .map(literalText)
       .join(PLACEHOLDER)
+  }
+  // ("…" ~ name): brackets
+  if (node instanceof nunjucks.nodes.Group && node.children.length === 1) {
+    return literalText(node.children[0])
   }
   return PLACEHOLDER
 }
@@ -254,10 +305,16 @@ const NODE_CHECKS = [
     }
     return required
       .filter((param) => isMissing(params, param))
-      .map((param) => ({
-        line: node.lineno + 1,
-        message: `${nameOf(node.name)} without ${param}: it would show the component's English. Pass t(locale, "key")`
-      }))
+      .map((param) => {
+        // javascript?noFileChosenText: "with javascript but without noFileChosenText"
+        const lacking = param.includes('?')
+          ? 'with ' + param.replace('?', ' but without ')
+          : 'without ' + param
+        return {
+          line: node.lineno + 1,
+          message: `${nameOf(node.name)} ${lacking}: it would show the component's English. Pass t(locale, "key")`
+        }
+      })
   },
   // myMacro("…"), x | replace("a", "…"): strings given by position. t()'s are keys; a text
   // variable's default("…") is checked strictly below.
@@ -284,6 +341,19 @@ const NODE_CHECKS = [
         staticTextProblems('', arg, arg.lineno, { strict: false })
       )
   },
+  // ["…", "…"]: a list, such as one a for loop shows. Strings that look technical are allowed.
+  (node) =>
+    node instanceof nunjucks.nodes.Array
+      ? node.children
+          .filter(
+            (item) =>
+              item instanceof nunjucks.nodes.Literal &&
+              typeof item.value === 'string'
+          )
+          .flatMap((item) =>
+            staticTextProblems('', item, item.lineno, { strict: false })
+          )
+      : [],
   // name | default("…")
   (node) => {
     if (
@@ -310,8 +380,21 @@ function dictsOf(node) {
   return []
 }
 
-/** Whether a component's params lack a required one: `text|html`, or `errorMessage.text`. */
+/**
+ * Whether a component's params lack a required one: `text|html`, `errorMessage.text`, or
+ * `javascript?noFileChosenText`.
+ */
 function isMissing(params, required) {
+  const [condition, wanted] = required.includes('?')
+    ? required.split('?')
+    : [null, required]
+  if (condition) {
+    const given = params.children.find((pair) => nameOf(pair.key) === condition)
+    const off =
+      !given ||
+      (given.value instanceof nunjucks.nodes.Literal && !given.value.value)
+    return !off && isMissing(params, wanted)
+  }
   const [first, ...rest] = required.split('.')
   const pairs = params.children.filter((pair) =>
     first.split('|').includes(nameOf(pair.key))

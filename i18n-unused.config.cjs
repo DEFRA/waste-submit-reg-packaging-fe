@@ -5,6 +5,10 @@
 // Only literal keys are matched: translate(locale, 'a.b'), hasTranslation('a.b') and the templates'
 // t(locale, "a.b"). A key built at run time (from a period id or an uploader code) is checked when
 // it is used, with hasTranslation().
+//
+// i18n-unused also parses each file as JavaScript and reads t(…)'s first argument as a key. A
+// template made only of {{ … }} parses, so its t(locale, "…") would be reported as the missing key
+// 'locale'. Any {% … %} tag stops the parse, which is why no template here is affected.
 module.exports = {
   localesPath: 'src/server/locales',
   srcPath: 'src',
