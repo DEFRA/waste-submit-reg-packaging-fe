@@ -459,7 +459,7 @@ attack requests to every page the journeys reach, signed in, start **ZAP Active 
 branch ([security-scan.yml](.github/workflows/security-scan.yml)). It builds the branch's image and runs the journey
 tests' `security` profile against it on the runner, with the B2C stub, so nothing reaches a CDP environment or the B2C
 test tenant. It takes up to about an hour, and fails on any High or Medium alert the team hasn't accepted. The report
-is the `zap-report-security` artifact of the run. Main is scanned every night from waste-submit-journey-tests. See its
+is the `zap-report-security` artifact of the run. Main is scanned on weekday nights from waste-submit-journey-tests. See its
 README, Active scan.
 
 ## Licence

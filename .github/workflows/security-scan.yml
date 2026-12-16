@@ -9,7 +9,7 @@ name: ZAP Active Scan
 # the job holds no secrets. The journey tests come from their branch with this branch's name, if there is one,
 # otherwise main (.github/scripts/find-journey-tests-ref.sh).
 #
-# Main is scanned every night by waste-submit-journey-tests' own ZAP Active Scan workflow, against main's latest image.
+# Main is scanned on weekday nights by waste-submit-journey-tests' own ZAP Active Scan workflow, against main's latest image.
 # Pull requests stay on the passive scan only (check-pull-request.yml).
 
 on:
