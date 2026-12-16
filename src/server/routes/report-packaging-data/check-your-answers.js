@@ -1,0 +1,249 @@
+import { Readable } from 'node:stream'
+
+import Boom from '@hapi/boom'
+
+import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
+import { pageI18n, translate } from '#/server/common/helpers/i18n/translate.js'
+import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
+import {
+  createBackendApiService,
+  WASTE_SUBMIT_REG_PACKAGING_API
+} from '#/server/services/backend-api.service.js'
+import { dataPeriodOf, dataPeriodTextKey, producerUser } from './data-period.js'
+import {
+  checkYourAnswersPath,
+  pathWithQuery,
+  REPORT_PACKAGING_DATA_PATH,
+  REPORT_PACKAGING_DATA_UPLOADED_FILE_PATH,
+  submittedPath
+} from './paths.js'
+
+/**
+ * A date and time as GOV.UK writes them, in UK time: "13 November 2026, 11:34am".
+ *
+ * @param {string} locale
+ * @param {string} [isoDateTime]
+ */
+function dateAndTimeText(locale, isoDateTime) {
+  if (!isoDateTime) {
+    return ''
+  }
+
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat(locale === 'cy' ? 'cy' : 'en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: 'Europe/London'
+    })
+      .formatToParts(new Date(isoDateTime))
+      .map(({ type, value }) => [type, value])
+  )
+
+  return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}${parts.dayPeriod.toLowerCase()}`
+}
+
+/** The name and value of the "Check your upload" page's confirmation checkbox. */
+const CONFIRMATION_FIELD = 'packaging-data-confirmation'
+const CONFIRMED = 'confirmed'
+
+/**
+ * Shows "Check your upload" for a submission the backend says is ready to submit. One that has
+ * already gone to the regulator goes to its "submitted" page, and any other back to choose a
+ * period.
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.notConfirmed] - the form was sent without the confirmation ticked
+ */
+async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
+  const { submission: packagingSubmissionId } = request.query
+
+  const backend = createBackendApiService(WASTE_SUBMIT_REG_PACKAGING_API)
+  const { status, nextStep, cycle, submissionPeriodId } =
+    await backend.packagingSubmission(
+      producerUser(request),
+      packagingSubmissionId
+    )
+
+  if (status === SUBMITTED_TO_REGULATOR) {
+    return h.redirect(submittedPath(packagingSubmissionId))
+  }
+
+  if (nextStep !== 'SubmitToRegulator') {
+    return h.redirect(REPORT_PACKAGING_DATA_PATH)
+  }
+
+  const period = await dataPeriodOf(submissionPeriodId)
+
+  const locale = getLocale(request)
+  const t = pageI18n(locale, 'reportPackagingData.checkYourAnswers')
+  const file = cycle.latestFile
+  const errorMessage = notConfirmed ? t('errors.notConfirmed') : undefined
+
+  return h.view('report-packaging-data/check-your-answers', {
+    htmlLang: locale,
+    pageTitle: errorMessage
+      ? `${t('errorPrefix')} ${t('pageTitle')}`
+      : t('pageTitle'),
+    heading: t('heading'),
+    formAction: withForwardedPrefix(
+      request,
+      checkYourAnswersPath(packagingSubmissionId)
+    ),
+    // The file the user is shown, sent back with the form: the backend refuses to submit if a
+    // newer one has been uploaded since.
+    fileId: file.id,
+    reportPeriod: {
+      label: t('reportPeriod'),
+      text: translate(locale, dataPeriodTextKey(period))
+    },
+    uploadedFile: {
+      label: t('uploadedFile'),
+      name: file.fileName,
+      href: withForwardedPrefix(
+        request,
+        pathWithQuery(REPORT_PACKAGING_DATA_UPLOADED_FILE_PATH, {
+          submission: packagingSubmissionId,
+          file: file.id
+        })
+      )
+    },
+    warnings: {
+      label: t('warnings'),
+      text: String(file.warningCount ?? 0)
+    },
+    uploadedAt: {
+      label: t('uploadedAt'),
+      text: dateAndTimeText(locale, file.sentAt)
+    },
+    enforcementWarning: t('enforcementWarning'),
+    warningFallback: t('warningFallback'),
+    confirmationField: CONFIRMATION_FIELD,
+    confirmedValue: CONFIRMED,
+    confirmAccurate: t('confirmAccurate'),
+    submit: t('submit'),
+    errorSummaryTitle: t('errorSummaryTitle'),
+    errorMessage
+  })
+}
+
+/** The backend's status for a submission that is with the regulator. */
+const SUBMITTED_TO_REGULATOR = 'SubmittedToRegulator'
+
+/**
+ * "Check your upload": what was uploaded, for the user to check before they submit it. Its address
+ * names the submission, and the backend says which period that is for.
+ *
+ * The file name is a link that downloads the file. Who uploaded it isn't shown, as the user's name
+ * isn't known until the accounts API is called.
+ */
+export const reportPackagingDataCheckYourAnswersController = {
+  handler(request, h) {
+    return checkYourAnswersView(request, h)
+  }
+}
+
+/**
+ * "Submit packaging data" on "Check your upload". The user has to tick the confirmation: without it
+ * the page is shown again with an error. With it, the backend is asked to submit the file the user
+ * was shown, and the user goes to the "submitted" page.
+ *
+ * The backend refuses when the file is no longer the latest, or submitting is no longer the next
+ * step (another user uploaded or submitted, or this form was sent twice). The user is then sent to
+ * "Check your upload" again, which reads the submission afresh and shows where it now stands.
+ */
+export const reportPackagingDataSubmitController = {
+  async handler(request, h) {
+    const { submission: packagingSubmissionId } = request.query
+    const { file: fileId, [CONFIRMATION_FIELD]: confirmation } = request.payload
+
+    if (confirmation !== CONFIRMED) {
+      return checkYourAnswersView(request, h, { notConfirmed: true })
+    }
+
+    const submitted = await createBackendApiService(
+      WASTE_SUBMIT_REG_PACKAGING_API
+    ).submitPackagingSubmission(
+      producerUser(request),
+      packagingSubmissionId,
+      fileId
+    )
+
+    return h.redirect(
+      submitted
+        ? submittedPath(submitted.id)
+        : checkYourAnswersPath(packagingSubmissionId)
+    )
+  }
+}
+
+/**
+ * Downloads a file the user uploaded, as it was uploaded. The backend holds the file and checks the
+ * user acts for the submission's organisation; its answer is passed on as a stream, so a large file
+ * is never held in memory here. A file the backend doesn't have is "Page not found".
+ */
+export const reportPackagingDataUploadedFileController = {
+  async handler(request, h) {
+    const { submission: packagingSubmissionId, file: fileId } = request.query
+
+    const file = await createBackendApiService(
+      WASTE_SUBMIT_REG_PACKAGING_API
+    ).packagingFileContent(producerUser(request), packagingSubmissionId, fileId)
+
+    if (!file) {
+      throw Boom.notFound('No such uploaded file')
+    }
+
+    return h
+      .response(Readable.fromWeb(file.body))
+      .type(file.headers.get('content-type') ?? 'text/csv')
+      .header(
+        'Content-Disposition',
+        file.headers.get('content-disposition') ?? 'attachment'
+      )
+  }
+}
+
+/**
+ * "Packaging report submitted": shown once the submission has gone to the regulator. Its address
+ * names the submission. One that hasn't been submitted sends the user back to choose a period.
+ *
+ * The demo's "We have sent you a confirmation email" is left out: no email is sent yet.
+ */
+export const reportPackagingDataSubmittedController = {
+  async handler(request, h) {
+    const { submission: packagingSubmissionId } = request.query
+
+    const { status, submissionPeriodId } = await createBackendApiService(
+      WASTE_SUBMIT_REG_PACKAGING_API
+    ).packagingSubmission(producerUser(request), packagingSubmissionId)
+
+    if (status !== SUBMITTED_TO_REGULATOR) {
+      return h.redirect(REPORT_PACKAGING_DATA_PATH)
+    }
+
+    const period = await dataPeriodOf(submissionPeriodId)
+
+    const locale = getLocale(request)
+    const t = pageI18n(locale, 'reportPackagingData.submitted')
+
+    return h.view('report-packaging-data/upload-success', {
+      htmlLang: locale,
+      pageTitle: t('pageTitle'),
+      // The panel is the page's heading, so there is no trail above it.
+      showBreadcrumbs: false,
+      panelTitle: t('pageTitle'),
+      period: translate(locale, dataPeriodTextKey(period)),
+      whatHappensNext: t('whatHappensNext'),
+      sentToRegulator: t('sentToRegulator'),
+      viewStatus: t('viewStatus'),
+      viewStatusLink: t('viewStatusLink'),
+      mustApprove: t('mustApprove'),
+      returnHome: t('returnHome'),
+      homeHref: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)
+    })
+  }
+}

@@ -144,6 +144,17 @@ export function createBackendApiService(
       return body
     },
 
+    ...packagingSubmissionCalls(api)
+  }
+}
+
+/**
+ * The calls about a packaging submission that has been started.
+ *
+ * @param {BaseApiService} api
+ */
+function packagingSubmissionCalls(api) {
+  return {
     /**
      * A packaging submission, with its status and what the producer does next
      * (GET /packaging/submissions/{id}). Route on `nextStep`; don't work the step out here.

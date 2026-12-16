@@ -1,12 +1,14 @@
 import {
-  reportPackagingDataCheckingFileController,
   reportPackagingDataCheckYourAnswersController,
-  reportPackagingDataController,
-  reportPackagingDataStartController,
   reportPackagingDataSubmitController,
   reportPackagingDataSubmittedController,
-  reportPackagingDataUploadController,
   reportPackagingDataUploadedFileController
+} from './check-your-answers.js'
+import {
+  reportPackagingDataCheckingFileController,
+  reportPackagingDataController,
+  reportPackagingDataStartController,
+  reportPackagingDataUploadController
 } from './controller.js'
 import Joi from 'joi'
 
