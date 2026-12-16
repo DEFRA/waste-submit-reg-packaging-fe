@@ -1,16 +1,17 @@
 # Locales
 
 `en.json` and `cy.json` hold all the text the pages show. Controllers look text up with
-`translate()` or `pageI18n()` from `src/server/common/helpers/i18n/translate.js`, and templates with
+`translate(locale, 'a.full.key')` from `src/server/common/helpers/i18n/translate.js`, and templates with
 `t(locale, "a.full.key")`. `common` holds the layout's text: header, footer, cookie banner and phase banner.
+`npm run lint` fails on text written in a page instead, and on a key missing from either file (README, "Adding text").
 
 How a page chooses and keeps its language is in the README's "Welsh / English" section.
 
 To change text, edit the English in `en.json` and the Welsh in `cy.json`, under the same key.
 
-Every key in `en.json` must be in `cy.json` (the unit tests check). Where the Welsh hasn't been supplied yet, `cy.json`
-has the English followed by ` (welsh)`, for example `"Packaging EPR (welsh)"`, so the Welsh page shows plainly what
-still needs translating. Replace those with the translators' Welsh as it arrives.
+Every key in `en.json` must be in `cy.json` (lint and the unit tests check). Where the Welsh hasn't been supplied yet,
+`cy.json` has the English followed by ` (welsh)`, for example `"Packaging EPR (welsh)"`, so the Welsh page shows plainly
+what still needs translating. Replace those with the translators' Welsh as it arrives.
 
 Don't write Welsh by hand. Only add Welsh supplied by the team's translators, or copied from an approved source where the
 English and its place on the page match exactly.
@@ -52,5 +53,5 @@ These keys have `(welsh)` placeholders (SUB-437):
 - `common.dateTime.am` and `.pm`: Intl gives English am and pm for Welsh too, so they come from the locale files.
 - `common.nav.account`, `errors.*`, `home.backendServices`, `.healthy`, `.unavailable`, the rest of `cookies.*`, and
   `reportPackagingData.periodList.*` other than `status` (SUB-450): text that was written in the pages until it moved
-  into the locale files. No approved Welsh matches it.
+  into the locale files, which lint now requires. No approved Welsh matches it.
 - `reportPackagingData.statuses.*`, `.reportNow` and `.viewSubmission` (SUB-461): no approved Welsh matches it.

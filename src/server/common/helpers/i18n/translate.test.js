@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { hasTranslation, pageI18n, translate } from './translate.js'
+import { hasTranslation, translate } from './translate.js'
 
 const localesPath = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -74,14 +74,6 @@ describe('#translate', () => {
     expect(translate('en', 'reportPackagingData.start')).toBe(
       'reportPackagingData.start'
     )
-  })
-})
-
-describe('#pageI18n', () => {
-  test('Should translate keys within the page', () => {
-    const t = pageI18n('cy', 'reportPackagingData.start')
-
-    expect(t('beforeYouStart')).toBe('Cyn ichi ddechrau')
   })
 })
 
