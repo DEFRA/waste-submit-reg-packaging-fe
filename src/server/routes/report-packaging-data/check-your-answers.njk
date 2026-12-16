@@ -56,7 +56,10 @@
         {{ govukCheckboxes({
           name: confirmationField,
           idPrefix: confirmationField,
-          errorMessage: { text: errorMessage } if errorMessage,
+          errorMessage: {
+            text: errorMessage,
+            visuallyHiddenText: t(locale, "common.errorMessageHidden")
+          } if errorMessage,
           items: [
             {
               value: confirmedValue,

@@ -1,48 +1,37 @@
 import { buildNavigation } from './build-navigation.js'
 
-function mockRequest(options) {
-  return { ...options }
-}
+// context.js gives buildNavigation its link builder, which adds the forwarded prefix and the
+// language (tested in context.test.js). Here, one that marks the path it was given.
+const pageHref = (path) => `/prefix${path}?linked`
 
 describe('#buildNavigation', () => {
   test('Should provide expected navigation details', () => {
     expect(
-      buildNavigation(mockRequest({ path: '/non-existent-path' }))
+      buildNavigation({ path: '/non-existent-path' }, 'en', pageHref)
     ).toEqual([
       {
         current: false,
         text: 'Home',
-        href: '/report-packaging-data'
+        href: '/prefix/report-packaging-data?linked'
       }
     ])
   })
 
   test('Should provide expected highlighted navigation details', () => {
     expect(
-      buildNavigation(mockRequest({ path: '/report-packaging-data' }))
+      buildNavigation({ path: '/report-packaging-data' }, 'en', pageHref)
     ).toEqual([
       {
         current: true,
         text: 'Home',
-        href: '/report-packaging-data'
+        href: '/prefix/report-packaging-data?linked'
       }
     ])
   })
 
-  test('Should prefix service links with the forwarded prefix', () => {
+  test('Should name the links in Welsh', () => {
     expect(
-      buildNavigation(
-        mockRequest({
-          path: '/report-packaging-data',
-          headers: { 'x-forwarded-prefix': '/submit-packaging' }
-        })
-      )
-    ).toEqual([
-      {
-        current: true,
-        text: 'Home',
-        href: '/submit-packaging/report-packaging-data'
-      }
-    ])
+      buildNavigation({ path: '/report-packaging-data' }, 'cy', pageHref)
+    ).toMatchObject([{ text: 'Hafan' }])
   })
 })

@@ -3,6 +3,10 @@ import { Readable } from 'node:stream'
 import Boom from '@hapi/boom'
 
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
+import {
+  localeUrlFor,
+  redirectWithLocale
+} from '#/server/common/helpers/i18n/locale-url.js'
 import { pageI18n, translate } from '#/server/common/helpers/i18n/translate.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
 import {
@@ -18,6 +22,14 @@ import {
   submittedPath
 } from './paths.js'
 
+/** The first hour (on a 24-hour clock) that is pm. */
+const NOON_HOUR = 12
+
+/** A link to one of this service's pages, in the request's language (see locale-url.js). */
+function pageHref(request, path) {
+  return localeUrlFor(request, withForwardedPrefix(request, path))
+}
+
 /**
  * A date and time as GOV.UK writes them, in UK time: "13 November 2026, 11:34am".
  *
@@ -29,6 +41,7 @@ function dateAndTimeText(locale, isoDateTime) {
     return ''
   }
 
+  const date = new Date(isoDateTime)
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat(locale === 'cy' ? 'cy' : 'en-GB', {
       day: 'numeric',
@@ -39,11 +52,24 @@ function dateAndTimeText(locale, isoDateTime) {
       hour12: true,
       timeZone: 'Europe/London'
     })
-      .formatToParts(new Date(isoDateTime))
+      .formatToParts(date)
       .map(({ type, value }) => [type, value])
   )
 
-  return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}${parts.dayPeriod.toLowerCase()}`
+  // am or pm from the hour, not from Intl's day period, whose text differs between languages.
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', {
+      hour: 'numeric',
+      hourCycle: 'h23',
+      timeZone: 'Europe/London'
+    }).format(date)
+  )
+  const dayPeriod =
+    hour < NOON_HOUR
+      ? translate(locale, 'common.dateTime.am')
+      : translate(locale, 'common.dateTime.pm')
+
+  return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}${dayPeriod}`
 }
 
 /** The name and value of the "Check your upload" page's confirmation checkbox. */
@@ -69,11 +95,11 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
     )
 
   if (status === SUBMITTED_TO_REGULATOR) {
-    return h.redirect(submittedPath(packagingSubmissionId))
+    return redirectWithLocale(h, request, submittedPath(packagingSubmissionId))
   }
 
   if (nextStep !== 'SubmitToRegulator') {
-    return h.redirect(REPORT_PACKAGING_DATA_PATH)
+    return redirectWithLocale(h, request, REPORT_PACKAGING_DATA_PATH)
   }
 
   const period = await dataPeriodOf(submissionPeriodId)
@@ -84,15 +110,12 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
   const errorMessage = notConfirmed ? t('errors.notConfirmed') : undefined
 
   return h.view('report-packaging-data/check-your-answers', {
-    htmlLang: locale,
     pageTitle: errorMessage
       ? `${t('errorPrefix')} ${t('pageTitle')}`
       : t('pageTitle'),
     heading: t('heading'),
-    formAction: withForwardedPrefix(
-      request,
-      checkYourAnswersPath(packagingSubmissionId)
-    ),
+    // In the page's language, so an error is shown in it and the redirects that follow keep it.
+    formAction: pageHref(request, checkYourAnswersPath(packagingSubmissionId)),
     // The file the user is shown, sent back with the form: the backend refuses to submit if a
     // newer one has been uploaded since.
     fileId: file.id,
@@ -103,7 +126,9 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
     uploadedFile: {
       label: t('uploadedFile'),
       name: file.fileName,
-      href: withForwardedPrefix(
+      // In the page's language, like every link: a file the backend no longer has is "Page not
+      // found", in that language.
+      href: pageHref(
         request,
         pathWithQuery(REPORT_PACKAGING_DATA_UPLOADED_FILE_PATH, {
           submission: packagingSubmissionId,
@@ -172,7 +197,9 @@ export const reportPackagingDataSubmitController = {
       fileId
     )
 
-    return h.redirect(
+    return redirectWithLocale(
+      h,
+      request,
       submitted
         ? submittedPath(submitted.id)
         : checkYourAnswersPath(packagingSubmissionId)
@@ -222,7 +249,7 @@ export const reportPackagingDataSubmittedController = {
     ).packagingSubmission(producerUser(request), packagingSubmissionId)
 
     if (status !== SUBMITTED_TO_REGULATOR) {
-      return h.redirect(REPORT_PACKAGING_DATA_PATH)
+      return redirectWithLocale(h, request, REPORT_PACKAGING_DATA_PATH)
     }
 
     const period = await dataPeriodOf(submissionPeriodId)
@@ -231,7 +258,6 @@ export const reportPackagingDataSubmittedController = {
     const t = pageI18n(locale, 'reportPackagingData.submitted')
 
     return h.view('report-packaging-data/upload-success', {
-      htmlLang: locale,
       pageTitle: t('pageTitle'),
       // The panel is the page's heading, so there is no trail above it.
       showBreadcrumbs: false,
@@ -243,7 +269,7 @@ export const reportPackagingDataSubmittedController = {
       viewStatusLink: t('viewStatusLink'),
       mustApprove: t('mustApprove'),
       returnHome: t('returnHome'),
-      homeHref: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)
+      homeHref: pageHref(request, REPORT_PACKAGING_DATA_PATH)
     })
   }
 }

@@ -2,7 +2,11 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-import { DEFAULT_LOCALE, isSupportedLocale } from './locales.js'
+import {
+  DEFAULT_LOCALE,
+  isSupportedLocale,
+  normaliseLocale
+} from './locales.js'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const localesPath = path.resolve(dirname, '../../../locales')
@@ -48,8 +52,9 @@ function interpolate(template, params) {
  * @param {Record<string, unknown>} [params] - replace `{{name}}` placeholders
  */
 export function translate(locale, key, params = {}) {
+  // cy-GB and CY are cy: the files are named by the plain lower-case code.
   const dictionary = loadDictionary(
-    isSupportedLocale(locale) ? locale : DEFAULT_LOCALE
+    isSupportedLocale(locale) ? normaliseLocale(locale) : DEFAULT_LOCALE
   )
   const value =
     getNestedValue(dictionary, key) ??

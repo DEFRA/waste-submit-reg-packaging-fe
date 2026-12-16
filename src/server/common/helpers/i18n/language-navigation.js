@@ -1,3 +1,4 @@
+import { translate } from '#/server/common/helpers/i18n/translate.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
 
 /**
@@ -20,13 +21,13 @@ export function buildLanguageNavigationItems(request, locale) {
 
   return [
     {
-      text: 'English',
+      text: translate(locale, 'common.languageSwitcher.english'),
       lang: 'en',
       href: hrefFor('en'),
       current: locale === 'en'
     },
     {
-      text: 'Cymraeg',
+      text: translate(locale, 'common.languageSwitcher.welsh'),
       lang: 'cy',
       href: hrefFor('cy'),
       current: locale === 'cy'
