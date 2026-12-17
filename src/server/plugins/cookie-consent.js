@@ -23,9 +23,45 @@ import {
   getCurrentPolicy,
   removeAnalytics
 } from '#/server/common/helpers/cookie-policy-manager.js'
+import {
+  isSupportedLocale,
+  normaliseLocale
+} from '#/server/common/helpers/i18n/locales.js'
 
 const cookieNamePolicy = config.get('cookieConsent.name')
 const cookiePolicy = config.get('cookieConsent.policy')
+
+/**
+ * The page's own address, for the cookie banner to send the user back to. A `lang` this service
+ * doesn't support is left out, and a supported one is given as `en` or `cy`: the page ignores any
+ * other value (get-locale.js), so copying it into the page would only echo back whatever the
+ * address was sent with. Supported values keep their order, so the last one still wins. Any other
+ * address is returned as it came.
+ *
+ * @param {import('@hapi/hapi').Request} request
+ * @returns {string}
+ */
+export function currentPathFor(request) {
+  const search = request.url.search ?? ''
+  const query = new URLSearchParams(search)
+  const langs = query.getAll('lang')
+  const supported = langs.filter(isSupportedLocale).map(normaliseLocale)
+
+  if (
+    langs.length === supported.length &&
+    langs.every((lang, index) => lang === supported[index])
+  ) {
+    return `${request.path}${search}`
+  }
+
+  query.delete('lang')
+  for (const lang of supported) {
+    query.append('lang', lang)
+  }
+  const rebuilt = query.toString()
+
+  return rebuilt ? `${request.path}?${rebuilt}` : request.path
+}
 
 export const cookieConsent = {
   plugin: {
@@ -56,7 +92,7 @@ export const cookieConsent = {
           request.response.source.context.cookiesPolicy = cookiesPolicy
 
           // Pass the current URL so the banner form can redirect back
-          request.response.source.context.currentPath = `${request.path}${request.url.search ?? ''}`
+          request.response.source.context.currentPath = currentPathFor(request)
 
           // Server-side removal of GA cookies when analytics is rejected.
           // This is essential for users without JavaScript.

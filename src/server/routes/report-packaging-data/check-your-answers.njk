@@ -2,10 +2,27 @@
 
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/summary-list/macro.njk" import govukSummaryList %}
 {% from "govuk/components/warning-text/macro.njk" import govukWarningText %}
 
 {% block content %}
+  {% if errorMessage %}
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-two-thirds">
+        {{ govukErrorSummary({
+          titleText: errorSummaryTitle,
+          errorList: [
+            {
+              text: errorMessage,
+              href: "#" + confirmationField
+            }
+          ]
+        }) }}
+      </div>
+    </div>
+  {% endif %}
+
   {{ appHeading({
     text: heading,
     size: "l"
@@ -13,34 +30,50 @@
 
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds" data-testid="app-page-body">
+      {# The file name is the user's own, so it is escaped here rather than passed in as HTML. #}
+      {% set uploadedFileLink %}
+        <a class="govuk-link" href="{{ uploadedFile.href }}" download>{{ uploadedFile.name }}</a>
+      {% endset %}
+
       {{ govukSummaryList({
-        rows: summaryRows
-      }) }}
-
-      {{ govukWarningText({
-        text: enforcementWarning,
-        iconFallbackText: warningFallback
-      }) }}
-
-      {#
-        Submitting is not built yet. There is no form, and the button is not a submit button, so
-        neither the confirmation nor the button does anything.
-      #}
-      {{ govukCheckboxes({
-        name: "packaging-data-confirmation",
-        idPrefix: "packaging-data-confirmation",
-        items: [
-          {
-            value: "confirmed",
-            text: confirmAccurate
-          }
+        rows: [
+          { key: { text: reportPeriod.label }, value: { text: reportPeriod.text } },
+          { key: { text: uploadedFile.label }, value: { html: uploadedFileLink } },
+          { key: { text: warnings.label }, value: { text: warnings.text } },
+          { key: { text: uploadedAt.label }, value: { text: uploadedAt.text } }
         ]
       }) }}
 
-      {{ govukButton({
-        text: submit,
-        type: "button"
-      }) }}
+      <form method="post" action="{{ formAction }}" novalidate>
+        <input type="hidden" name="crumb" value="{{ crumb }}">
+        <input type="hidden" name="file" value="{{ fileId }}">
+
+        {{ govukWarningText({
+          text: enforcementWarning,
+          iconFallbackText: warningFallback
+        }) }}
+
+        {{ govukCheckboxes({
+          name: confirmationField,
+          idPrefix: confirmationField,
+          errorMessage: {
+            text: errorMessage,
+            visuallyHiddenText: t(locale, "common.errorMessageHidden")
+          } if errorMessage,
+          items: [
+            {
+              value: confirmedValue,
+              text: confirmAccurate
+            }
+          ]
+        }) }}
+
+        {{ govukButton({
+          text: submit,
+          type: "submit",
+          preventDoubleClick: true
+        }) }}
+      </form>
     </div>
   </div>
 {% endblock %}

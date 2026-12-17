@@ -9,7 +9,11 @@ vi.mock('node:fs', async () => {
 
   return {
     ...nodeFs,
-    readFileSync: () => mockReadFileSync()
+    // Only the Vite manifest is mocked: the locale files are read for real, for the page's text.
+    readFileSync: (filePath, ...options) =>
+      String(filePath).endsWith('manifest.json')
+        ? mockReadFileSync()
+        : nodeFs.readFileSync(filePath, ...options)
   }
 })
 vi.mock('../../../server/common/helpers/logging/logger.js', () => ({
@@ -37,6 +41,8 @@ const expectedContext = {
     { text: 'English', lang: 'en', href: '/?lang=en', current: true },
     { text: 'Cymraeg', lang: 'cy', href: '/?lang=cy', current: false }
   ],
+  locale: 'en',
+  languageNavigationLabel: 'Language',
   backLinkText: 'Back',
   getAssetPath: expect.any(Function),
   navigation: [
@@ -110,6 +116,72 @@ describe('context and cache', () => {
           { lang: 'en', current: false },
           { lang: 'cy', current: true }
         ])
+      })
+
+      describe('In Welsh', () => {
+        let welsh
+
+        beforeEach(() => {
+          welsh = contextImport.context({
+            path: '/about',
+            query: { lang: 'cy' }
+          })
+        })
+
+        test('Should give the page its language', () => {
+          expect(welsh.locale).toBe('cy')
+        })
+
+        test('Should give the layout its Welsh text', () => {
+          expect(welsh).toMatchObject({
+            backLinkText: 'Yn ôl',
+            languageNavigationLabel: 'Iaith',
+            breadcrumbHome: { text: 'Hafan' },
+            navigation: [{ text: 'Hafan' }]
+          })
+        })
+
+        test("Should keep the service's links in Welsh", () => {
+          expect(welsh).toMatchObject({
+            serviceUrl: '/?lang=cy',
+            cookiesHref: '/cookies?lang=cy',
+            breadcrumbHome: { href: '/report-packaging-data?lang=cy' },
+            navigation: [{ href: '/report-packaging-data?lang=cy' }]
+          })
+        })
+
+        test('Should use the browser language when there is no lang query parameter', () => {
+          expect(
+            contextImport.context({
+              path: '/',
+              headers: { 'accept-language': 'cy' }
+            }).locale
+          ).toBe('cy')
+        })
+      })
+
+      test('Should give English links no lang query parameter', () => {
+        expect(contextResult).toMatchObject({
+          serviceUrl: '/',
+          cookiesHref: '/cookies',
+          navigation: [{ href: '/report-packaging-data' }]
+        })
+      })
+
+      test('Should keep English in the links when the browser language is Welsh', () => {
+        expect(
+          contextImport.context({
+            path: '/about',
+            query: { lang: 'en' },
+            headers: { 'accept-language': 'cy' }
+          })
+        ).toMatchObject({
+          locale: 'en',
+          serviceUrl: '/?lang=en',
+          cookiesHref: '/cookies?lang=en',
+          breadcrumbHome: { href: '/report-packaging-data?lang=en' },
+          navigation: [{ href: '/report-packaging-data?lang=en' }]
+        })
       })
 
       test('Should mark the user as signed in when the session has credentials', () => {

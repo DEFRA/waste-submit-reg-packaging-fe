@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto'
 import Boom from '@hapi/boom'
 
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
-import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
+import {
+  localeUrlFor,
+  redirectWithLocale
+} from '#/server/common/helpers/i18n/locale-url.js'
 import {
   hasTranslation,
   pageI18n,
@@ -17,20 +20,22 @@ import {
 } from '#/server/services/backend-api.service.js'
 import { trimTrailingSlashes } from '#/server/services/base/base-api.service.js'
 import { createCdpUploaderService } from '#/server/services/cdp-uploader.service.js'
+import { dataCollectionPeriods } from './data-collection-periods.js'
 import {
-  dataCollectionPeriods,
-  describeDataCollectionPeriod
-} from './data-collection-periods.js'
-import { dataPeriodOf, dataPeriodTextKey, producerUser } from './data-period.js'
+  dataPeriodOf,
+  dataPeriodTextKey,
+  producerUser,
+  SUBMITTER
+} from './data-period.js'
 import {
-  REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
+  checkYourAnswersPath,
+  pathWithQuery,
   REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
   REPORT_PACKAGING_DATA_PATH,
   REPORT_PACKAGING_DATA_START_PATH,
-  REPORT_PACKAGING_DATA_UPLOAD_PATH
+  REPORT_PACKAGING_DATA_UPLOAD_PATH,
+  submittedPath
 } from './paths.js'
-
-const PAGE_HEADING = 'Report packaging data'
 
 /**
  * The session key holding what this session knows about the uploads it started. The journey itself
@@ -44,12 +49,26 @@ export const CSV_FORMAT_GUIDANCE_LINK =
   'https://www.gov.uk/guidance/report-packaging-data-create-your-reporting-file'
 
 /**
- * The file types the CDP uploader is told to accept, by the type the browser sends. A browser on a
- * machine with Excel installed sends a CSV file as `application/vnd.ms-excel`.
+ * The file types the CDP uploader is told to accept, by the type the browser sends. A browser takes
+ * the type from the file's `.csv` extension, as the machine has it registered, so a CSV file comes
+ * as any of these:
+ *
+ * - `text/csv`: the browser's own answer, and what Mac and Linux give;
+ * - `application/vnd.ms-excel`: Windows with Excel installed;
+ * - `text/plain`, `application/csv`, `text/x-csv`: Windows where another program has claimed
+ *   `.csv`;
+ * - `application/octet-stream`: the browser couldn't say.
+ *
+ * The last and `text/plain` are the types of many other files too, so the backend also refuses a
+ * file whose name doesn't end in `.csv`, with the uploader's own `FILE_INVALID_TYPE`.
  */
 export const PACKAGING_FILE_MIME_TYPES = [
   'text/csv',
-  'application/vnd.ms-excel'
+  'application/vnd.ms-excel',
+  'text/plain',
+  'application/csv',
+  'text/x-csv',
+  'application/octet-stream'
 ]
 
 /** The largest packaging file accepted, in bytes: 256MB, as the existing EPR service allows. */
@@ -95,18 +114,14 @@ function periodPath(path, periodId) {
   return `${path}?${new URLSearchParams({ period: periodId })}`
 }
 
-/** A link to a page about one data period. */
-function periodHref(request, path, periodId) {
-  return withForwardedPrefix(request, periodPath(path, periodId))
+/** A link to one of this service's pages, in the request's language (see locale-url.js). */
+function pageHref(request, path) {
+  return localeUrlFor(request, withForwardedPrefix(request, path))
 }
 
-/** A page's path with its query parameters. One with no value is left out. */
-function pathWithQuery(path, parameters) {
-  const query = new URLSearchParams(
-    Object.entries(parameters).filter(([, value]) => value !== undefined)
-  )
-
-  return `${path}?${query}`
+/** A link to a page about one data period. */
+function periodHref(request, path, periodId) {
+  return pageHref(request, periodPath(path, periodId))
 }
 
 /**
@@ -124,23 +139,16 @@ function checkingPath({ submission, file, upload }) {
   })
 }
 
-/** The "Check your upload" page's path, for a submission. */
-function checkYourAnswersPath(submission) {
-  return pathWithQuery(REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH, {
-    submission
-  })
-}
-
 /**
  * The upload page's path for the data period a submission is for. The backend is asked which that
  * is (the tiles), so only call this when sending the user there.
  *
- * @param {string} submissionPeriod - the backend's name for the submission's period
+ * @param {number} submissionPeriodId - the backend's id for the submission's period
  */
-async function uploadPathFor(submissionPeriod) {
+async function uploadPathFor(submissionPeriodId) {
   return periodPath(
     REPORT_PACKAGING_DATA_UPLOAD_PATH,
-    await dataPeriodOf(submissionPeriod)
+    await dataPeriodOf(submissionPeriodId)
   )
 }
 
@@ -180,17 +188,82 @@ function uploadErrorText(locale, code) {
  * starts the journey for that period.
  */
 export const reportPackagingDataController = {
-  handler(request, h) {
+  async handler(request, h) {
+    const locale = getLocale(request)
+    const backend = createBackendApiService(WASTE_SUBMIT_REG_PACKAGING_API)
+    const tiles = await backend.packagingSubmissionPeriodTiles(SUBMITTER)
+
+    const periods = await Promise.all(
+      dataCollectionPeriods.map(async (period) => {
+        const submission = await submissionFor(request, backend, tiles, period)
+        const { textKey, tagClasses } =
+          PERIOD_STATUSES[submission?.status] ?? PERIOD_STATUSES.NotStarted
+
+        return {
+          ...period,
+          // Keys built from the period's id: data-collection-periods.test.js checks each has text.
+          months: translate(
+            locale,
+            `reportPackagingData.periodList.months.${period.id}`
+          ),
+          description: translate(locale, dataPeriodTextKey(period.id)),
+          status: {
+            text: translate(locale, `reportPackagingData.statuses.${textKey}`),
+            classes: tagClasses
+          },
+          // Once it is with the regulator there is nothing to report: the link shows what was sent.
+          action:
+            submission?.status === 'SubmittedToRegulator'
+              ? {
+                  text: translate(locale, 'reportPackagingData.viewSubmission'),
+                  href: pageHref(request, submittedPath(submission.id))
+                }
+              : {
+                  text: translate(locale, 'reportPackagingData.reportNow'),
+                  href: startHref(request, period)
+                }
+        }
+      })
+    )
+
     return h.view('report-packaging-data/index', {
-      pageTitle: PAGE_HEADING,
-      heading: PAGE_HEADING,
-      periods: dataCollectionPeriods.map((period) => ({
-        ...period,
-        description: describeDataCollectionPeriod(period),
-        startHref: startHref(request, period)
-      }))
+      pageTitle: translate(locale, 'reportPackagingData.periodList.pageTitle'),
+      heading: translate(locale, 'reportPackagingData.periodList.heading'),
+      periods
     })
   }
+}
+
+/**
+ * What the list of periods shows for a submission's status, as the backend names it: the locale
+ * files' key for the text, and the tag's colour. A period with no submission is "not started".
+ */
+const PERIOD_STATUSES = {
+  NotStarted: { textKey: 'notStarted', tagClasses: '' },
+  InProgress: { textKey: 'inProgress', tagClasses: 'govuk-tag--light-blue' },
+  SubmittedToRegulator: {
+    textKey: 'submitted',
+    tagClasses: 'govuk-tag--green'
+  },
+  AcceptedByRegulator: { textKey: 'accepted', tagClasses: 'govuk-tag--green' },
+  RejectedByRegulator: { textKey: 'rejected', tagClasses: 'govuk-tag--red' }
+}
+
+/**
+ * The submission the user's organisation has for a data period, or null when it hasn't started one.
+ * The backend keys a submission by its submission period, which the tiles give for the data period.
+ * A period the backend doesn't offer this submitter has no submission.
+ */
+async function submissionFor(request, backend, tiles, period) {
+  const tile = tiles.find((candidate) =>
+    candidate.dataCollectionPeriods?.some(
+      (dataPeriod) => dataPeriod.code === period.id
+    )
+  )
+
+  return tile
+    ? backend.findPackagingSubmission(producerUser(request), tile.id)
+    : null
 }
 
 /**
@@ -207,7 +280,6 @@ export const reportPackagingDataStartController = {
     const t = pageI18n(locale, 'reportPackagingData.start')
 
     return h.view('report-packaging-data/start', {
-      htmlLang: locale,
       pageTitle: t('pageTitle'),
       heading: t('heading'),
       caption: translate(locale, period.textKey),
@@ -215,13 +287,12 @@ export const reportPackagingDataStartController = {
       breadcrumbs: [
         {
           text: t('breadcrumbPackagingEpr'),
-          href: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)
+          href: pageHref(request, REPORT_PACKAGING_DATA_PATH)
         },
         {
           text: t('heading')
         }
       ],
-      languageNavigationItems: buildLanguageNavigationItems(request, locale),
       beforeYouStart: t('beforeYouStart'),
       readTheGuidanceOn: t('readTheGuidanceOn'),
       guidanceLinks: Object.entries(GUIDANCE_LINKS).map(([key, href]) => ({
@@ -284,13 +355,18 @@ export const reportPackagingDataUploadController = {
     const upload = await createBackendApiService(
       WASTE_SUBMIT_REG_PACKAGING_API
     ).startPackagingFileUpload(producerUser(request), {
-      submissionPeriod: period.submissionPeriod,
+      submissionPeriodId: period.submissionPeriodId,
       abandonedFileId
     })
 
     const submission = upload.packagingSubmissionId
     const journey = request.yar.get(JOURNEY_SESSION_KEY)
     const uploads = journey?.uploads ?? {}
+
+    // The period's submission is with the regulator: there is nothing to upload until they decide.
+    if (upload.uploadNotAllowed) {
+      return redirectWithLocale(h, request, submittedPath(submission))
+    }
 
     if (upload.uploadInProgress) {
       const newest = uploads[journey?.newestUpload]
@@ -299,7 +375,9 @@ export const reportPackagingDataUploadController = {
 
       // Named in the address only if this session sent its file, as after Back from its own
       // "checking" page. Otherwise the file being waited for is someone else's.
-      return h.redirect(
+      return redirectWithLocale(
+        h,
+        request,
         checkingPath({
           submission,
           file: sentByThisSession ? newest.fileId : undefined,
@@ -311,7 +389,9 @@ export const reportPackagingDataUploadController = {
     const uploadReference = randomUUID()
 
     const { uploadId, uploadUrl } = await createCdpUploaderService().initiate({
-      redirect: withForwardedPrefix(
+      // The uploader sends the browser here once it has the file: in the user's language, or a
+      // Welsh user would see the rest of the journey in English.
+      redirect: pageHref(
         request,
         checkingPath({
           submission,
@@ -342,36 +422,48 @@ export const reportPackagingDataUploadController = {
       newestUpload: uploadReference
     })
 
-    const locale = getLocale(request)
-    const t = pageI18n(locale, 'reportPackagingData.upload')
-    const [errorCode] = request.yar.flash(UPLOAD_ERROR_FLASH)
-    const errorMessage = errorCode
-      ? uploadErrorText(locale, errorCode)
-      : undefined
-
-    return h.view('report-packaging-data/packaging-report-upload', {
-      htmlLang: locale,
-      pageTitle: errorMessage
-        ? `${t('errorPrefix')} ${t('pageTitle')}`
-        : t('pageTitle'),
-      // The page writes its own caption and heading, below the error summary.
-      headingMode: 'none',
-      heading: t('heading'),
-      caption: translate(locale, period.textKey),
-      backLinkHref: startHref(request, period),
-      formAction: uploadUrl,
-      formEnctype: 'multipart/form-data',
-      // The form goes to the uploader, which has no use for our CSRF token and would store it.
-      omitCrumb: true,
-      buttonText: t('upload'),
-      preventDoubleClick: true,
-      fileMustBeIn: t('fileMustBeIn'),
-      csvFormat: { text: t('csvFormat'), href: CSV_FORMAT_GUIDANCE_LINK },
-      chooseFile: t('chooseFile'),
-      errorSummaryTitle: t('errorSummaryTitle'),
-      errorMessage
-    })
+    return uploadPageView(request, h, period, uploadUrl)
   }
+}
+
+/**
+ * The upload page itself, once the upload has started: the form posts to the uploader's
+ * `uploadUrl`. An error flashed by the "checking" page is shown once.
+ */
+function uploadPageView(request, h, period, uploadUrl) {
+  const locale = getLocale(request)
+  const t = pageI18n(locale, 'reportPackagingData.upload')
+  const [errorCode] = request.yar.flash(UPLOAD_ERROR_FLASH)
+  const errorMessage = errorCode
+    ? uploadErrorText(locale, errorCode)
+    : undefined
+
+  return h.view('report-packaging-data/packaging-report-upload', {
+    pageTitle: errorMessage
+      ? `${t('errorPrefix')} ${t('pageTitle')}`
+      : t('pageTitle'),
+    // The page writes its own caption and heading, below the error summary.
+    headingMode: 'none',
+    heading: t('heading'),
+    caption: translate(locale, period.textKey),
+    backLinkHref: startHref(request, period),
+    formAction: uploadUrl,
+    formEnctype: 'multipart/form-data',
+    // The form goes to the uploader, which has no use for our CSRF token and would store it.
+    omitCrumb: true,
+    buttonText: t('upload'),
+    preventDoubleClick: true,
+    fileMustBeIn: t('fileMustBeIn'),
+    csvFormat: { text: t('csvFormat'), href: CSV_FORMAT_GUIDANCE_LINK },
+    chooseFile: t('chooseFile'),
+    chooseFileButton: t('chooseFileButton'),
+    dropInstruction: t('dropInstruction'),
+    noFileChosen: t('noFileChosen'),
+    enteredDropZone: t('enteredDropZone'),
+    leftDropZone: t('leftDropZone'),
+    errorSummaryTitle: t('errorSummaryTitle'),
+    errorMessage
+  })
 }
 
 /**
@@ -435,38 +527,21 @@ export const reportPackagingDataCheckingFileController = {
     const user = producerUser(request)
 
     // A redirect is given this service's own path: the forwarded prefix is added for every
-    // redirect in one place (plugins/forwarded-prefix-redirects.js).
+    // redirect in one place (plugins/forwarded-prefix-redirects.js). redirectWithLocale keeps the
+    // user's language.
 
     // Someone else's file: wait for it, then go back to the upload page with nothing to say.
     if (!fileId || !ownReference) {
-      const { nextStep, submissionPeriod } = await backend.packagingSubmission(
-        user,
-        packagingSubmissionId
-      )
+      const { nextStep, submissionPeriodId } =
+        await backend.packagingSubmission(user, packagingSubmissionId)
 
       return nextStep === 'AwaitFileCheck'
         ? checkingFileView(request, h)
-        : h.redirect(await uploadPathFor(submissionPeriod))
-    }
-
-    const uploadAgain = async (reason, submissionPeriod) => {
-      const uploadPath = await uploadPathFor(submissionPeriod)
-      request.yar.flash(UPLOAD_ERROR_FLASH, reason)
-
-      return h.redirect(uploadPath)
-    }
-
-    // Where the backend says to go, for a file it has been told was sent or has a result for.
-    const afterFileSent = (submission) => {
-      if (submission.nextStep === 'AwaitFileCheck') {
-        return checkingFileView(request, h)
-      }
-
-      const errorCode = whyUploadAgain(submission, ownReference)
-
-      return errorCode
-        ? uploadAgain(errorCode, submission.submissionPeriod)
-        : h.redirect(checkYourAnswersPath(packagingSubmissionId))
+        : redirectWithLocale(
+            h,
+            request,
+            await uploadPathFor(submissionPeriodId)
+          )
     }
 
     // What the session that showed the upload form remembers of this upload. A session started
@@ -484,10 +559,18 @@ export const reportPackagingDataCheckingFileController = {
       if (submission.cycle?.latestFile?.id !== fileId) {
         request.yar.flash(ABANDONED_UPLOAD_FLASH, fileId)
 
-        return uploadAgain(NO_FILE_SELECTED, submission.submissionPeriod)
+        return uploadAgain(
+          request,
+          h,
+          NO_FILE_SELECTED,
+          submission.submissionPeriodId
+        )
       }
 
-      return afterFileSent(submission)
+      return afterFileSent(request, h, submission, {
+        packagingSubmissionId,
+        ownReference
+      })
     }
 
     // The address is the one the upload page gave the uploader for this upload, or it is not a page
@@ -501,16 +584,14 @@ export const reportPackagingDataCheckingFileController = {
     }
 
     // Asked before the backend is told a file was sent, because none was.
-    if (
-      await createCdpUploaderService().wasSentWithoutAFile(remembered.uploadId)
-    ) {
+    if (await wasSentWithoutAFile(remembered)) {
       // The backend isn't told a file was sent. It is only asked which period the submission is for.
-      const { submissionPeriod } = await backend.packagingSubmission(
+      const { submissionPeriodId } = await backend.packagingSubmission(
         user,
         packagingSubmissionId
       )
 
-      return uploadAgain(NO_FILE_SELECTED, submissionPeriod)
+      return uploadAgain(request, h, NO_FILE_SELECTED, submissionPeriodId)
     }
 
     const submission = await backend.recordPackagingFileSent(
@@ -529,8 +610,55 @@ export const reportPackagingDataCheckingFileController = {
       })
     }
 
-    return afterFileSent(submission)
+    return afterFileSent(request, h, submission, {
+      packagingSubmissionId,
+      ownReference
+    })
   }
+}
+
+/**
+ * Whether the uploader says the form was sent without a file. Once the backend has been told a file
+ * was sent the answer is known, so the reloads that follow ask only the backend: they don't need the
+ * uploader to be there.
+ */
+async function wasSentWithoutAFile({ sent, uploadId }) {
+  return !sent && createCdpUploaderService().wasSentWithoutAFile(uploadId)
+}
+
+/** Back to the upload page for the submission's period, told why (shown once, as a flash). */
+async function uploadAgain(request, h, reason, submissionPeriodId) {
+  const uploadPath = await uploadPathFor(submissionPeriodId)
+  request.yar.flash(UPLOAD_ERROR_FLASH, reason)
+
+  return redirectWithLocale(h, request, uploadPath)
+}
+
+/**
+ * Where the backend says to go, for a file it has been told was sent or has a result for.
+ *
+ * @param {{ packagingSubmissionId: string, ownReference: string }} page - what the checking page's
+ *   address names: the submission, and the upload it is about (its `upload`)
+ */
+function afterFileSent(
+  request,
+  h,
+  submission,
+  { packagingSubmissionId, ownReference }
+) {
+  if (submission.nextStep === 'AwaitFileCheck') {
+    return checkingFileView(request, h)
+  }
+
+  const errorCode = whyUploadAgain(submission, ownReference)
+
+  return errorCode
+    ? uploadAgain(request, h, errorCode, submission.submissionPeriodId)
+    : redirectWithLocale(
+        h,
+        request,
+        checkYourAnswersPath(packagingSubmissionId)
+      )
 }
 
 /**
@@ -573,7 +701,6 @@ function checkingFileView(request, h) {
   const t = pageI18n(locale, 'reportPackagingData.checkingFile')
 
   return h.view('report-packaging-data/checking-packaging-data-file', {
-    htmlLang: locale,
     pageTitle: t('pageTitle'),
     heading: t('heading'),
     takesAFewSeconds: t('takesAFewSeconds'),
@@ -581,90 +708,4 @@ function checkingFileView(request, h) {
     loading: t('loading'),
     refreshSeconds: CHECKING_FILE_REFRESH_SECONDS
   })
-}
-
-/**
- * A date and time as GOV.UK writes them, in UK time: "13 November 2026, 11:34am".
- *
- * @param {string} locale
- * @param {string} [isoDateTime]
- */
-function dateAndTimeText(locale, isoDateTime) {
-  if (!isoDateTime) {
-    return ''
-  }
-
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat(locale === 'cy' ? 'cy' : 'en-GB', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      hour12: true,
-      timeZone: 'Europe/London'
-    })
-      .formatToParts(new Date(isoDateTime))
-      .map(({ type, value }) => [type, value])
-  )
-
-  return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}${parts.dayPeriod.toLowerCase()}`
-}
-
-/**
- * "Check your upload": what was uploaded, for the user to check before they submit it. Its address
- * names the submission, and the backend says which period that is for. A submission that isn't
- * ready to submit sends the user back to choose a period.
- *
- * Submitting is not built yet: the confirmation and the button are shown, and do nothing. Who
- * uploaded the file isn't shown, as the user's name isn't known until the accounts API is called.
- */
-export const reportPackagingDataCheckYourAnswersController = {
-  async handler(request, h) {
-    const { submission: packagingSubmissionId } = request.query
-
-    const backend = createBackendApiService(WASTE_SUBMIT_REG_PACKAGING_API)
-    const { nextStep, cycle, submissionPeriod } =
-      await backend.packagingSubmission(
-        producerUser(request),
-        packagingSubmissionId
-      )
-
-    if (nextStep !== 'SubmitToRegulator') {
-      return h.redirect(REPORT_PACKAGING_DATA_PATH)
-    }
-
-    const period = await dataPeriodOf(submissionPeriod)
-
-    const locale = getLocale(request)
-    const t = pageI18n(locale, 'reportPackagingData.checkYourAnswers')
-    const file = cycle.latestFile
-
-    return h.view('report-packaging-data/check-your-answers', {
-      htmlLang: locale,
-      pageTitle: t('pageTitle'),
-      heading: t('heading'),
-      summaryRows: [
-        {
-          key: { text: t('reportPeriod') },
-          value: {
-            text: translate(locale, dataPeriodTextKey(period))
-          }
-        },
-        { key: { text: t('uploadedFile') }, value: { text: file.fileName } },
-        {
-          key: { text: t('warnings') },
-          value: { text: String(file.warningCount ?? 0) }
-        },
-        {
-          key: { text: t('uploadedAt') },
-          value: { text: dateAndTimeText(locale, file.sentAt) }
-        }
-      ],
-      enforcementWarning: t('enforcementWarning'),
-      warningFallback: t('warningFallback'),
-      confirmAccurate: t('confirmAccurate'),
-      submit: t('submit')
-    })
-  }
 }

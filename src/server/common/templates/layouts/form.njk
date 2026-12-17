@@ -26,7 +26,7 @@
 {% set caption = caption | default("") %}
 {# Large (l): form questions match caption + heading; do not use xl here #}
 {% set headingSize = headingSize | default("l") %}
-{% set buttonText = buttonText | default("Continue") %}
+{% set buttonText = buttonText | default(t(locale, "common.continue")) %}
 {% set buttonClasses = buttonClasses | default("") %}
 {% set preventDoubleClick = preventDoubleClick | default(false) %}
 {% if not headingMode %}

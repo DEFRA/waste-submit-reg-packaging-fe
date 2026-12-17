@@ -35,7 +35,7 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
     const json = (body) => new Response(JSON.stringify(body), { status: 200 })
 
     test('packagingSubmissionPeriodTiles() asks for the tiles a submitter can see and returns the items', async () => {
-      const tiles = [{ name: 'January to June 2026', isOpen: true }]
+      const tiles = [{ id: 7, isOpen: true }]
       const fetchImpl = vi.fn().mockResolvedValue(json({ items: tiles }))
       const service = createBackendApiService(backend, testOptions(fetchImpl))
 
@@ -97,7 +97,7 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
 
       await expect(
         service.startPackagingFileUpload(user, {
-          submissionPeriod: 'January to June 2026'
+          submissionPeriodId: 7
         })
       ).resolves.toEqual(started)
 
@@ -106,7 +106,7 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       expect(init.method).toBe('POST')
       expect(JSON.parse(init.body)).toEqual({
         organisationId: 'organisation-1',
-        submissionPeriod: 'January to June 2026'
+        submissionPeriodId: 7
       })
       expect(init.headers).toMatchObject(userHeaders)
     })
@@ -122,13 +122,13 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       const service = createBackendApiService(backend, testOptions(fetchImpl))
 
       await service.startPackagingFileUpload(user, {
-        submissionPeriod: 'January to June 2026',
+        submissionPeriodId: 7,
         abandonedFileId: 'file-1'
       })
 
       expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual({
         organisationId: 'organisation-1',
-        submissionPeriod: 'January to June 2026',
+        submissionPeriodId: 7,
         abandonedFileId: 'file-1'
       })
     })
@@ -140,7 +140,7 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       const service = createBackendApiService(backend, testOptions(fetchImpl))
 
       const error = await service
-        .startPackagingFileUpload(user, { submissionPeriod: 'A period' })
+        .startPackagingFileUpload(user, { submissionPeriodId: 7 })
         .catch((e) => e)
 
       expect(error.name).toBe('ApiError')
@@ -160,7 +160,7 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       const service = createBackendApiService(backend, testOptions(fetchImpl))
 
       await expect(
-        service.startPackagingFileUpload(user, { submissionPeriod: 'A period' })
+        service.startPackagingFileUpload(user, { submissionPeriodId: 7 })
       ).resolves.toEqual({
         uploadInProgress: true,
         packagingSubmissionId: 'submission-1'
@@ -176,7 +176,7 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       const service = createBackendApiService(backend, testOptions(fetchImpl))
 
       const error = await service
-        .startPackagingFileUpload(user, { submissionPeriod: 'A period' })
+        .startPackagingFileUpload(user, { submissionPeriodId: 7 })
         .catch((e) => e)
 
       expect(error.name).toBe('ApiError')
@@ -214,6 +214,99 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       expect(url).toBe('http://backend.test/packaging/submissions/submission-1')
       expect(init.method).toBe('GET')
       expect(init.headers).toMatchObject(userHeaders)
+    })
+
+    test('submitPackagingSubmission() submits the file, as the user, and returns the submission', async () => {
+      const submission = { id: 'submission-1', status: 'SubmittedToRegulator' }
+      const fetchImpl = vi.fn().mockResolvedValue(json(submission))
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.submitPackagingSubmission(user, 'submission-1', 'file-1')
+      ).resolves.toEqual(submission)
+
+      const [url, init] = fetchImpl.mock.calls[0]
+      expect(url).toBe(
+        'http://backend.test/packaging/submissions/submission-1/submit'
+      )
+      expect(init.method).toBe('POST')
+      expect(JSON.parse(init.body)).toEqual({ fileId: 'file-1' })
+      expect(init.headers).toMatchObject(userHeaders)
+    })
+
+    test('submitPackagingSubmission() returns null when the backend refuses to submit (409)', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ errorCode: 'packaging.file_not_current' }),
+            { status: 409, headers: { 'Content-Type': 'application/json' } }
+          )
+        )
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.submitPackagingSubmission(user, 'submission-1', 'file-1')
+      ).resolves.toBeNull()
+    })
+
+    test('submitPackagingSubmission() throws for any other failure', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(new Response('', { status: 500 }))
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.submitPackagingSubmission(user, 'submission-1', 'file-1')
+      ).rejects.toMatchObject({ status: 500 })
+    })
+
+    test('packagingFileContent() returns the response for the file, asked for as the user', async () => {
+      const fetchImpl = vi.fn().mockResolvedValue(
+        new Response('a,b\n1,2\n', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' }
+        })
+      )
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      const response = await service.packagingFileContent(
+        user,
+        'submission-1',
+        'file-1'
+      )
+
+      // The body is not read here: it is the caller's to pass on.
+      expect(response.bodyUsed).toBe(false)
+      await expect(response.text()).resolves.toBe('a,b\n1,2\n')
+      const [url, init] = fetchImpl.mock.calls[0]
+      expect(url).toBe(
+        'http://backend.test/packaging/submissions/submission-1/files/file-1/content'
+      )
+      expect(init.method).toBe('GET')
+      expect(init.headers).toMatchObject({ ...userHeaders, Accept: '*/*' })
+    })
+
+    test('packagingFileContent() returns null when the backend has no such file (404)', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(new Response('', { status: 404 }))
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.packagingFileContent(user, 'submission-1', 'file-1')
+      ).resolves.toBeNull()
+    })
+
+    test('packagingFileContent() throws for any other failure', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(new Response('', { status: 403 }))
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.packagingFileContent(user, 'submission-1', 'file-1')
+      ).rejects.toMatchObject({ status: 403 })
     })
 
     test('uses its own config by default', () => {

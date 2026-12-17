@@ -1,3 +1,8 @@
+import {
+  getLocaleWithoutLang,
+  getLocale
+} from '#/server/common/helpers/i18n/get-locale.js'
+import { localeUrl } from '#/server/common/helpers/i18n/locale-url.js'
 import { isSafeRedirect } from '#/server/common/helpers/is-safe-redirect.js'
 import { signInFailed } from '#/server/routes/auth/sign-in-failed.js'
 
@@ -21,7 +26,7 @@ export function handleB2cCallbackError(request, h) {
 
 /**
  * Runs once bell has exchanged the authorisation code: starts the user's session and returns
- * them to the page they asked for.
+ * them to the page they asked for, in the language they were in.
  */
 export function handleSignInOidc(request, h) {
   if (!request.auth.isAuthenticated) {
@@ -37,10 +42,20 @@ export function handleSignInOidc(request, h) {
   }
 
   const returnUrl = request.yar.get('authReturnUrl')
+  // Kept for sign-in by plugins/require-auth.js. Read before the reset, which also clears it.
+  const locale = getLocale(request)
 
   // Start a new session, so one created before sign-in cannot be reused afterwards.
   request.yar.reset()
   request.yar.set('credentials', request.auth.credentials)
 
-  return h.redirect(isSafeRedirect(returnUrl) ? returnUrl : '/')
+  // Compared with the language the page gets with no lang (the browser's), so English is carried
+  // when the browser would otherwise give Welsh.
+  return h.redirect(
+    localeUrl(
+      isSafeRedirect(returnUrl) ? returnUrl : '/',
+      locale,
+      getLocaleWithoutLang(request)
+    )
+  )
 }

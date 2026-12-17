@@ -5,6 +5,8 @@ import { config } from '#/config/config.js'
 import { buildNavigation } from './build-navigation.js'
 import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
 import { buildLanguageNavigationItems } from '#/server/common/helpers/i18n/language-navigation.js'
+import { localeUrlFor } from '#/server/common/helpers/i18n/locale-url.js'
+import { translate } from '#/server/common/helpers/i18n/translate.js'
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
 import { REPORT_PACKAGING_DATA_PATH } from '#/server/routes/report-packaging-data/paths.js'
@@ -46,12 +48,18 @@ export function context(request) {
 
   const externalAssetPath = withForwardedPrefix(request, assetPath)
   const locale = getLocale(request)
+  // A link to one of this service's pages, in the page's language (see locale-url.js).
+  const pageHref = (servicePath) =>
+    localeUrlFor(request, withForwardedPrefix(request, servicePath))
 
   return {
     assetPath: `${externalAssetPath}/assets`,
-    serviceName: config.get('serviceName'),
-    serviceUrl: withForwardedPrefix(request, '/'),
-    cookiesHref: withForwardedPrefix(request, '/cookies'),
+    // The page's language. layouts/page.njk sets <html lang> from it, and templates pass it to
+    // t(): {{ t(locale, "common.nav.back") }}.
+    locale,
+    serviceName: translate(locale, 'common.serviceName'),
+    serviceUrl: pageHref('/'),
+    cookiesHref: pageHref('/cookies'),
     manageAccountHref: config.get('manageAccountUrl'),
     signOutHref: withForwardedPrefix(request, '/sign-out'),
     cookieName: config.get('cookieConsent.name'),
@@ -65,19 +73,20 @@ export function context(request) {
     breadcrumbHome: BREADCRUMB_HOME_PATHS.has(request?.path)
       ? null
       : {
-          text: 'Home',
-          href: withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)
+          text: translate(locale, 'common.nav.home'),
+          href: pageHref(REPORT_PACKAGING_DATA_PATH)
         },
     // The English | Cymraeg toggle, on every page. A page whose text isn't translated yet
     // still shows English after switching.
+    languageNavigationLabel: translate(locale, 'common.languageSwitcher.label'),
     languageNavigationItems: buildLanguageNavigationItems(request, locale),
     // Leave showBackLink unset. layouts/form.njk defaults it to true, and a
     // page sets false to hide the back link. page.njk treats an unset value as off.
     // Do not default backLinkHref to "#": Design System examples use that as a
     // placeholder only. Controllers pass the logical previous-step URL; without
     // a real href, page.njk hides the back link.
-    backLinkText: 'Back',
-    navigation: buildNavigation(request),
+    backLinkText: translate(locale, 'common.nav.back'),
+    navigation: buildNavigation(request, locale, pageHref),
     isSignedIn: isSignedIn(request),
     getAssetPath(asset) {
       if (!config.get('isProduction')) {

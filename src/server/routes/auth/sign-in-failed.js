@@ -1,8 +1,8 @@
 import { config } from '#/config/config.js'
 import { IdTokenError } from '#/server/auth/azure-ad-b2c.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
-
-const SIGN_IN_FAILED = 'Sorry, there is a problem signing you in'
+import { getLocale } from '#/server/common/helpers/i18n/get-locale.js'
+import { translate } from '#/server/common/helpers/i18n/translate.js'
 
 /**
  * Logs why sign-in failed, and shows the user the sign-in error page.
@@ -19,11 +19,14 @@ export function signInFailed(request, h, reason) {
 
   request.logger.warn(details, reason)
 
+  const locale = getLocale(request)
+  const heading = translate(locale, 'errors.signInFailed.heading')
+
   return h
     .view('error/index', {
-      pageTitle: `Error: ${SIGN_IN_FAILED}`,
-      heading: SIGN_IN_FAILED,
-      message: 'Try again later.'
+      pageTitle: `${translate(locale, 'common.errorPrefix')} ${heading}`,
+      heading,
+      message: translate(locale, 'errors.signInFailed.message')
     })
     .code(statusCodes.unauthorized)
 }

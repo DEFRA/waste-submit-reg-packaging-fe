@@ -12,16 +12,16 @@
   {% for period in periods %}
     {% set rows = (rows.push([
       {
-        html: '<strong>' + (period.year | escape) + '</strong><br>' + (period.months | escape) + ' (' + (period.half | escape) + ')'
+        html: '<strong>' + (period.year | escape) + '</strong><br>' + (period.months | escape)
       },
       {
-        text: period.deadline | formatDate('d MMMM yyyy')
+        text: period.deadline | formatDate('d MMMM yyyy', locale)
       },
       {
-        html: govukTag({ text: "Not started" })
+        html: govukTag({ text: period.status.text, classes: period.status.classes })
       },
       {
-        html: '<a class="govuk-link" href="' + (period.startHref | escape) + '" data-testid="report-now-' + (period.id | escape) + '">Report now<span class="govuk-visually-hidden"> for ' + (period.description | escape) + '</span></a>',
+        html: '<a class="govuk-link" href="' + (period.action.href | escape) + '" data-testid="report-now-' + (period.id | escape) + '">' + (period.action.text | escape) + '<span class="govuk-visually-hidden"> ' + (t(locale, "reportPackagingData.periodList.reportNowFor", { period: period.description }) | escape) + '</span></a>',
         format: "numeric"
       }
     ]), rows) %}
@@ -30,10 +30,10 @@
   {{ govukTable({
     attributes: { "data-testid": "data-collection-periods" },
     head: [
-      { text: "Reporting period" },
-      { text: "Deadline" },
-      { text: "Status" },
-      { text: "Action", format: "numeric" }
+      { text: t(locale, "reportPackagingData.periodList.reportingPeriod") },
+      { text: t(locale, "reportPackagingData.periodList.deadline") },
+      { text: t(locale, "reportPackagingData.periodList.status") },
+      { text: t(locale, "reportPackagingData.periodList.action"), format: "numeric" }
     ],
     rows: rows
   }) }}

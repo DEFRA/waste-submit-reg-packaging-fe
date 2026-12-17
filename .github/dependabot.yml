@@ -70,6 +70,15 @@ updates:
       # neostandard supports ESLint 9 only.
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
+      # stylelint-config-gds 3.0.0 only supports stylelint 17 (peer ^17.4.0), and npm ci fails with 18. Remove this when
+      # it supports 18 (SUB-480).
+      - dependency-name: 'stylelint'
+        versions: ['>=18']
+      # @hapi/bell 13.2.1 refuses a token response with no access_token. B2C sends one only when the scope names the
+      # client ID or an API, and sign-in asks for openid, profile and offline_access, so every sign-in would fail. Remove
+      # this once sign-in asks for an access token, or bell allows an ID token only (SUB-480).
+      - dependency-name: '@hapi/bell'
+        versions: ['>=13.2.1']
 
     # Schedule run every Monday, local time
     schedule:

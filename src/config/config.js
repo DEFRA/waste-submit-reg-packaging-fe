@@ -42,7 +42,7 @@ export const config = convict({
     env: 'STATIC_CACHE_TIMEOUT'
   },
   serviceName: {
-    doc: 'Applications Service Name',
+    doc: "The service's name in logs. Pages show common.serviceName from src/server/locales, in the page's language.",
     format: String,
     default: 'Report packaging data',
     env: 'SERVICE_NAME'

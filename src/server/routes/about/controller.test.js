@@ -35,4 +35,16 @@ describe('#aboutController', () => {
     expect(result).not.toEqual(expect.stringContaining('Manage account'))
     expect(statusCode).toBe(statusCodes.ok)
   })
+
+  test('Should keep Welsh in the breadcrumb link', async () => {
+    const { result } = await server.inject({
+      method: 'GET',
+      url: '/about?lang=cy',
+      headers: authHeaders
+    })
+
+    expect(result).toContain(
+      '<a class="govuk-breadcrumbs__link" href="/?lang=cy">'
+    )
+  })
 })

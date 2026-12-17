@@ -8,8 +8,6 @@ export const dataCollectionPeriods = [
   {
     id: '2026-H1',
     year: 2026,
-    months: 'January to June',
-    half: 'H1',
     deadline: '2026-10-01',
     organisationSize: 'large',
     submissionType: 'initial'
@@ -22,13 +20,4 @@ export const dataCollectionPeriods = [
  */
 export function findDataCollectionPeriod(id) {
   return dataCollectionPeriods.find((period) => period.id === id)
-}
-
-/**
- * The period as the design writes it in captions, for example "January to June 2026 (H1)".
- *
- * @param {(typeof dataCollectionPeriods)[number]} period
- */
-export function describeDataCollectionPeriod(period) {
-  return `${period.months} ${period.year} (${period.half})`
 }

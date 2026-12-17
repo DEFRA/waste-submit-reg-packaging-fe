@@ -185,7 +185,53 @@ its URL and the backend the same way:
   reached, times out or answers 5xx, and 500 for anything that is ours to fix (a refused API key, a rejected request,
   a response we can't read). `ApiError.errorCode` is the backend's own code, for telling its answers apart.
 - **Text.** What the user reads comes from `src/server/locales/`, looked up by a code, so it can be shown in Welsh.
-  Use the backend's codes, dates and flags, and never show its text.
+  Use the backend's codes, dates and flags, and never show its text. See [Welsh / English](#welsh--english).
+
+### Welsh / English
+
+The service can be shown in English or Welsh in the same way as the regulators' service
+([waste-packaging-regulators-fe](https://github.com/DEFRA/waste-packaging-regulators-fe)) and
+[waste-obligations-frontend](https://github.com/DEFRA/waste-obligations-frontend), so a user moving between the CDP
+services keeps their language.
+
+- **Choosing the language.** `getLocale(request)` (`src/server/common/helpers/i18n/get-locale.js`) takes the `lang`
+  query parameter (`?lang=cy`; the last supported one if it's given more than once). Without one: when B2C sends the
+  user back from sign-in, the language kept for the round trip (`authLocale` in the session); otherwise
+  `getLocaleWithoutLang`, the browser's preferred supported language from `Accept-Language`, by weight (`q`), skipping
+  any it marks `q=0`, then English. Anything else in `lang` is ignored, not an error.
+- **Keeping it.** The language is carried in the address, not the session: while the page is in Welsh, every link and
+  redirect to this service adds `lang=cy`, so a Welsh page can be bookmarked or shared. (Not the demo pages under
+  `routes/demo`, which are design examples.) English adds nothing, unless
+  the next page would otherwise be Welsh (`getLocaleWithoutLang` gives Welsh for the browser): then it adds `lang=en`,
+  so English chosen with the toggle stays.
+  - In controllers, use `localeUrlFor(request, href)` for a link and `redirectWithLocale(h, request, path)` for a
+    redirect, from `src/server/common/helpers/i18n/locale-url.js`. Give `redirectWithLocale` the service's own path:
+    `plugins/forwarded-prefix-redirects.js` adds the prefix to every redirect. The layout's links (`serviceUrl`,
+    `cookiesHref`, the navigation and breadcrumb Home) come from the context already in the page's language.
+  - Anything that sends the browser back to us, such as the CDP uploader's `redirect`, needs `lang` too.
+  - Signing in: `plugins/require-auth.js` keeps the language (`persistAuthLocale`), because B2C returns to
+    `/signin-oidc` with no `lang`. Only that return reads it, so a sign-in left unfinished changes no other page.
+    Sign-in returns the user to their page in that language, and starts a new session, which clears it.
+  - Signing out: B2C sends the user back to a fixed address with no `lang`, as in the regulators' service, so the
+    page after sign-out is in the browser's language. (An address B2C hasn't registered can be refused.)
+- **The toggle.** The GOV.UK Design System
+  [language navigation](https://design-system.service.gov.uk/components/language-navigation/) component, in the
+  service navigation on every page (`layouts/main.njk`, items from `language-navigation.js`). Each language is named
+  in its own language. The regulators' and obligations services put the same links in their own components.
+- **Text.** Every word a page shows is in `src/server/locales/en.json` and `cy.json`, under the same key. Controllers
+  use `translate(locale, 'a.full.key')` (or `pageI18n(locale, 'a.page')` for one page's keys) from
+  `src/server/common/helpers/i18n/translate.js`; templates use `t(locale, "a.full.key")`. The layout's
+  text (header, footer, cookie banner, phase banner) is under `common`. Where the Welsh hasn't come yet, `cy.json` has
+  the English with ` (welsh)` on the end: see [src/server/locales/README.md](src/server/locales/README.md).
+- **Marking the language.** `page.njk` sets `<html lang>` from `locale`, and all of a page's text is in it.
+- **Trying it.** Select Cymraeg in the service navigation, or add `?lang=cy` to any address.
+
+#### Adding text
+
+Add the key to `en.json` with the English and to `cy.json` with the Welsh, or the English and ` (welsh)`, then use the
+key. The unit tests fail when `en.json` and `cy.json` don't have the same keys, or a template's `t(locale, "…")` key has
+no English. A key built at run time, such as one from a period id, needs a test of its own
+(`data-collection-periods.test.js` has one) or `hasTranslation()`.
 
 ## Uploading a packaging file
 
@@ -405,6 +451,16 @@ It can be run within CDP against an environment from here:
 [CDP Test Suite](https://portal.cdp-int.defra.cloud/test-suites/waste-submit-journey-tests)
 
 See the repo for various profiles that can be run to run different types of tests.
+
+### ZAP active scan of a branch
+
+Every pull request runs the journey tests through OWASP ZAP's passive scan. To run ZAP's active scan, which sends
+attack requests to every page the journeys reach, signed in, start **ZAP Active Scan** from the Actions tab on your
+branch ([security-scan.yml](.github/workflows/security-scan.yml)). It builds the branch's image and runs the journey
+tests' `security` profile against it on the runner, with the B2C stub, so nothing reaches a CDP environment or the B2C
+test tenant. It takes up to about an hour, and fails on any High or Medium alert the team hasn't accepted. The report
+is the `zap-report-security` artifact of the run. Main is scanned on weekday nights from waste-submit-journey-tests. See its
+README, Active scan.
 
 ## Licence
 

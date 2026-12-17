@@ -1,0 +1,55 @@
+name: ZAP Active Scan
+
+# OWASP ZAP's active scan of this branch, started by hand (Actions, ZAP Active Scan, Run workflow). Builds the branch's
+# code into an image, as check-pull-request.yml does, and runs waste-submit-journey-tests' security profile against it
+# in Docker Compose: the frontend journeys through ZAP, then the active scan, signed in, of the pages they reached. See
+# the journey tests' README, Active scan.
+#
+# With the B2C stub and waste-submit-stubs, so no attack traffic reaches a CDP environment or the B2C test tenant, and
+# the job holds no secrets. The journey tests come from their branch with this branch's name, if there is one,
+# otherwise main (.github/scripts/find-journey-tests-ref.sh).
+#
+# Main is scanned on weekday nights by waste-submit-journey-tests' own ZAP Active Scan workflow, against main's latest image.
+# Pull requests stay on the passive scan only (check-pull-request.yml).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  active-scan:
+    name: ZAP Active Scan (stub)
+    runs-on: ubuntu-latest
+    # The journeys, the scan's 30 minutes and the reports, with room to spare.
+    timeout-minutes: 90
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Build the branch's image
+        run: docker build --tag defradigital/waste-submit-reg-packaging-fe:${{ github.sha }} .
+
+      - name: Find the journey tests' branch
+        id: journey-tests
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: .github/scripts/find-journey-tests-ref.sh
+
+      # Checked out over this repo, once the image is built, into the folder where the action checks out the tests.
+      # The action's checkout of the same commit then keeps the files, so its action.yml is still there for its post
+      # steps (check-pull-request.yml).
+      - name: Check out the journey tests' action
+        uses: actions/checkout@v7
+        with:
+          repository: DEFRA/waste-submit-journey-tests
+          ref: ${{ steps.journey-tests.outputs.sha }}
+
+      - name: Run the journey tests and the active scan
+        uses: ./run-journey-tests
+        with:
+          journey-tests-ref: ${{ steps.journey-tests.outputs.sha }}
+          waste-submit-reg-packaging-fe: ${{ github.sha }}
+          profile: security
+          b2c: stub

@@ -1,8 +1,73 @@
 {
+  "common": {
+    "serviceName": "Report packaging data (welsh)",
+    "skipLink": "Neidio i'r prif gynnwys",
+    "nav": {
+      "home": "Hafan",
+      "back": "Yn ôl",
+      "signOut": "Allgofnodi",
+      "account": "Account (welsh)"
+    },
+    "languageSwitcher": {
+      "label": "Iaith",
+      "english": "English",
+      "welsh": "Cymraeg"
+    },
+    "phaseBanner": {
+      "tag": "Beta (welsh)",
+      "html": "This is a new service – your <a class=\"govuk-link\" rel=\"noreferrer noopener\" target=\"_blank\" href=\"https://defragroup.eu.qualtrics.com/jfe/form/SV_a2Bm7vw3cht5B6C\">feedback (opens in a new tab)</a> will help us to improve it. (welsh)"
+    },
+    "footer": {
+      "supportLinks": "Dolenni cymorth",
+      "privacy": "Preifatrwydd",
+      "cookies": "Cwcis",
+      "accessibility": "Datganiad hygyrchedd",
+      "oglPrefix": "Mae'r holl gynnwys ar gael o dan",
+      "oglLink": "Drwydded Llywodraeth Agored v3.0",
+      "oglSuffix": ", ac eithrio lle nodir fel arall",
+      "crownCopyright": "Hawlfraint y Goron"
+    },
+    "cookieBanner": {
+      "heading": "Cwcis ar {{serviceName}}",
+      "essential": "Rydym ni'n defnyddio rhai cwcis hanfodol i wneud i'r gwasanaeth hwn weithio.",
+      "analytics": "Rydym hefyd yn awyddus i ddefnyddio cwcis dadansoddi er mwyn deall sut rydych chi'n defnyddio'r gwasanaeth a sut gallwn ni ei wella.",
+      "acceptAnalytics": "Derbyn cwcis dadansoddi",
+      "rejectAnalytics": "Gwrthod cwcis dadansoddi",
+      "viewCookies": "Gweld y cwcis",
+      "preferenceAccepted": "Rydych chi wedi derbyn cwcis dadansoddi. Gallwch <a class=\"govuk-link\" href=\"{{cookiesUrl}}\">newid eich gosodiadau cwcis</a> ar unrhyw adeg.",
+      "preferenceRejected": "Rydych chi wedi gwrthod cwcis dadansoddi. Gallwch <a class=\"govuk-link\" href=\"{{cookiesUrl}}\">newid eich gosodiadau cwcis</a> ar unrhyw adeg.",
+      "hideMessage": "Hide this message (welsh)"
+    },
+    "continue": "Parhau",
+    "yes": "Ydw",
+    "no": "Nac ydw",
+    "errorPrefix": "Gwall:",
+    "serviceNavigation": {
+      "menu": "Menu (welsh)",
+      "label": "Service information (welsh)"
+    },
+    "breadcrumbs": {
+      "label": "Breadcrumb (welsh)"
+    },
+    "errorMessageHidden": "Error (welsh)",
+    "dateTime": {
+      "am": "am (welsh)",
+      "pm": "pm (welsh)"
+    }
+  },
   "reportPackagingData": {
     "periods": {
       "2026-H1": "January to June 2026 (H1) (welsh)"
     },
+    "statuses": {
+      "notStarted": "Not started (welsh)",
+      "inProgress": "In progress (welsh)",
+      "submitted": "Submitted (welsh)",
+      "accepted": "Accepted by regulator (welsh)",
+      "rejected": "Rejected by regulator (welsh)"
+    },
+    "reportNow": "Report now (welsh)",
+    "viewSubmission": "View submission (welsh)",
     "start": {
       "pageTitle": "Rhoi gwybod am ddata pecynwaith",
       "heading": "Rhoi gwybod am ddata pecynwaith",
@@ -28,6 +93,11 @@
       "fileMustBeIn": "Your file must be in (welsh)",
       "csvFormat": "CSV (comma-separated values) format (opens in a new tab) (welsh)",
       "chooseFile": "Choose packaging data file (welsh)",
+      "chooseFileButton": "Choose CSV file (welsh)",
+      "dropInstruction": "or drop CSV file (welsh)",
+      "noFileChosen": "No file chosen (welsh)",
+      "enteredDropZone": "Entered drop zone (welsh)",
+      "leftDropZone": "Left drop zone (welsh)",
       "upload": "Upload (welsh)",
       "errorSummaryTitle": "There is a problem (welsh)",
       "errors": {
@@ -58,7 +128,89 @@
       "enforcementWarning": "Your organisation may face enforcement action if the data you submit is inaccurate. (welsh)",
       "warningFallback": "Warning (welsh)",
       "confirmAccurate": "I confirm that the data I am submitting is accurate to the best of my knowledge. (welsh)",
-      "submit": "Submit packaging data (welsh)"
+      "submit": "Submit packaging data (welsh)",
+      "errorPrefix": "Error: (welsh)",
+      "errorSummaryTitle": "There is a problem (welsh)",
+      "errors": {
+        "notConfirmed": "Confirm that the data you are submitting is accurate (welsh)"
+      }
+    },
+    "submitted": {
+      "pageTitle": "Packaging report submitted (welsh)",
+      "whatHappensNext": "Beth sy’n digwydd nesaf",
+      "sentToRegulator": "We've sent your report to the regulator for approval. They will contact you if they need more information. (welsh)",
+      "viewStatus": "You can view the status of your packaging report from (welsh)",
+      "viewStatusLink": "Report packaging data (welsh)",
+      "mustApprove": "The regulator needs to approve your report before you can manage your obligations or view your waste disposal fees. (welsh)",
+      "returnHome": "Return to Report packaging data (welsh)"
+    },
+    "periodList": {
+      "pageTitle": "Report packaging data (welsh)",
+      "heading": "Report packaging data (welsh)",
+      "reportingPeriod": "Reporting period (welsh)",
+      "deadline": "Deadline (welsh)",
+      "status": "Statws",
+      "action": "Action (welsh)",
+      "reportNowFor": "for {{period}} (welsh)",
+      "months": {
+        "2026-H1": "January to June (H1) (welsh)"
+      }
     }
+  },
+  "errors": {
+    "pageNotFound": "Page not found (welsh)",
+    "forbidden": "Forbidden (welsh)",
+    "unauthorized": "Unauthorized (welsh)",
+    "badRequest": "Bad Request (welsh)",
+    "serviceUnavailable": "Sorry, there is a problem with the service. Try again later. (welsh)",
+    "somethingWentWrong": "Something went wrong (welsh)",
+    "signInFailed": {
+      "heading": "Sorry, there is a problem signing you in (welsh)",
+      "message": "Try again later. (welsh)"
+    }
+  },
+  "home": {
+    "pageTitle": "Hafan",
+    "heading": "Hafan",
+    "caption": "waste-submit-reg-packaging-fe",
+    "backendServices": "Backend services (welsh)",
+    "healthy": "Healthy (welsh)",
+    "unavailable": "Unavailable (welsh)"
+  },
+  "about": {
+    "pageTitle": "Gwybodaeth",
+    "heading": "Gwybodaeth",
+    "caption": "waste-submit-reg-packaging-fe"
+  },
+  "cookies": {
+    "pageTitle": "Cwcis",
+    "successHeading": "Llwyddiant",
+    "successMessage": "You've set your cookie preferences. (welsh)",
+    "intro1": "Mae cwcis yn ffeiliau bach sy'n cael eu cadw ar eich ffôn, eich tabled neu eich cyfrifiadur pan fyddwch chi'n ymweld â gwefan.",
+    "intro2": "We use cookies to make this site work and collect information about how you use the service. (welsh)",
+    "essentialHeading": "Cwcis hanfodol",
+    "essentialIntro": "Mae cwcis hanfodol yn cadw eich gwybodaeth yn ddiogel wrth i chi ddefnyddio'r gwasanaeth hwn. Does dim angen i ni ofyn am ganiatâd i'w defnyddio.",
+    "essentialTableHeading": "Cwcis hanfodol rydym yn eu defnyddio",
+    "tableName": "Enw",
+    "tablePurpose": "Pwrpas",
+    "tableExpires": "Yn dod i ben",
+    "consentPurpose": "Saves your cookie consent settings (welsh)",
+    "oneYear": "Blwyddyn",
+    "analyticsHeading": "Analytics cookies (optional) (welsh)",
+    "analyticsIntro1": "With your permission, we use Google Analytics to collect data about how you use the service. This information helps us to improve our service. (welsh)",
+    "analyticsIntro2": "Google is not allowed to use or share our analytics data with anyone. (welsh)",
+    "analyticsStores": "Google Analytics stores anonymised information about: (welsh)",
+    "analyticsList": {
+      "howYouGotHere": "how you got to this service (welsh)",
+      "pagesYouVisit": "the pages you visit on the service and how long you spend on them (welsh)",
+      "errorsYouSee": "any errors you see while using this service (welsh)"
+    },
+    "analyticsTableHeading": "Cwcis dadansoddi rydym yn eu defnyddio",
+    "gaPurpose": "Checks if you've visited the service before. Helps us count how many people visit our site. (welsh)",
+    "gaContainerPurpose": "Used by Google Analytics to persist session state. (welsh)",
+    "twoYears": "2 years (welsh)",
+    "changeHeading": "Change your cookie settings (welsh)",
+    "analyticsQuestion": "Ydych chi eisiau derbyn y cwcis dadansoddi?",
+    "saveSettings": "Cadw'r gosodiadau cwcis"
   }
 }

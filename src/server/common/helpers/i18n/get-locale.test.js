@@ -1,67 +1,155 @@
-import { getLocale, USER_LOCALE_SESSION_KEY } from './get-locale.js'
+import { vi } from 'vitest'
 
-function createYar(initial = {}) {
-  const store = new Map(Object.entries(initial))
+import { SIGN_IN_PATH } from '#/server/auth/constants.js'
+import {
+  AUTH_LOCALE_SESSION_KEY,
+  getLocale,
+  getLocaleWithoutLang
+} from './get-locale.js'
 
-  return {
-    get: (key) => store.get(key),
-    set: (key, value) => store.set(key, value),
-    store
+// A page of the service. The language kept for sign-in is only read on the sign-in return.
+function mockRequest({
+  path = '/report-packaging-data',
+  query = {},
+  headers = {},
+  authLocale = null,
+  yar
+} = {}) {
+  const defaultYar = {
+    get: (key) => (key === AUTH_LOCALE_SESSION_KEY ? authLocale : null)
   }
+
+  return { path, query, headers, yar: yar ?? defaultYar }
 }
 
+const signInReturn = (options) =>
+  mockRequest({ path: SIGN_IN_PATH, ...options })
+
 describe('#getLocale', () => {
-  test('Should use a supported lang query parameter and remember it', () => {
-    const yar = createYar()
-
-    expect(getLocale({ query: { lang: 'cy' }, yar })).toBe('cy')
-    expect(yar.store.get(USER_LOCALE_SESSION_KEY)).toBe('cy')
-  })
-
-  test('Should remember English too, so later pages stay English', () => {
-    const yar = createYar({ [USER_LOCALE_SESSION_KEY]: 'cy' })
-
-    expect(getLocale({ query: { lang: 'en' }, yar })).toBe('en')
-    expect(yar.store.get(USER_LOCALE_SESSION_KEY)).toBe('en')
-  })
-
-  test('Should use the remembered language when there is no lang query parameter', () => {
-    expect(
-      getLocale({
-        query: {},
-        yar: createYar({ [USER_LOCALE_SESSION_KEY]: 'cy' })
-      })
-    ).toBe('cy')
+  test('Should use a supported lang query parameter', () => {
+    expect(getLocale(mockRequest({ query: { lang: 'cy' } }))).toBe('cy')
   })
 
   test('Should normalise the lang query parameter', () => {
-    expect(getLocale({ query: { lang: ' CY-GB ' } })).toBe('cy')
+    expect(getLocale(mockRequest({ query: { lang: ' CY-GB ' } }))).toBe('cy')
+  })
+
+  test('Should prefer the lang query parameter to the language kept for sign-in', () => {
+    expect(
+      getLocale(signInReturn({ query: { lang: 'en' }, authLocale: 'cy' }))
+    ).toBe('en')
   })
 
   test('Should default to English for an unsupported language', () => {
-    const yar = createYar()
+    expect(getLocale(mockRequest({ query: { lang: 'fr' } }))).toBe('en')
+  })
 
-    expect(getLocale({ query: { lang: 'fr' }, yar })).toBe('en')
-    expect(yar.store.has(USER_LOCALE_SESSION_KEY)).toBe(false)
+  test('Should use the language kept for sign-in when there is no lang query parameter', () => {
+    expect(getLocale(signInReturn({ authLocale: 'cy' }))).toBe('cy')
+  })
+
+  // A sign-in left unfinished leaves the language in the session: it doesn't change other pages.
+  test('Should ignore the language kept for sign-in on other pages', () => {
+    expect(getLocale(mockRequest({ authLocale: 'cy' }))).toBe('en')
+  })
+
+  test('Should use the browser language when there is no lang query parameter or kept language', () => {
+    expect(
+      getLocale(
+        mockRequest({ headers: { 'accept-language': 'cy-GB,en;q=0.9' } })
+      )
+    ).toBe('cy')
+  })
+
+  test('Should use the browser language when it has a quality value', () => {
+    expect(
+      getLocale(
+        mockRequest({ headers: { 'accept-language': 'cy;q=0.9, en;q=0.8' } })
+      )
+    ).toBe('cy')
+  })
+
+  test.each([
+    ['the last supported one', ['fr', 'cy'], 'cy'],
+    ['the last supported one, when there are two', ['cy', 'en'], 'en'],
+    ['the implied language, when none is supported', ['fr', ''], 'en']
+  ])('Should use %s when lang is given more than once', (_, lang, expected) => {
+    expect(getLocale(mockRequest({ query: { lang } }))).toBe(expected)
+  })
+
+  test.each([
+    ['the supported one after an unsupported one', 'fr-FR,cy;q=0.9', 'cy'],
+    ['the higher weight', 'en;q=0.5, cy', 'cy'],
+    ['the earlier one on a tie', 'cy, en', 'cy'],
+    ['the earlier one on a tie, either way', 'en, cy', 'en'],
+    ['English when Welsh is not accepted (q=0)', 'cy;q=0, en', 'en'],
+    ['English when no language is supported', 'fr-FR, de;q=0.8', 'en'],
+    ['English for a header it cannot read', ';;,=q', 'en'],
+    ['the other one when a weight is not a number', 'en;q=0.9, cy;q=bad', 'en'],
+    ['the other one when a weight is not written q=0.5', 'cy;q = 0, en', 'en']
+  ])('Should choose, from the browser languages, %s', (_, header, expected) => {
+    expect(
+      getLocale(mockRequest({ headers: { 'accept-language': header } }))
+    ).toBe(expected)
+  })
+
+  test('Should not remember the lang query parameter in the session', () => {
+    const set = vi.fn()
+
+    getLocale(
+      mockRequest({ query: { lang: 'cy' }, yar: { get: vi.fn(), set } })
+    )
+
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  test('Should default to English', () => {
+    expect(getLocale(mockRequest())).toBe('en')
+  })
+
+  test('Should default to English when there is no session', () => {
+    expect(getLocale({ query: {}, headers: {} })).toBe('en')
   })
 
   test('Should default to English when the session cannot be read', () => {
     const yar = {
       get: () => {
-        throw new Error('Session not loaded')
+        throw new TypeError('yar has not loaded the session')
       }
     }
 
-    expect(getLocale({ query: {}, yar })).toBe('en')
+    expect(getLocale(mockRequest({ yar }))).toBe('en')
+  })
+})
+
+describe('#getLocaleWithoutLang', () => {
+  test('Should ignore the lang query parameter', () => {
+    expect(
+      getLocaleWithoutLang(
+        mockRequest({
+          query: { lang: 'en' },
+          headers: { 'accept-language': 'cy' }
+        })
+      )
+    ).toBe('cy')
   })
 
-  test('Should still use the lang query parameter when the session cannot be written', () => {
-    const yar = {
-      set: () => {
-        throw new Error('Session not loaded')
-      }
-    }
+  // What a link is compared with: the page it leads to is never the sign-in return.
+  test('Should ignore the language kept for sign-in, even on the sign-in return', () => {
+    expect(
+      getLocaleWithoutLang(
+        signInReturn({ authLocale: 'cy', headers: { 'accept-language': 'en' } })
+      )
+    ).toBe('en')
+  })
+})
 
-    expect(getLocale({ query: { lang: 'cy' }, yar })).toBe('cy')
+describe('#getLocale on the sign-in return', () => {
+  test('Should prefer the language kept for sign-in to the browser language', () => {
+    expect(
+      getLocale(
+        signInReturn({ authLocale: 'cy', headers: { 'accept-language': 'en' } })
+      )
+    ).toBe('cy')
   })
 })
