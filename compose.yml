@@ -1,7 +1,7 @@
 version: '3.4'
 services:
   floci:
-    image: hectorvent/floci:latest-aws
+    image: floci/floci:latest-compat
     ports:
       - '4566:4566'
     env_file:
