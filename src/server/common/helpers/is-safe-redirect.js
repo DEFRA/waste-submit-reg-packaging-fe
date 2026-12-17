@@ -16,9 +16,14 @@
 //   address, so "/\evil.com" and "/<tab>/evil.com" would both go to
 //   //evil.com. An encoded one (%5C, %09) stays in the path, so it's safe.
 
+// The control characters: the C0 range, U+0000 to U+001F (tab, newline, carriage return and the like), and
+// U+007F, delete.
+const FIRST_PRINTABLE_CHARACTER = 0x20
+const DELETE_CHARACTER = 0x7f
+
 const isControlCharacter = (character) => {
   const code = character.codePointAt(0)
-  return code < 0x20 || code === 0x7f
+  return code < FIRST_PRINTABLE_CHARACTER || code === DELETE_CHARACTER
 }
 
 export function isSafeRedirect(url) {
