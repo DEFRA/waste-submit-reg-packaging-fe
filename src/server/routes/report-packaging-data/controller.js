@@ -160,8 +160,9 @@ function callbackUrl(callbackPath) {
 }
 
 /**
- * The text for why a file was rejected. The uploader's codes have text in the locale files; a code
- * that doesn't (a new one) gets the general "could not be uploaded" text.
+ * The text for why a file was rejected, or failed validation. The uploader's codes and the
+ * backend's have text in the locale files; a code that doesn't (a new one) gets the general "could
+ * not be uploaded" text.
  */
 function uploadErrorText(locale, code) {
   const key = `reportPackagingData.upload.errors.${code}`
@@ -401,6 +402,9 @@ export const reportPackagingDataUploadController = {
  * When the backend has kept the file of another upload, this one's file was not uploaded, and the
  * user is sent back to upload again, told so. A backend that names no upload is believed.
  *
+ * When the file was stored but failed the backend's validation, the user is sent back to upload a
+ * corrected one, told what was wrong with it.
+ *
  * One case the backend never hears about: the form sent without a file. The uploader says so when
  * asked about that upload, and the user is sent back to choose one. The backend isn't told a file
  * was sent.
@@ -531,7 +535,7 @@ export const reportPackagingDataCheckingFileController = {
 
 /**
  * Once the backend has a file's result: why the user must upload again, as the error to show on the
- * upload page, or undefined when the file is theirs and was stored.
+ * upload page, or undefined when the file is theirs, was stored and passed validation.
  */
 function whyUploadAgain(submission, ownReference) {
   const latestFile = submission.cycle?.latestFile
@@ -552,6 +556,12 @@ function whyUploadAgain(submission, ownReference) {
   // The uploader didn't store the file: it was rejected, or none was chosen.
   if (submission.nextStep === 'UploadFile') {
     return latestFile?.rejectionCode ?? NO_FILE_SELECTED
+  }
+
+  // The file was stored, but failed the backend's validation, which gives its own code for why. A
+  // file checked before the backend had those codes has none.
+  if (submission.nextStep === 'FixErrors') {
+    return latestFile?.rejectionCode ?? FILE_UPLOAD_FAILED
   }
 
   return undefined

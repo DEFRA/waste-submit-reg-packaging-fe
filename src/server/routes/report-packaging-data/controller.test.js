@@ -1061,7 +1061,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
     })
   })
 
-  test.each(['SubmitToRegulator', 'FixErrors', 'PayResubmissionFee'])(
+  test.each(['SubmitToRegulator', 'PayResubmissionFee'])(
     'Should go on to check your answers when the next step is %s',
     async (nextStep) => {
       const headers = await userWhoStartedAnUpload()
@@ -1140,6 +1140,48 @@ describe('#reportPackagingDataCheckingFileController', () => {
       'The selected file could not be uploaded – try again'
     )
   })
+
+  test.each([
+    [
+      'REQUIRED_COLUMNS_MISSING',
+      'Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.'
+    ],
+    [
+      'NO_DATA_ROWS',
+      'The selected file must include at least one row of packaging data'
+    ],
+    // No code: the file was checked before the backend gave one.
+    [null, 'The selected file could not be uploaded – try again'],
+    // A code the backend adds later, which has no text of its own yet.
+    ['SOMETHING_NEW', 'The selected file could not be uploaded – try again']
+  ])(
+    'Should send the user back to upload a corrected file when the file failed validation (%s)',
+    async (rejectionCode, message) => {
+      const headers = await userWhoStartedAnUpload()
+      const page = ownCheckingPage()
+      backendReturns([tile()], {
+        packagingSubmission: submission({
+          nextStep: 'FixErrors',
+          latestFile: {
+            id: FILE_ID,
+            status: 'Invalid',
+            rejectionCode,
+            errorCount: 1,
+            warningCount: 0
+          }
+        })
+      })
+
+      const response = await getPage(page, headers)
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe(uploadPage)
+
+      const { $ } = await getPage(uploadPage, headers)
+      expect($('.govuk-error-summary__list a').text().trim()).toBe(message)
+      expect($('#packaging-report-file-error').text()).toContain(message)
+    }
+  )
 
   test('Should send the user back to choose a file when the form was sent without one, without telling the backend a file was sent', async () => {
     // The uploader tells the backend nothing in this case.
