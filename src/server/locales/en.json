@@ -107,8 +107,8 @@
         "FILE_TOO_LARGE": "The selected file must be smaller than 256MB",
         "FILE_INVALID_TYPE": "The selected file must be a CSV",
         "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again",
-        "REQUIRED_COLUMNS_MISSING": "Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.",
-        "NO_DATA_ROWS": "The selected file must include at least one row of packaging data"
+        "80": "Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.",
+        "82": "The selected file must include at least one row of packaging data"
       }
     },
     "checkingFile": {

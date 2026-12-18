@@ -1369,11 +1369,11 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
   test.each([
     [
-      'REQUIRED_COLUMNS_MISSING',
+      '80',
       'Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.'
     ],
     [
-      'NO_DATA_ROWS',
+      '82',
       'The selected file must include at least one row of packaging data'
     ],
     // No code: the file was checked before the backend gave one.
