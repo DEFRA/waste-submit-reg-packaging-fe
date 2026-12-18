@@ -4,6 +4,7 @@ import {
   reportPackagingDataSubmittedController,
   reportPackagingDataUploadedFileController
 } from './check-your-answers.js'
+import { reportPackagingDataErrorController } from './check-packaging-data-error.js'
 import {
   reportPackagingDataCheckingFileController,
   reportPackagingDataController,
@@ -17,6 +18,7 @@ import { dataPeriodCode, requireOpenDataPeriod } from './data-period.js'
 import {
   REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
   REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
+  REPORT_PACKAGING_DATA_ERROR_PATH,
   REPORT_PACKAGING_DATA_PATH,
   REPORT_PACKAGING_DATA_START_PATH,
   REPORT_PACKAGING_DATA_SUBMITTED_PATH,
@@ -48,7 +50,7 @@ const forASubmission = {
 /**
  * The submit packaging data journey: choosing the data collection period to report for, the
  * journey's start page, uploading the packaging data file, waiting while it is checked, checking
- * the upload, and submitting it to the regulator.
+ * the upload or being told it has errors, and submitting it to the regulator.
  * These routes are registered in src/server/plugins/router.js.
  */
 export const reportPackagingData = {
@@ -88,6 +90,12 @@ export const reportPackagingData = {
             }
           },
           ...reportPackagingDataCheckingFileController
+        },
+        {
+          method: 'GET',
+          path: REPORT_PACKAGING_DATA_ERROR_PATH,
+          options: { validate: { query: pageQuery(forASubmission) } },
+          ...reportPackagingDataErrorController
         },
         {
           method: 'GET',

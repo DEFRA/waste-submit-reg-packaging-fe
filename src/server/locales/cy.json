@@ -118,6 +118,19 @@
       "doNotClose": "Do not close the page and do not refresh it yourself. (welsh)",
       "loading": "Loading (welsh)"
     },
+    "checkPackagingDataError": {
+      "pageTitle": "Error: File cannot be uploaded (welsh)",
+      "heading": "File cannot be uploaded (welsh)",
+      "weFound": "We checked your file and found: (welsh)",
+      "errors": {
+        "one": "{{count}} error that you must fix before you can upload your file (welsh)",
+        "other": "{{count}} errors that you must fix before you can upload your file (welsh)"
+      },
+      "whatToDo": "What you need to do (welsh)",
+      "fixTheErrors": "Fix the errors. You cannot upload a file that contains errors. (welsh)",
+      "returnLink": "Return to Report packaging data (welsh)",
+      "uploadACorrectFile": "and upload a correct file. (welsh)"
+    },
     "checkYourAnswers": {
       "pageTitle": "Check and submit (welsh)",
       "heading": "Check and submit (welsh)",

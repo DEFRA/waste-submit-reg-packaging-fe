@@ -118,6 +118,19 @@
       "doNotClose": "Do not close the page and do not refresh it yourself.",
       "loading": "Loading"
     },
+    "checkPackagingDataError": {
+      "pageTitle": "Error: File cannot be uploaded",
+      "heading": "File cannot be uploaded",
+      "weFound": "We checked your file and found:",
+      "errors": {
+        "one": "{{count}} error that you must fix before you can upload your file",
+        "other": "{{count}} errors that you must fix before you can upload your file"
+      },
+      "whatToDo": "What you need to do",
+      "fixTheErrors": "Fix the errors. You cannot upload a file that contains errors.",
+      "returnLink": "Return to Report packaging data",
+      "uploadACorrectFile": "and upload a correct file."
+    },
     "checkYourAnswers": {
       "pageTitle": "Check and submit",
       "heading": "Check and submit",

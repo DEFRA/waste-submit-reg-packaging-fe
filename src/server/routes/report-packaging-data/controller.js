@@ -29,6 +29,7 @@ import {
 } from './data-period.js'
 import {
   checkYourAnswersPath,
+  packagingDataErrorPath,
   pathWithQuery,
   REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
   REPORT_PACKAGING_DATA_PATH,
@@ -694,13 +695,16 @@ function afterFileSent(
     : redirectWithLocale(
         h,
         request,
-        checkYourAnswersPath(packagingSubmissionId)
+        submission.nextStep === 'FixErrors'
+          ? packagingDataErrorPath(packagingSubmissionId)
+          : checkYourAnswersPath(packagingSubmissionId)
       )
 }
 
 /**
  * Once the backend has a file's result: why the user must upload again, as the error to show on the
- * upload page, or undefined when the file is theirs, was stored and passed validation.
+ * upload page, or undefined when the file is theirs, was stored, and either passed validation or
+ * has errors in its rows.
  */
 function whyUploadAgain(submission, ownReference) {
   const latestFile = submission.cycle?.latestFile
@@ -723,10 +727,11 @@ function whyUploadAgain(submission, ownReference) {
     return latestFile?.rejectionCode ?? NO_FILE_SELECTED
   }
 
-  // The file was stored, but failed the backend's validation, which gives its own code for why. A
-  // file checked before the backend had those codes has none.
+  // The file was stored, but failed the backend's validation as a whole (its columns, or no rows),
+  // which gives a code for why. A file whose rows have errors has no code: the user doesn't upload
+  // again from here, but is shown the page that says the file has errors.
   if (submission.nextStep === 'FixErrors') {
-    return latestFile?.rejectionCode ?? FILE_UPLOAD_FAILED
+    return latestFile?.rejectionCode ?? undefined
   }
 
   return undefined
