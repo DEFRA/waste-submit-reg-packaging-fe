@@ -22,8 +22,22 @@ const UPLOAD_IN_PROGRESS = 'packaging.upload_in_progress'
 /** The backend's code for refusing to start an upload for a submission that is with the regulator. */
 const UPLOAD_NOT_ALLOWED = 'packaging.upload_not_allowed'
 
+/** The backend's code for refusing a user who doesn't act for the submission's organisation. */
+const NOT_YOUR_ORGANISATION = 'packaging.not_your_organisation'
+
 const NOT_FOUND = 404
 const CONFLICT = 409
+
+/**
+ * Whether the backend has no such packaging submission for the user: there is none with that id
+ * (404), or it is another organisation's. The two are told apart nowhere, so a page can't be used
+ * to find out which ids exist.
+ *
+ * @param {ApiError} error
+ */
+function isNoSuchSubmission(error) {
+  return error.status === NOT_FOUND || error.errorCode === NOT_YOUR_ORGANISATION
+}
 
 /**
  * The headers that say which producer user a call is for. The backend checks the user acts for the
@@ -159,15 +173,25 @@ function packagingSubmissionCalls(api) {
      * A packaging submission, with its status and what the producer does next
      * (GET /packaging/submissions/{id}). Route on `nextStep`; don't work the step out here.
      *
+     * Null when the backend has no such submission for the user (see isNoSuchSubmission): the id
+     * comes from a page's address, so anyone can type one.
+     *
      * @param {{ userId: string, organisationId: string }} user
      * @param {string} packagingSubmissionId
-     * @returns {Promise<{ nextStep: string | null, cycle: { latestFile: { status: string, rejectionCode: string | null } | null } }>}
+     * @returns {Promise<{ nextStep: string | null, cycle: { latestFile: { status: string, rejectionCode: string | null } | null } } | null>}
      */
-    packagingSubmission(user, packagingSubmissionId) {
-      return api.getJson(
-        `/packaging/submissions/${encodeURIComponent(packagingSubmissionId)}`,
-        { headers: producerHeaders(user) }
-      )
+    async packagingSubmission(user, packagingSubmissionId) {
+      try {
+        return await api.getJson(
+          `/packaging/submissions/${encodeURIComponent(packagingSubmissionId)}`,
+          { headers: producerHeaders(user) }
+        )
+      } catch (error) {
+        if (isNoSuchSubmission(error)) {
+          return null
+        }
+        throw error
+      }
     },
 
     /**
@@ -232,7 +256,8 @@ function packagingSubmissionCalls(api) {
      * `fileId` is the file the user was shown. The backend refuses if that is no longer the latest
      * file, or if submitting is no longer the next step (someone else submitted, or uploaded
      * again). That is not an error here: the answer is null, and the caller reads the submission
-     * again to see where it now stands.
+     * again to see where it now stands. The same when the backend has no such submission for the
+     * user (see isNoSuchSubmission): reading it again is what finds that out.
      *
      * @param {{ userId: string, organisationId: string }} user
      * @param {string} packagingSubmissionId
@@ -247,7 +272,7 @@ function packagingSubmissionCalls(api) {
           { headers: producerHeaders(user) }
         )
       } catch (error) {
-        if (error.status === CONFLICT) {
+        if (error.status === CONFLICT || isNoSuchSubmission(error)) {
           return null
         }
         throw error
@@ -258,7 +283,8 @@ function packagingSubmissionCalls(api) {
      * A file the user uploaded, as it was uploaded
      * (GET /packaging/submissions/{id}/files/{fileId}/content): the response itself, for its body
      * to be passed on as a stream. A file can be large, so it is never read into memory here.
-     * Null when the backend has no such file (404).
+     * Null when the backend has no such file (404), or no such submission for the user (see
+     * isNoSuchSubmission).
      *
      * @param {{ userId: string, organisationId: string }} user
      * @param {string} packagingSubmissionId
@@ -272,7 +298,7 @@ function packagingSubmissionCalls(api) {
           { headers: producerHeaders(user) }
         )
       } catch (error) {
-        if (error.status === NOT_FOUND) {
+        if (isNoSuchSubmission(error)) {
           return null
         }
         throw error

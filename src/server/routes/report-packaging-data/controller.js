@@ -25,6 +25,7 @@ import {
   dataPeriodOf,
   dataPeriodTextKey,
   producerUser,
+  submissionOrNotFound,
   SUBMITTER
 } from './data-period.js'
 import {
@@ -478,7 +479,8 @@ function uploadPageView(request, h, period, uploadUrl) {
  * found". Which data period
  * the submission is for is asked of the backend, and only when the user is sent back to the upload
  * page, not each time the page reloads. The backend checks the user acts for the submission's
- * organisation, whatever the address says.
+ * organisation, whatever the address says. A submission the backend doesn't have for the user is
+ * "Page not found".
  *
  * The uploader sent the browser here, so the file has been sent. The page tells the backend
  * so each time it asks, naming that upload's file. From the first time, the backend lets no other
@@ -528,8 +530,9 @@ export const reportPackagingDataCheckingFileController = {
 
     // Someone else's file: wait for it, then go back to the upload page with nothing to say.
     if (!fileId || !ownReference) {
-      const { nextStep, submissionPeriodId } =
-        await backend.packagingSubmission(user, packagingSubmissionId)
+      const { nextStep, submissionPeriodId } = await submissionOrNotFound(
+        backend.packagingSubmission(user, packagingSubmissionId)
+      )
 
       return nextStep === 'AwaitFileCheck'
         ? checkingFileView(request, h)
@@ -546,24 +549,23 @@ export const reportPackagingDataCheckingFileController = {
     const remembered = journey?.uploads?.[ownReference]
 
     if (!remembered) {
-      const submission = await backend.packagingSubmission(
-        user,
-        packagingSubmissionId
+      const found = await submissionOrNotFound(
+        backend.packagingSubmission(user, packagingSubmissionId)
       )
 
       // The backend has nothing for this upload, and this page can't say a file was sent for it.
-      if (submission.cycle?.latestFile?.id !== fileId) {
+      if (found.cycle?.latestFile?.id !== fileId) {
         request.yar.flash(ABANDONED_UPLOAD_FLASH, fileId)
 
         return uploadAgain(
           request,
           h,
           NO_FILE_SELECTED,
-          submission.submissionPeriodId
+          found.submissionPeriodId
         )
       }
 
-      return afterFileSent(request, h, submission, {
+      return afterFileSent(request, h, found, {
         packagingSubmissionId,
         ownReference
       })
@@ -582,9 +584,8 @@ export const reportPackagingDataCheckingFileController = {
     // Asked before the backend is told a file was sent, because none was.
     if (await wasSentWithoutAFile(remembered)) {
       // The backend isn't told a file was sent. It is only asked which period the submission is for.
-      const { submissionPeriodId } = await backend.packagingSubmission(
-        user,
-        packagingSubmissionId
+      const { submissionPeriodId } = await submissionOrNotFound(
+        backend.packagingSubmission(user, packagingSubmissionId)
       )
 
       return uploadAgain(request, h, NO_FILE_SELECTED, submissionPeriodId)
