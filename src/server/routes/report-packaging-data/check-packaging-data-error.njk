@@ -1,0 +1,26 @@
+{% extends "layouts/main.njk" %}
+
+{% block content %}
+  {{ appHeading({
+    text: heading,
+    caption: caption,
+    size: "l"
+  }) }}
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds" data-testid="app-page-body">
+      <p class="govuk-body">{{ weFound }}</p>
+      <ul class="govuk-list govuk-list--bullet">
+        <li data-testid="error-count">{{ errors }}</li>
+      </ul>
+
+      <h2 class="govuk-heading-m">{{ whatToDo }}</h2>
+      <ol class="govuk-list govuk-list--number">
+        <li>{{ fixTheErrors }}</li>
+        <li>
+          <a class="govuk-link" href="{{ returnHref }}" data-testid="return-to-report-packaging-data">{{ returnLink }}</a> {{ uploadACorrectFile }}
+        </li>
+      </ol>
+    </div>
+  </div>
+{% endblock %}

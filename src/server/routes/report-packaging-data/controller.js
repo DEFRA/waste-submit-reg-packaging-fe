@@ -29,6 +29,7 @@ import {
 } from './data-period.js'
 import {
   checkYourAnswersPath,
+  packagingDataErrorPath,
   pathWithQuery,
   REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
   REPORT_PACKAGING_DATA_PATH,
@@ -653,7 +654,9 @@ function afterFileSent(
     : redirectWithLocale(
         h,
         request,
-        checkYourAnswersPath(packagingSubmissionId)
+        submission.nextStep === 'FixErrors'
+          ? packagingDataErrorPath(packagingSubmissionId)
+          : checkYourAnswersPath(packagingSubmissionId)
       )
 }
 
