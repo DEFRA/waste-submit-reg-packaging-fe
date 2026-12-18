@@ -1372,10 +1372,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
       '80',
       'Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.'
     ],
-    [
-      '82',
-      'The selected file must include at least one row of packaging data'
-    ],
+    ['82', 'The selected file must include at least one row of packaging data'],
     // No code: the file was checked before the backend gave one.
     [null, 'The selected file could not be uploaded – try again'],
     // A code the backend adds later, which has no text of its own yet.
