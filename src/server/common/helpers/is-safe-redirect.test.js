@@ -33,4 +33,28 @@ describe('isSafeRedirect', () => {
   test('returns false for non-string', () => {
     expect(isSafeRedirect(123)).toBe(false)
   })
+
+  test('returns false for a backslash, which browsers read as a slash', () => {
+    expect(isSafeRedirect('/\\evil.example.com')).toBe(false)
+    expect(isSafeRedirect('/\\/evil.example.com')).toBe(false)
+    expect(isSafeRedirect('/about\\..\\x')).toBe(false)
+  })
+
+  test('returns false for a control character, which browsers drop from an address', () => {
+    for (const character of ['\t', '\n', '\r', '\u0000', '\u007f']) {
+      expect(isSafeRedirect(`/${character}/evil.example.com`)).toBe(false)
+    }
+  })
+
+  test('returns true for an encoded backslash or tab, which stays in the path', () => {
+    expect(isSafeRedirect('/%5Cevil.example.com')).toBe(true)
+    expect(isSafeRedirect('/%09/evil.example.com')).toBe(true)
+  })
+
+  test("returns true for the service's own addresses, query and language included", () => {
+    expect(
+      isSafeRedirect('/report-packaging-data/start?period=2026-H1&lang=cy')
+    ).toBe(true)
+    expect(isSafeRedirect('/cookies?updated=true&lang=en')).toBe(true)
+  })
 })

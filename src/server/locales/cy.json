@@ -57,7 +57,7 @@
   },
   "reportPackagingData": {
     "periods": {
-      "2026-H1": "January to June 2026 (H1) (welsh)"
+      "2026-H1": "January to June (H1) 2026 (welsh)"
     },
     "statuses": {
       "notStarted": "Not started (welsh)",
@@ -117,8 +117,8 @@
       "loading": "Loading (welsh)"
     },
     "checkYourAnswers": {
-      "pageTitle": "Check your upload (welsh)",
-      "heading": "Check your upload (welsh)",
+      "pageTitle": "Check and submit (welsh)",
+      "heading": "Check and submit (welsh)",
       "reportPeriod": "Report period (welsh)",
       "uploadedFile": "Uploaded file (welsh)",
       "warnings": "Warnings (welsh)",

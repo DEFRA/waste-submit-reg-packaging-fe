@@ -3,6 +3,8 @@ import { vi } from 'vitest'
 import { config } from '#/config/config.js'
 import { createTestServer, signIn } from '#/test-helpers/auth-helper.js'
 
+import { currentPathFor } from './cookie-consent.js'
+
 // The layout only adds Google Tag Manager when a container is configured, and the config is read on import.
 vi.hoisted(() => {
   process.env.GOOGLE_TAG_MANAGER_KEY = 'GTM-TEST123'
@@ -184,5 +186,73 @@ describe('#cookieConsent', () => {
 
     expect(policyCookie(firstPage)).toContain('; Path=/')
     expect(policyCookie(saved)).toContain('; Path=/')
+  })
+
+  test("Should leave an unsupported lang out of the banner's return address, so the page doesn't echo it", async () => {
+    const jar = await signedIn()
+    const returnUrlOf = (page) =>
+      /name="returnUrl" value="([^"]*)"/.exec(page)?.[1]
+
+    const attacked = await get('/cookies?lang=en+AND+1%3D1+--+', jar)
+    const welsh = await get('/cookies?lang=cy', jar)
+
+    expect(bannerShown(attacked.payload)).toBe(true)
+    expect(returnUrlOf(attacked.payload)).toBe('/cookies')
+    expect(attacked.payload).not.toContain('1%3D1')
+    expect(returnUrlOf(welsh.payload)).toBe('/cookies?lang=cy')
+  })
+})
+
+describe('#currentPathFor', () => {
+  const requestFor = (path, search = '') => ({ path, url: { search } })
+
+  test('Should give the address as it came when it has no lang', () => {
+    expect(currentPathFor(requestFor('/about'))).toBe('/about')
+    expect(
+      currentPathFor(
+        requestFor('/report-packaging-data/start', '?period=2026-H1&x=a%20b')
+      )
+    ).toBe('/report-packaging-data/start?period=2026-H1&x=a%20b')
+  })
+
+  test('Should give the address as it came when its lang is en or cy', () => {
+    expect(currentPathFor(requestFor('/about', '?lang=cy'))).toBe(
+      '/about?lang=cy'
+    )
+    expect(
+      currentPathFor(
+        requestFor('/report-packaging-data/start', '?period=2026-H1&lang=en')
+      )
+    ).toBe('/report-packaging-data/start?period=2026-H1&lang=en')
+  })
+
+  test('Should leave out a lang the service does not support, keeping the other parameters', () => {
+    expect(currentPathFor(requestFor('/about', '?lang=fr'))).toBe('/about')
+    expect(
+      currentPathFor(
+        requestFor(
+          '/report-packaging-data/start',
+          '?period=2026-H1&lang=cy%27+AND+%271%27%3D%271%27+--+'
+        )
+      )
+    ).toBe('/report-packaging-data/start?period=2026-H1')
+  })
+
+  test('Should give a supported lang as en or cy, so nothing after it is echoed', () => {
+    expect(currentPathFor(requestFor('/about', '?lang=CY'))).toBe(
+      '/about?lang=cy'
+    )
+    expect(currentPathFor(requestFor('/about', '?lang=cy-GB'))).toBe(
+      '/about?lang=cy'
+    )
+    expect(currentPathFor(requestFor('/about', '?lang=cy-%3Cscript%3E'))).toBe(
+      '/about?lang=cy'
+    )
+  })
+
+  test('Should keep the supported langs in order, so the page language is unchanged (the last one wins)', () => {
+    expect(
+      currentPathFor(requestFor('/about', '?lang=en&lang=junk&lang=cy'))
+    ).toBe('/about?lang=en&lang=cy')
   })
 })

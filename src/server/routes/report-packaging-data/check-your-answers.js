@@ -18,6 +18,7 @@ import {
   checkYourAnswersPath,
   pathWithQuery,
   REPORT_PACKAGING_DATA_PATH,
+  REPORT_PACKAGING_DATA_UPLOAD_PATH,
   REPORT_PACKAGING_DATA_UPLOADED_FILE_PATH,
   submittedPath
 } from './paths.js'
@@ -72,12 +73,12 @@ function dateAndTimeText(locale, isoDateTime) {
   return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}${dayPeriod}`
 }
 
-/** The name and value of the "Check your upload" page's confirmation checkbox. */
+/** The name and value of the "Check and submit" page's confirmation checkbox. */
 const CONFIRMATION_FIELD = 'packaging-data-confirmation'
 const CONFIRMED = 'confirmed'
 
 /**
- * Shows "Check your upload" for a submission the backend says is ready to submit. One that has
+ * Shows "Check and submit" for a submission the backend says is ready to submit. One that has
  * already gone to the regulator goes to its "submitted" page, and any other back to choose a
  * period.
  *
@@ -106,6 +107,7 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
 
   const locale = getLocale(request)
   const t = pageI18n(locale, 'reportPackagingData.checkYourAnswers')
+  const periodText = translate(locale, dataPeriodTextKey(period))
   const file = cycle.latestFile
   const errorMessage = notConfirmed ? t('errors.notConfirmed') : undefined
 
@@ -114,6 +116,13 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
       ? `${t('errorPrefix')} ${t('pageTitle')}`
       : t('pageTitle'),
     heading: t('heading'),
+    caption: periodText,
+    // Back to the upload page, where the user can send a different file.
+    showBackLink: true,
+    backLinkHref: pageHref(
+      request,
+      pathWithQuery(REPORT_PACKAGING_DATA_UPLOAD_PATH, { period })
+    ),
     // In the page's language, so an error is shown in it and the redirects that follow keep it.
     formAction: pageHref(request, checkYourAnswersPath(packagingSubmissionId)),
     // The file the user is shown, sent back with the form: the backend refuses to submit if a
@@ -121,7 +130,7 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
     fileId: file.id,
     reportPeriod: {
       label: t('reportPeriod'),
-      text: translate(locale, dataPeriodTextKey(period))
+      text: periodText
     },
     uploadedFile: {
       label: t('uploadedFile'),
@@ -159,7 +168,7 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
 const SUBMITTED_TO_REGULATOR = 'SubmittedToRegulator'
 
 /**
- * "Check your upload": what was uploaded, for the user to check before they submit it. Its address
+ * "Check and submit": what was uploaded, for the user to check before they submit it. Its address
  * names the submission, and the backend says which period that is for.
  *
  * The file name is a link that downloads the file. Who uploaded it isn't shown, as the user's name
@@ -172,13 +181,13 @@ export const reportPackagingDataCheckYourAnswersController = {
 }
 
 /**
- * "Submit packaging data" on "Check your upload". The user has to tick the confirmation: without it
+ * "Submit packaging data" on "Check and submit". The user has to tick the confirmation: without it
  * the page is shown again with an error. With it, the backend is asked to submit the file the user
  * was shown, and the user goes to the "submitted" page.
  *
  * The backend refuses when the file is no longer the latest, or submitting is no longer the next
  * step (another user uploaded or submitted, or this form was sent twice). The user is then sent to
- * "Check your upload" again, which reads the submission afresh and shows where it now stands.
+ * "Check and submit" again, which reads the submission afresh and shows where it now stands.
  */
 export const reportPackagingDataSubmitController = {
   async handler(request, h) {

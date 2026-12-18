@@ -77,7 +77,7 @@ describe('Sign-in, with a mock identity provider', () => {
   test('Should keep Welsh when a form posted in Welsh sends the user to sign in', async () => {
     const signedOut = await server.inject({
       method: 'POST',
-      url: '/report-packaging-data/check-your-answers?submission=abc&lang=cy'
+      url: '/report-packaging-data/check-and-submit?submission=abc&lang=cy'
     })
 
     expect(signedOut.headers.location).toBe('/signin-oidc')
