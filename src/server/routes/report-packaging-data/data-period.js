@@ -42,6 +42,25 @@ export function producerUser(request) {
   }
 }
 
+/**
+ * The packaging submission a page's address names, as the backend returned it. "Page not found"
+ * when the backend has none for the user: the id was mistyped or made up, or the submission is
+ * another organisation's.
+ *
+ * @template T
+ * @param {Promise<T | null>} asked - a backend call that answers null for no such submission
+ * @returns {Promise<T>}
+ */
+export async function submissionOrNotFound(asked) {
+  const submission = await asked
+
+  if (!submission) {
+    throw Boom.notFound('No such packaging submission')
+  }
+
+  return submission
+}
+
 /** The locale files' key for a data period's name, for example "January to June (H1) 2026". */
 export function dataPeriodTextKey(code) {
   return `reportPackagingData.periods.${code}`

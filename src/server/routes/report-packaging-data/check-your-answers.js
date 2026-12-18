@@ -13,7 +13,12 @@ import {
   createBackendApiService,
   WASTE_SUBMIT_REG_PACKAGING_API
 } from '#/server/services/backend-api.service.js'
-import { dataPeriodOf, dataPeriodTextKey, producerUser } from './data-period.js'
+import {
+  dataPeriodOf,
+  dataPeriodTextKey,
+  producerUser,
+  submissionOrNotFound
+} from './data-period.js'
 import {
   checkYourAnswersPath,
   pathWithQuery,
@@ -80,7 +85,7 @@ const CONFIRMED = 'confirmed'
 /**
  * Shows "Check and submit" for a submission the backend says is ready to submit. One that has
  * already gone to the regulator goes to its "submitted" page, and any other back to choose a
- * period.
+ * period. A submission the backend doesn't have for the user is "Page not found".
  *
  * @param {object} [options]
  * @param {boolean} [options.notConfirmed] - the form was sent without the confirmation ticked
@@ -90,9 +95,8 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
 
   const backend = createBackendApiService(WASTE_SUBMIT_REG_PACKAGING_API)
   const { status, nextStep, cycle, submissionPeriodId } =
-    await backend.packagingSubmission(
-      producerUser(request),
-      packagingSubmissionId
+    await submissionOrNotFound(
+      backend.packagingSubmission(producerUser(request), packagingSubmissionId)
     )
 
   if (status === SUBMITTED_TO_REGULATOR) {
@@ -187,7 +191,8 @@ export const reportPackagingDataCheckYourAnswersController = {
  *
  * The backend refuses when the file is no longer the latest, or submitting is no longer the next
  * step (another user uploaded or submitted, or this form was sent twice). The user is then sent to
- * "Check and submit" again, which reads the submission afresh and shows where it now stands.
+ * "Check and submit" again, which reads the submission afresh and shows where it now stands: "Page
+ * not found", for a submission the backend doesn't have for the user.
  */
 export const reportPackagingDataSubmitController = {
   async handler(request, h) {
@@ -245,7 +250,8 @@ export const reportPackagingDataUploadedFileController = {
 
 /**
  * "Packaging report submitted": shown once the submission has gone to the regulator. Its address
- * names the submission. One that hasn't been submitted sends the user back to choose a period.
+ * names the submission. One that hasn't been submitted sends the user back to choose a period, and
+ * one the backend doesn't have for the user is "Page not found".
  *
  * The demo's "We have sent you a confirmation email" is left out: no email is sent yet.
  */
@@ -253,9 +259,11 @@ export const reportPackagingDataSubmittedController = {
   async handler(request, h) {
     const { submission: packagingSubmissionId } = request.query
 
-    const { status, submissionPeriodId } = await createBackendApiService(
-      WASTE_SUBMIT_REG_PACKAGING_API
-    ).packagingSubmission(producerUser(request), packagingSubmissionId)
+    const { status, submissionPeriodId } = await submissionOrNotFound(
+      createBackendApiService(
+        WASTE_SUBMIT_REG_PACKAGING_API
+      ).packagingSubmission(producerUser(request), packagingSubmissionId)
+    )
 
     if (status !== SUBMITTED_TO_REGULATOR) {
       return redirectWithLocale(h, request, REPORT_PACKAGING_DATA_PATH)

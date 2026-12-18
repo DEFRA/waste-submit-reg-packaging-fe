@@ -216,6 +216,67 @@ describe.each([WASTE_SUBMIT_REG_PACKAGING_API])(
       expect(init.headers).toMatchObject(userHeaders)
     })
 
+    // The backend has no such submission for the user: none with that id, or another organisation's.
+    const noSuchSubmission = [
+      ['there is none with that id (404)', 404, 'packaging.not_found'],
+      [
+        "it is another organisation's (403)",
+        403,
+        'packaging.not_your_organisation'
+      ]
+    ]
+    const refusal = (status, errorCode) =>
+      new Response(JSON.stringify({ errorCode }), {
+        status,
+        headers: { 'Content-Type': 'application/json' }
+      })
+
+    test.each(noSuchSubmission)(
+      'packagingSubmission() returns null when %s',
+      async (_, status, errorCode) => {
+        const fetchImpl = vi.fn().mockResolvedValue(refusal(status, errorCode))
+        const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+        await expect(
+          service.packagingSubmission(user, 'submission-1')
+        ).resolves.toBeNull()
+      }
+    )
+
+    test('packagingSubmission() throws for any other failure', async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(new Response('', { status: 403 }))
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.packagingSubmission(user, 'submission-1')
+      ).rejects.toMatchObject({ status: 403 })
+    })
+
+    test.each(noSuchSubmission)(
+      'submitPackagingSubmission() returns null when %s',
+      async (_, status, errorCode) => {
+        const fetchImpl = vi.fn().mockResolvedValue(refusal(status, errorCode))
+        const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+        await expect(
+          service.submitPackagingSubmission(user, 'submission-1', 'file-1')
+        ).resolves.toBeNull()
+      }
+    )
+
+    test("packagingFileContent() returns null when the submission is another organisation's (403)", async () => {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValue(refusal(403, 'packaging.not_your_organisation'))
+      const service = createBackendApiService(backend, testOptions(fetchImpl))
+
+      await expect(
+        service.packagingFileContent(user, 'submission-1', 'file-1')
+      ).resolves.toBeNull()
+    })
+
     test('submitPackagingSubmission() submits the file, as the user, and returns the submission', async () => {
       const submission = { id: 'submission-1', status: 'SubmittedToRegulator' }
       const fetchImpl = vi.fn().mockResolvedValue(json(submission))

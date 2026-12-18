@@ -180,6 +180,10 @@ its URL and the backend the same way:
   checks of its own.
 - **Calling the backend.** Add a method to `src/server/services/backend-api.service.js` that returns what the page
   needs. An expected "no" is a value (an empty list, or `null`), so a page never looks at a status code.
+- **An id in the address the backend doesn't have.** Anyone can type an id, so this is an expected "no": the service
+  method returns `null` and the page shows "Page not found". A submission that is another organisation's is shown the
+  same way, so a page can't be used to find out which ids exist. For a packaging submission, wrap the call in
+  `submissionOrNotFound()` (`src/server/routes/report-packaging-data/data-period.js`).
 - **When the backend fails.** Don't catch it in a handler. The `ApiError` reaches `catchAll`
   (`src/server/common/helpers/errors.js`), which logs it once and shows the page: 503 when the backend can't be
   reached, times out or answers 5xx, and 500 for anything that is ours to fix (a refused API key, a rejected request,

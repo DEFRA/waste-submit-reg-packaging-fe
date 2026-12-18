@@ -140,6 +140,25 @@ function backendReturns(
   })
 }
 
+/**
+ * The backend's answers for a packaging submission it doesn't have for the user: none with that
+ * id, or another organisation's. A page shows both as "Page not found".
+ */
+const NO_SUCH_SUBMISSION = [
+  [
+    'is not one the backend has',
+    () => json({ errorCode: 'packaging.not_found' }, statusCodes.notFound)
+  ],
+  [
+    "is another organisation's",
+    () =>
+      json(
+        { errorCode: 'packaging.not_your_organisation' },
+        statusCodes.forbidden
+      )
+  ]
+]
+
 /** The calls made to one URL, as `[url, options]` pairs. */
 function callsTo(url) {
   return fetchMock.mock.calls.filter(([calledUrl]) => calledUrl === url)
@@ -1819,6 +1838,36 @@ describe('#reportPackagingDataCheckingFileController', () => {
     )
   })
 
+  describe('when the address names a submission the backend does not have for the user', () => {
+    test.each(NO_SUCH_SUBMISSION)(
+      "Should show page not found while waiting for someone else's file, when the submission %s",
+      async (_, refused) => {
+        const headers = await signIn(server)
+        backendAlsoReturns({ [submissionUrl]: refused })
+
+        const { statusCode } = await getPage(othersCheckingPage, headers)
+
+        expect(statusCode).toBe(statusCodes.notFound)
+      }
+    )
+
+    test.each(NO_SUCH_SUBMISSION)(
+      'Should show page not found to a user who has signed in again, when the submission %s',
+      async (_, refused) => {
+        const headers = await signIn(server)
+        backendAlsoReturns({ [submissionUrl]: refused })
+
+        const { statusCode } = await getPage(
+          `${checkingPage}?${SUBMISSION_QUERY}&file=${FILE_ID}&upload=${OTHER_UPLOAD}`,
+          headers
+        )
+
+        expect(statusCode).toBe(statusCodes.notFound)
+        expect(callsTo(fileSentUrl)).toHaveLength(0)
+      }
+    )
+  })
+
   test('Should show the service problem page when the backend cannot be reached', async () => {
     const headers = await userWhoStartedAnUpload()
     const page = ownCheckingPage()
@@ -2013,6 +2062,22 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     expect(button.attr('data-prevent-double-click')).toBe('true')
     expect($('.govuk-error-summary')).toHaveLength(0)
   })
+
+  test.each(NO_SUCH_SUBMISSION)(
+    'Should show page not found when the submission in the address %s',
+    async (_, refused) => {
+      const headers = await userWithAnUpload(readyToSubmit())
+      backendAlsoReturns({ [submissionUrl]: refused })
+
+      const { statusCode } = await server.inject({
+        method: 'GET',
+        url: checkYourAnswers,
+        headers
+      })
+
+      expect(statusCode).toBe(statusCodes.notFound)
+    }
+  )
 
   test('Should send a submission that is already with the regulator to its submitted page', async () => {
     const headers = await userWithAnUpload({
@@ -2330,6 +2395,21 @@ describe('#reportPackagingDataSubmitController', () => {
     expect(responseHeaders.location).toBe(checkYourAnswers)
   })
 
+  test.each(NO_SUCH_SUBMISSION)(
+    'Should send the user to check the upload, which then says page not found, when the submission %s',
+    async (_, refused) => {
+      const headers = await userReadyToSubmit(refused)
+
+      const { statusCode, headers: responseHeaders } = await sendForm(
+        headers,
+        ticked
+      )
+
+      expect(statusCode).toBe(302)
+      expect(responseHeaders.location).toBe(checkYourAnswers)
+    }
+  )
+
   test('Should show the error page when the backend fails', async () => {
     const headers = await userReadyToSubmit(() => json({}, 500))
 
@@ -2423,6 +2503,21 @@ describe('#reportPackagingDataUploadedFileController', () => {
 
     expect(statusCode).toBe(statusCodes.notFound)
   })
+
+  test.each(NO_SUCH_SUBMISSION)(
+    'Should show page not found when the submission in the address %s',
+    async (_, refused) => {
+      backendAlsoReturns({ [contentUrl]: refused })
+
+      const { statusCode } = await server.inject({
+        method: 'GET',
+        url: uploadedFile,
+        headers: await signIn(server)
+      })
+
+      expect(statusCode).toBe(statusCodes.notFound)
+    }
+  )
 
   test.each([
     ['no file', `${uploadedFilePath}?${SUBMISSION_QUERY}`],
@@ -2521,6 +2616,21 @@ describe('#reportPackagingDataSubmittedController', () => {
     expect(statusCode).toBe(302)
     expect(headers.location).toBe('/report-packaging-data')
   })
+
+  test.each(NO_SUCH_SUBMISSION)(
+    'Should show page not found when the submission in the address %s',
+    async (_, refused) => {
+      backendAlsoReturns({ [submissionUrl]: refused })
+
+      const { statusCode } = await server.inject({
+        method: 'GET',
+        url: submitted,
+        headers: await signIn(server)
+      })
+
+      expect(statusCode).toBe(statusCodes.notFound)
+    }
+  )
 
   test('Should show page not found without a submission in the address', async () => {
     const { statusCode } = await server.inject({
