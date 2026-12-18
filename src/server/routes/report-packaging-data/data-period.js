@@ -42,7 +42,7 @@ export function producerUser(request) {
   }
 }
 
-/** The locale files' key for a data period's name, for example "January to June 2026 (H1)". */
+/** The locale files' key for a data period's name, for example "January to June (H1) 2026". */
 export function dataPeriodTextKey(code) {
   return `reportPackagingData.periods.${code}`
 }

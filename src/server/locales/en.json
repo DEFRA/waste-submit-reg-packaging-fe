@@ -57,7 +57,7 @@
   },
   "reportPackagingData": {
     "periods": {
-      "2026-H1": "January to June 2026 (H1)"
+      "2026-H1": "January to June (H1) 2026"
     },
     "statuses": {
       "notStarted": "Not started",
@@ -117,8 +117,8 @@
       "loading": "Loading"
     },
     "checkYourAnswers": {
-      "pageTitle": "Check your upload",
-      "heading": "Check your upload",
+      "pageTitle": "Check and submit",
+      "heading": "Check and submit",
       "reportPeriod": "Report period",
       "uploadedFile": "Uploaded file",
       "warnings": "Warnings",
