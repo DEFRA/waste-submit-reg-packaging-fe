@@ -549,23 +549,23 @@ export const reportPackagingDataCheckingFileController = {
     const remembered = journey?.uploads?.[ownReference]
 
     if (!remembered) {
-      const submission = await submissionOrNotFound(
+      const found = await submissionOrNotFound(
         backend.packagingSubmission(user, packagingSubmissionId)
       )
 
       // The backend has nothing for this upload, and this page can't say a file was sent for it.
-      if (submission.cycle?.latestFile?.id !== fileId) {
+      if (found.cycle?.latestFile?.id !== fileId) {
         request.yar.flash(ABANDONED_UPLOAD_FLASH, fileId)
 
         return uploadAgain(
           request,
           h,
           NO_FILE_SELECTED,
-          submission.submissionPeriodId
+          found.submissionPeriodId
         )
       }
 
-      return afterFileSent(request, h, submission, {
+      return afterFileSent(request, h, found, {
         packagingSubmissionId,
         ownReference
       })
