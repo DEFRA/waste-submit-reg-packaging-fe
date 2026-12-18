@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Review a change to waste-submit-reg-packaging-fe against this repo's conventions — correctness, regulator access control, backend error handling, the MSW mock invariants, en/cy i18n, GOV.UK accessibility and tests. Use when asked to review a branch, commits or local changes before raising a PR, or when run via `npm run review`. Accepts an optional git range and `--verdict` for a machine-readable result line.
+description: Review a change to waste-submit-reg-packaging-fe against this repo's conventions — correctness, en/cy i18n, GOV.UK accessibility and tests. Use when asked to review a branch, commits or local changes before raising a PR, or when run via `npm run review`. Accepts an optional git range and `--verdict` for a machine-readable result line.
 argument-hint: '[git-range] [--verdict]'
 ---
 
@@ -9,7 +9,7 @@ argument-hint: '[git-range] [--verdict]'
 Arguments: `$ARGUMENTS` — if your tool does not fill this in, use the
 arguments given in the request that pointed you to this file.
 
-You are reviewing a change to the regulator-facing EPR packaging frontend. Find
+You are reviewing a change to the producer-facing EPR packaging frontend. Find
 real defects a reviewer would block or ask to be fixed. Do not restate the diff,
 praise it, or pad the review with style nits — formatting and lint are already
 enforced by the pre-commit hook and CI (`format:check`, `lint`, SonarCloud).

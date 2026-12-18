@@ -15,6 +15,11 @@ Core delivery platform Node.js Frontend Template.
   - [User sign-in](#user-sign-in)
     - [Signing in locally with the B2C mock](#signing-in-locally-with-the-b2c-mock)
   - [Backend APIs and service-to-service authentication](#backend-apis-and-service-to-service-authentication)
+    - [Adding a page](#adding-a-page)
+    - [Welsh / English](#welsh--english)
+      - [Adding text](#adding-text)
+  - [Uploading a packaging file](#uploading-a-packaging-file)
+    - [Running the upload locally](#running-the-upload-locally)
   - [Local Development](#local-development)
     - [Setup](#setup)
     - [Git hooks](#git-hooks)
@@ -378,6 +383,9 @@ npm run review                         # this branch vs origin/main + uncommitte
 npm run review -- origin/main...HEAD   # a specific git range
 JIRA_ISSUE=SUB-476 npm run review      # use a different Jira ticket
 ```
+
+On Windows, run it from Git Bash or WSL: the script needs `sh`, which cmd and
+PowerShell don't have.
 
 It exits `0` with no Blocking findings, `1` with Blocking findings and `2` if the
 review did not run. You can also ask an agent directly, e.g. `/pr-review` in
