@@ -198,7 +198,7 @@ describe('#reportPackagingDataController', () => {
     expect($('tbody td').eq(1).text().trim()).toBe('1 Hydref 2026')
     expect($('tbody .govuk-tag').text().trim()).toBe('Not started (welsh)')
     expect($('[data-testid="report-now-2026-H1"]').text()).toBe(
-      'Report now (welsh) for January to June 2026 (H1) (welsh) (welsh)'
+      'Report now (welsh) for January to June (H1) 2026 (welsh) (welsh)'
     )
     expect($('[data-testid="report-now-2026-H1"]').attr('href')).toBe(
       '/report-packaging-data/start?period=2026-H1&lang=cy'
@@ -242,26 +242,26 @@ describe('#reportPackagingDataController', () => {
       '2026January to June (H1)',
       '1 October 2026',
       'Not started',
-      'Report now for January to June 2026 (H1)'
+      'Report now for January to June (H1) 2026'
     ])
   })
 
   test.each([
-    ['InProgress', 'In progress', 'Report now for January to June 2026 (H1)'],
+    ['InProgress', 'In progress', 'Report now for January to June (H1) 2026'],
     [
       'SubmittedToRegulator',
       'Submitted',
-      'View submission for January to June 2026 (H1)'
+      'View submission for January to June (H1) 2026'
     ],
     [
       'AcceptedByRegulator',
       'Accepted by regulator',
-      'Report now for January to June 2026 (H1)'
+      'Report now for January to June (H1) 2026'
     ],
     [
       'RejectedByRegulator',
       'Rejected by regulator',
-      'Report now for January to June 2026 (H1)'
+      'Report now for January to June (H1) 2026'
     ]
   ])(
     "Should show the status of the organisation's submission for the period: %s",
@@ -447,7 +447,7 @@ describe('#reportPackagingDataStartController', () => {
       'Report packaging data'
     )
     expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
-      'January to June 2026 (H1)'
+      'January to June (H1) 2026'
     )
     expect(
       $('[data-testid="app-heading"]')
@@ -490,7 +490,7 @@ describe('#reportPackagingDataStartController', () => {
     )
 
     expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
-      'January to June 2026 (H1)'
+      'January to June (H1) 2026'
     )
     expect($.html()).not.toContain('Text from the database')
     expect($.html()).not.toContain('A description')
@@ -612,7 +612,7 @@ describe('#reportPackagingDataStartController', () => {
     )
     expect($('[data-testid="start-now"]').text().trim()).toBe('Dechrau nawr')
     expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
-      'January to June 2026 (H1) (welsh)'
+      'January to June (H1) 2026 (welsh)'
     )
     expect($('[data-testid="app-page-body"] h2').last().text().trim()).toBe(
       'Using an AI assistant (welsh)'
@@ -858,7 +858,7 @@ describe('#reportPackagingDataUploadController', () => {
     expect(statusCode).toBe(statusCodes.ok)
     expect($('title').text()).toContain('Upload packaging data')
     expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
-      'January to June 2026 (H1)'
+      'January to June (H1) 2026'
     )
     expect($('h1').text().trim()).toBe('Upload packaging data')
     expect($('label[for="packaging-report-file"]').text().trim()).toBe(
@@ -1165,7 +1165,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
   const checkingPage = '/report-packaging-data/checking-packaging-data-file'
   /** The checking page as the upload page sends a user to it while somebody else's file is checked. */
   const othersCheckingPage = `${checkingPage}?${SUBMISSION_QUERY}`
-  const checkYourAnswers = `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}`
+  const checkYourAnswers = `/report-packaging-data/check-and-submit?${SUBMISSION_QUERY}`
   const OTHER_UPLOAD = '11111111-2222-4333-8444-555555555555'
   let server
 
@@ -1435,7 +1435,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
 
     expect(response.statusCode).toBe(302)
     expect(response.headers.location).toBe(
-      `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}`
+      `/report-packaging-data/check-and-submit?${SUBMISSION_QUERY}`
     )
     expect(callsTo(uploadStatusUrl)).toHaveLength(1)
     expect(callsTo(fileSentUrl)).toHaveLength(2)
@@ -1831,7 +1831,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
 })
 
 describe('#reportPackagingDataCheckYourAnswersController', () => {
-  const checkYourAnswersPath = '/report-packaging-data/check-your-answers'
+  const checkYourAnswersPath = '/report-packaging-data/check-and-submit'
   const checkYourAnswers = `${checkYourAnswersPath}?${SUBMISSION_QUERY}`
   let server
 
@@ -1895,11 +1895,18 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     })
 
     expect(statusCode).toBe(statusCodes.ok)
-    expect(load(result)('h1').text().trim()).toBe('Check your upload')
+    const $ = load(result)
+    expect($('h1').text().trim()).toBe('Check and submit')
+    expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
+      'January to June (H1) 2026'
+    )
+    expect($('.govuk-back-link').attr('href')).toBe(
+      '/report-packaging-data/packaging-report-upload?period=2026-H1'
+    )
     // The time the file was sent, not the time the upload page was shown. No "Submitted by": the
     // user's name isn't known yet.
     expect(summaryOf(result)).toEqual({
-      'Report period': 'January to June 2026 (H1)',
+      'Report period': 'January to June (H1) 2026',
       'Uploaded file': 'packaging-data.csv',
       Warnings: '3',
       'Date and time uploaded': '13 November 2026, 11:34am'
@@ -2034,7 +2041,11 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
       headers
     })
 
-    expect(load(result)('h1').text().trim()).toBe('Check your upload (welsh)')
+    const $ = load(result)
+    expect($('h1').text().trim()).toBe('Check and submit (welsh)')
+    expect($('.govuk-back-link').attr('href')).toBe(
+      '/report-packaging-data/packaging-report-upload?period=2026-H1&lang=cy'
+    )
     expect(Object.keys(summaryOf(result))).toContain('Report period (welsh)')
   })
 
@@ -2100,7 +2111,7 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
       headers: await signIn(server)
     })
 
-    expect(summaryOf(result)['Report period']).toBe('January to June 2026 (H1)')
+    expect(summaryOf(result)['Report period']).toBe('January to June (H1) 2026')
     expect(callsTo(tilesUrl)).toHaveLength(1)
   })
 
@@ -2189,7 +2200,7 @@ function submittedSubmission(id = SUBMISSION_ID) {
 }
 
 describe('#reportPackagingDataSubmitController', () => {
-  const checkYourAnswers = `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}`
+  const checkYourAnswers = `/report-packaging-data/check-and-submit?${SUBMISSION_QUERY}`
   const submitUrl = `${submissionUrl}/submit`
   let server
 
@@ -2287,7 +2298,7 @@ describe('#reportPackagingDataSubmitController', () => {
     expect(statusCode).toBe(statusCodes.ok)
     expect(callsTo(submitUrl)).toHaveLength(0)
     const $ = load(result)
-    expect($('title').text().trim()).toMatch(/^Error: Check your upload/)
+    expect($('title').text().trim()).toMatch(/^Error: Check and submit/)
     expect($('.govuk-error-summary__title').text().trim()).toBe(
       'There is a problem'
     )
@@ -2460,7 +2471,7 @@ describe('#reportPackagingDataSubmittedController', () => {
       'Packaging report submitted'
     )
     expect($('.govuk-panel__body').text().trim()).toBe(
-      'January to June 2026 (H1)'
+      'January to June (H1) 2026'
     )
     const body = $('[data-testid="app-page-body"]')
     expect(body.find('h2').text().trim()).toBe('What happens next')
@@ -2527,7 +2538,7 @@ describe('#reportPackagingDataSubmittedController', () => {
 describe('report packaging data journey in Welsh', () => {
   const uploadPage =
     '/report-packaging-data/packaging-report-upload?period=2026-H1&lang=cy'
-  const checkYourAnswers = `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}&lang=cy`
+  const checkYourAnswers = `/report-packaging-data/check-and-submit?${SUBMISSION_QUERY}&lang=cy`
   let server
 
   beforeAll(async () => {
@@ -2621,7 +2632,7 @@ describe('report packaging data journey in Welsh', () => {
     const response = await getPage(ownCheckingPage(), headers)
 
     expect(response.headers.location).toBe(
-      `/report-packaging-data/check-your-answers?${SUBMISSION_QUERY}`
+      `/report-packaging-data/check-and-submit?${SUBMISSION_QUERY}`
     )
   })
 

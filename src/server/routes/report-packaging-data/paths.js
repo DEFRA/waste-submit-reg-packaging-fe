@@ -2,7 +2,7 @@ export const REPORT_PACKAGING_DATA_PATH = '/report-packaging-data'
 export const REPORT_PACKAGING_DATA_START_PATH = `${REPORT_PACKAGING_DATA_PATH}/start`
 export const REPORT_PACKAGING_DATA_UPLOAD_PATH = `${REPORT_PACKAGING_DATA_PATH}/packaging-report-upload`
 export const REPORT_PACKAGING_DATA_CHECKING_FILE_PATH = `${REPORT_PACKAGING_DATA_PATH}/checking-packaging-data-file`
-export const REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH = `${REPORT_PACKAGING_DATA_PATH}/check-your-answers`
+export const REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH = `${REPORT_PACKAGING_DATA_PATH}/check-and-submit`
 export const REPORT_PACKAGING_DATA_UPLOADED_FILE_PATH = `${REPORT_PACKAGING_DATA_PATH}/uploaded-file`
 export const REPORT_PACKAGING_DATA_SUBMITTED_PATH = `${REPORT_PACKAGING_DATA_PATH}/upload-success`
 
@@ -15,7 +15,7 @@ export function pathWithQuery(path, parameters) {
   return `${path}?${query}`
 }
 
-/** The "Check your upload" page's path, for a submission. */
+/** The "Check and submit" page's path, for a submission. */
 export function checkYourAnswersPath(submission) {
   return pathWithQuery(REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH, {
     submission

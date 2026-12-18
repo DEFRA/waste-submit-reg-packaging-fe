@@ -59,7 +59,7 @@ describe('#requireAuth', () => {
         'GET /report-packaging-data/start',
         'GET /report-packaging-data/packaging-report-upload',
         'GET /report-packaging-data/checking-packaging-data-file',
-        'GET /report-packaging-data/check-your-answers'
+        'GET /report-packaging-data/check-and-submit'
       ])
     )
   })
