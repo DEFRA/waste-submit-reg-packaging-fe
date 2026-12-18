@@ -106,7 +106,9 @@
         "FILE_EMPTY": "The selected file is empty (welsh)",
         "FILE_TOO_LARGE": "The selected file must be smaller than 256MB (welsh)",
         "FILE_INVALID_TYPE": "The selected file must be a CSV (welsh)",
-        "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again (welsh)"
+        "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again (welsh)",
+        "80": "Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again. (welsh)",
+        "82": "The selected file must include at least one row of packaging data (welsh)"
       }
     },
     "checkingFile": {
