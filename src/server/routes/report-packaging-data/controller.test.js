@@ -2001,6 +2001,20 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     })
   })
 
+  test('Should show 0 warnings when the backend gives no count', async () => {
+    const headers = await userWithAnUpload(
+      readyToSubmit({ warningCount: null })
+    )
+
+    const { result } = await server.inject({
+      method: 'GET',
+      url: checkYourAnswers,
+      headers
+    })
+
+    expect(summaryOf(result).Warnings).toBe('0')
+  })
+
   test('Should show the upload time in UK time', async () => {
     const headers = await userWithAnUpload(
       readyToSubmit({ sentAt: '2026-07-01T13:05:00+00:00' })

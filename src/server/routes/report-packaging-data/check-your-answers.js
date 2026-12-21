@@ -7,7 +7,7 @@ import {
   localeUrlFor,
   redirectWithLocale
 } from '#/server/common/helpers/i18n/locale-url.js'
-import { pageI18n, translate } from '#/server/common/helpers/i18n/translate.js'
+import { translate } from '#/server/common/helpers/i18n/translate.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
 import {
   createBackendApiService,
@@ -83,6 +83,53 @@ const CONFIRMATION_FIELD = 'packaging-data-confirmation'
 const CONFIRMED = 'confirmed'
 
 /**
+ * The rows of "Check and submit", each a label and its value: the period, the file (a link that
+ * downloads it), its warnings and when it was sent.
+ */
+function uploadSummary(
+  request,
+  locale,
+  { packagingSubmissionId, periodText, file }
+) {
+  return {
+    reportPeriod: {
+      label: translate(
+        locale,
+        'reportPackagingData.checkYourAnswers.reportPeriod'
+      ),
+      text: periodText
+    },
+    uploadedFile: {
+      label: translate(
+        locale,
+        'reportPackagingData.checkYourAnswers.uploadedFile'
+      ),
+      name: file.fileName,
+      // In the page's language, like every link: a file the backend no longer has is "Page not
+      // found", in that language.
+      href: pageHref(
+        request,
+        pathWithQuery(REPORT_PACKAGING_DATA_UPLOADED_FILE_PATH, {
+          submission: packagingSubmissionId,
+          file: file.id
+        })
+      )
+    },
+    warnings: {
+      label: translate(locale, 'reportPackagingData.checkYourAnswers.warnings'),
+      text: String(file.warningCount ?? 0)
+    },
+    uploadedAt: {
+      label: translate(
+        locale,
+        'reportPackagingData.checkYourAnswers.uploadedAt'
+      ),
+      text: dateAndTimeText(locale, file.sentAt)
+    }
+  }
+}
+
+/**
  * Shows "Check and submit" for a submission the backend says is ready to submit. One that has
  * already gone to the regulator goes to its "submitted" page, and any other back to choose a
  * period. A submission the backend doesn't have for the user is "Page not found".
@@ -110,16 +157,20 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
   const period = await dataPeriodOf(submissionPeriodId)
 
   const locale = getLocale(request)
-  const t = pageI18n(locale, 'reportPackagingData.checkYourAnswers')
   const periodText = translate(locale, dataPeriodTextKey(period))
   const file = cycle.latestFile
-  const errorMessage = notConfirmed ? t('errors.notConfirmed') : undefined
+  const errorMessage = notConfirmed
+    ? translate(
+        locale,
+        'reportPackagingData.checkYourAnswers.errors.notConfirmed'
+      )
+    : undefined
 
   return h.view('report-packaging-data/check-your-answers', {
     pageTitle: errorMessage
-      ? `${t('errorPrefix')} ${t('pageTitle')}`
-      : t('pageTitle'),
-    heading: t('heading'),
+      ? `${translate(locale, 'reportPackagingData.checkYourAnswers.errorPrefix')} ${translate(locale, 'reportPackagingData.checkYourAnswers.pageTitle')}`
+      : translate(locale, 'reportPackagingData.checkYourAnswers.pageTitle'),
+    heading: translate(locale, 'reportPackagingData.checkYourAnswers.heading'),
     caption: periodText,
     // Back to the upload page, where the user can send a different file.
     showBackLink: true,
@@ -132,38 +183,30 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
     // The file the user is shown, sent back with the form: the backend refuses to submit if a
     // newer one has been uploaded since.
     fileId: file.id,
-    reportPeriod: {
-      label: t('reportPeriod'),
-      text: periodText
-    },
-    uploadedFile: {
-      label: t('uploadedFile'),
-      name: file.fileName,
-      // In the page's language, like every link: a file the backend no longer has is "Page not
-      // found", in that language.
-      href: pageHref(
-        request,
-        pathWithQuery(REPORT_PACKAGING_DATA_UPLOADED_FILE_PATH, {
-          submission: packagingSubmissionId,
-          file: file.id
-        })
-      )
-    },
-    warnings: {
-      label: t('warnings'),
-      text: String(file.warningCount ?? 0)
-    },
-    uploadedAt: {
-      label: t('uploadedAt'),
-      text: dateAndTimeText(locale, file.sentAt)
-    },
-    enforcementWarning: t('enforcementWarning'),
-    warningFallback: t('warningFallback'),
+    ...uploadSummary(request, locale, {
+      packagingSubmissionId,
+      periodText,
+      file
+    }),
+    enforcementWarning: translate(
+      locale,
+      'reportPackagingData.checkYourAnswers.enforcementWarning'
+    ),
+    warningFallback: translate(
+      locale,
+      'reportPackagingData.checkYourAnswers.warningFallback'
+    ),
     confirmationField: CONFIRMATION_FIELD,
     confirmedValue: CONFIRMED,
-    confirmAccurate: t('confirmAccurate'),
-    submit: t('submit'),
-    errorSummaryTitle: t('errorSummaryTitle'),
+    confirmAccurate: translate(
+      locale,
+      'reportPackagingData.checkYourAnswers.confirmAccurate'
+    ),
+    submit: translate(locale, 'reportPackagingData.checkYourAnswers.submit'),
+    errorSummaryTitle: translate(
+      locale,
+      'reportPackagingData.checkYourAnswers.errorSummaryTitle'
+    ),
     errorMessage
   })
 }
@@ -272,20 +315,31 @@ export const reportPackagingDataSubmittedController = {
     const period = await dataPeriodOf(submissionPeriodId)
 
     const locale = getLocale(request)
-    const t = pageI18n(locale, 'reportPackagingData.submitted')
 
     return h.view('report-packaging-data/upload-success', {
-      pageTitle: t('pageTitle'),
+      pageTitle: translate(locale, 'reportPackagingData.submitted.pageTitle'),
       // The panel is the page's heading, so there is no trail above it.
       showBreadcrumbs: false,
-      panelTitle: t('pageTitle'),
+      panelTitle: translate(locale, 'reportPackagingData.submitted.pageTitle'),
       period: translate(locale, dataPeriodTextKey(period)),
-      whatHappensNext: t('whatHappensNext'),
-      sentToRegulator: t('sentToRegulator'),
-      viewStatus: t('viewStatus'),
-      viewStatusLink: t('viewStatusLink'),
-      mustApprove: t('mustApprove'),
-      returnHome: t('returnHome'),
+      whatHappensNext: translate(
+        locale,
+        'reportPackagingData.submitted.whatHappensNext'
+      ),
+      sentToRegulator: translate(
+        locale,
+        'reportPackagingData.submitted.sentToRegulator'
+      ),
+      viewStatus: translate(locale, 'reportPackagingData.submitted.viewStatus'),
+      viewStatusLink: translate(
+        locale,
+        'reportPackagingData.submitted.viewStatusLink'
+      ),
+      mustApprove: translate(
+        locale,
+        'reportPackagingData.submitted.mustApprove'
+      ),
+      returnHome: translate(locale, 'reportPackagingData.submitted.returnHome'),
       homeHref: pageHref(request, REPORT_PACKAGING_DATA_PATH)
     })
   }

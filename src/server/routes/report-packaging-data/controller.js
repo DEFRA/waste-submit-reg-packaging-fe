@@ -9,7 +9,6 @@ import {
 } from '#/server/common/helpers/i18n/locale-url.js'
 import {
   hasTranslation,
-  pageI18n,
   translate
 } from '#/server/common/helpers/i18n/translate.js'
 import { withForwardedPrefix } from '#/server/common/helpers/proxy/forwarded-prefix.js'
@@ -102,13 +101,6 @@ const NO_FILE_SELECTED = 'NO_FILE_SELECTED'
  * time (the backend marks that file Failed), and when the file kept was another upload's.
  */
 const FILE_UPLOAD_FAILED = 'FILE_UPLOAD_FAILED'
-
-export const GUIDANCE_LINKS = {
-  eprForPackaging:
-    'https://www.gov.uk/government/collections/extended-producer-responsibility-for-packaging',
-  buildACsvFile: 'https://www.gov.uk/guidance/prepare-your-packaging-data-file',
-  regulations: 'https://www.legislation.gov.uk/uksi/2024/1332/contents'
-}
 
 /** The path of a page about one data period, which names it with `?period=`. */
 function periodPath(path, periodId) {
@@ -278,35 +270,65 @@ export const reportPackagingDataStartController = {
   handler(request, h) {
     const period = request.pre.dataPeriod
     const locale = getLocale(request)
-    const t = pageI18n(locale, 'reportPackagingData.start')
 
     return h.view('report-packaging-data/start', {
-      pageTitle: t('pageTitle'),
-      heading: t('heading'),
+      pageTitle: translate(locale, 'reportPackagingData.start.pageTitle'),
+      heading: translate(locale, 'reportPackagingData.start.heading'),
       caption: translate(locale, period.textKey),
       showBreadcrumbs: true,
       breadcrumbs: [
         {
-          text: t('breadcrumbPackagingEpr'),
+          text: translate(
+            locale,
+            'reportPackagingData.start.breadcrumbPackagingEpr'
+          ),
           href: pageHref(request, REPORT_PACKAGING_DATA_PATH)
         },
         {
-          text: t('heading')
+          text: translate(locale, 'reportPackagingData.start.heading')
         }
       ],
-      beforeYouStart: t('beforeYouStart'),
-      readTheGuidanceOn: t('readTheGuidanceOn'),
-      guidanceLinks: Object.entries(GUIDANCE_LINKS).map(([key, href]) => ({
-        text: t(`guidanceLinks.${key}`),
-        href
-      })),
+      beforeYouStart: translate(
+        locale,
+        'reportPackagingData.start.beforeYouStart'
+      ),
+      readTheGuidanceOn: translate(
+        locale,
+        'reportPackagingData.start.readTheGuidanceOn'
+      ),
+      guidanceLinks: [
+        {
+          text: translate(
+            locale,
+            'reportPackagingData.start.guidanceLinks.eprForPackaging'
+          ),
+          href: 'https://www.gov.uk/government/collections/extended-producer-responsibility-for-packaging'
+        },
+        {
+          text: translate(
+            locale,
+            'reportPackagingData.start.guidanceLinks.buildACsvFile'
+          ),
+          href: 'https://www.gov.uk/guidance/prepare-your-packaging-data-file'
+        },
+        {
+          text: translate(
+            locale,
+            'reportPackagingData.start.guidanceLinks.regulations'
+          ),
+          href: 'https://www.legislation.gov.uk/uksi/2024/1332/contents'
+        }
+      ],
       aiAssistant: {
-        heading: t('aiAssistant.heading'),
-        body1: t('aiAssistant.body1'),
-        body2: t('aiAssistant.body2')
+        heading: translate(
+          locale,
+          'reportPackagingData.start.aiAssistant.heading'
+        ),
+        body1: translate(locale, 'reportPackagingData.start.aiAssistant.body1'),
+        body2: translate(locale, 'reportPackagingData.start.aiAssistant.body2')
       },
       startNow: {
-        text: t('startNow'),
+        text: translate(locale, 'reportPackagingData.start.startNow'),
         href: periodHref(request, REPORT_PACKAGING_DATA_UPLOAD_PATH, period.id)
       }
     })
@@ -433,7 +455,6 @@ export const reportPackagingDataUploadController = {
  */
 function uploadPageView(request, h, period, uploadUrl) {
   const locale = getLocale(request)
-  const t = pageI18n(locale, 'reportPackagingData.upload')
   const [errorCode] = request.yar.flash(UPLOAD_ERROR_FLASH)
   const errorMessage = errorCode
     ? uploadErrorText(locale, errorCode)
@@ -441,28 +462,43 @@ function uploadPageView(request, h, period, uploadUrl) {
 
   return h.view('report-packaging-data/packaging-report-upload', {
     pageTitle: errorMessage
-      ? `${t('errorPrefix')} ${t('pageTitle')}`
-      : t('pageTitle'),
+      ? `${translate(locale, 'reportPackagingData.upload.errorPrefix')} ${translate(locale, 'reportPackagingData.upload.pageTitle')}`
+      : translate(locale, 'reportPackagingData.upload.pageTitle'),
     // The page writes its own caption and heading, below the error summary.
     headingMode: 'none',
-    heading: t('heading'),
+    heading: translate(locale, 'reportPackagingData.upload.heading'),
     caption: translate(locale, period.textKey),
     backLinkHref: startHref(request, period),
     formAction: uploadUrl,
     formEnctype: 'multipart/form-data',
     // The form goes to the uploader, which has no use for our CSRF token and would store it.
     omitCrumb: true,
-    buttonText: t('upload'),
+    buttonText: translate(locale, 'reportPackagingData.upload.upload'),
     preventDoubleClick: true,
-    fileMustBeIn: t('fileMustBeIn'),
-    csvFormat: { text: t('csvFormat'), href: CSV_FORMAT_GUIDANCE_LINK },
-    chooseFile: t('chooseFile'),
-    chooseFileButton: t('chooseFileButton'),
-    dropInstruction: t('dropInstruction'),
-    noFileChosen: t('noFileChosen'),
-    enteredDropZone: t('enteredDropZone'),
-    leftDropZone: t('leftDropZone'),
-    errorSummaryTitle: t('errorSummaryTitle'),
+    fileMustBeIn: translate(locale, 'reportPackagingData.upload.fileMustBeIn'),
+    csvFormat: {
+      text: translate(locale, 'reportPackagingData.upload.csvFormat'),
+      href: CSV_FORMAT_GUIDANCE_LINK
+    },
+    chooseFile: translate(locale, 'reportPackagingData.upload.chooseFile'),
+    chooseFileButton: translate(
+      locale,
+      'reportPackagingData.upload.chooseFileButton'
+    ),
+    dropInstruction: translate(
+      locale,
+      'reportPackagingData.upload.dropInstruction'
+    ),
+    noFileChosen: translate(locale, 'reportPackagingData.upload.noFileChosen'),
+    enteredDropZone: translate(
+      locale,
+      'reportPackagingData.upload.enteredDropZone'
+    ),
+    leftDropZone: translate(locale, 'reportPackagingData.upload.leftDropZone'),
+    errorSummaryTitle: translate(
+      locale,
+      'reportPackagingData.upload.errorSummaryTitle'
+    ),
     errorMessage
   })
 }
@@ -699,14 +735,19 @@ function whyUploadAgain(submission, ownReference) {
 /** The "checking" page itself: a spinner, and a meta refresh that asks again. */
 function checkingFileView(request, h) {
   const locale = getLocale(request)
-  const t = pageI18n(locale, 'reportPackagingData.checkingFile')
 
   return h.view('report-packaging-data/checking-packaging-data-file', {
-    pageTitle: t('pageTitle'),
-    heading: t('heading'),
-    takesAFewSeconds: t('takesAFewSeconds'),
-    doNotClose: t('doNotClose'),
-    loading: t('loading'),
+    pageTitle: translate(locale, 'reportPackagingData.checkingFile.pageTitle'),
+    heading: translate(locale, 'reportPackagingData.checkingFile.heading'),
+    takesAFewSeconds: translate(
+      locale,
+      'reportPackagingData.checkingFile.takesAFewSeconds'
+    ),
+    doNotClose: translate(
+      locale,
+      'reportPackagingData.checkingFile.doNotClose'
+    ),
+    loading: translate(locale, 'reportPackagingData.checkingFile.loading'),
     refreshSeconds: CHECKING_FILE_REFRESH_SECONDS
   })
 }
