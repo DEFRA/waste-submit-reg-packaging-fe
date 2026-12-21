@@ -690,15 +690,17 @@ function afterFileSent(
 
   const errorCode = whyUploadAgain(submission, ownReference)
 
-  return errorCode
-    ? uploadAgain(request, h, errorCode, submission.submissionPeriodId)
-    : redirectWithLocale(
-        h,
-        request,
-        submission.nextStep === 'FixErrors'
-          ? packagingDataErrorPath(packagingSubmissionId)
-          : checkYourAnswersPath(packagingSubmissionId)
-      )
+  if (errorCode) {
+    return uploadAgain(request, h, errorCode, submission.submissionPeriodId)
+  }
+
+  return redirectWithLocale(
+    h,
+    request,
+    submission.nextStep === 'FixErrors'
+      ? packagingDataErrorPath(packagingSubmissionId)
+      : checkYourAnswersPath(packagingSubmissionId)
+  )
 }
 
 /**

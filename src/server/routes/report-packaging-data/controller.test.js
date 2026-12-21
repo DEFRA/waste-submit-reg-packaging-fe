@@ -2381,6 +2381,8 @@ describe('#reportPackagingDataErrorController', () => {
     expect(
       $('[data-testid="return-to-report-packaging-data"]').attr('href')
     ).toBe('/report-packaging-data')
+    // No trail: the default one would end with the page's title, "Error: File cannot be uploaded".
+    expect($('.govuk-breadcrumbs')).toHaveLength(0)
   })
 
   test.each([

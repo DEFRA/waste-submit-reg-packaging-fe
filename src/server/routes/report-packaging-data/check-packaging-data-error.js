@@ -43,6 +43,8 @@ export const reportPackagingDataErrorController = {
     const { errorCount } = cycle.latestFile
 
     return h.view('report-packaging-data/check-packaging-data-error', {
+      // The default trail ends with the page's title, which starts "Error:".
+      showBreadcrumbs: false,
       pageTitle: translate(
         locale,
         'reportPackagingData.checkPackagingDataError.pageTitle'
