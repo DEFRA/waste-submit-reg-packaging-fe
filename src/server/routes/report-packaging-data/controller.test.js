@@ -1404,7 +1404,8 @@ describe('#reportPackagingDataCheckingFileController', () => {
       '80',
       'Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.'
     ],
-    ['82', 'The selected file must include at least one row of packaging data'],
+    // EPR's text for 82: it reports a file with no rows, or a row with no organisation id, as an empty file.
+    ['82', 'The selected file is empty'],
     // A code the backend adds later, which has no text of its own yet.
     ['SOMETHING_NEW', 'The selected file could not be uploaded – try again']
   ])(
@@ -2375,7 +2376,7 @@ describe('#reportPackagingDataErrorController', () => {
     expect($('title').text()).toContain('Error: File cannot be uploaded')
     expect($('h1').text()).toContain('File cannot be uploaded')
     expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
-      'January to June 2026 (H1)'
+      'January to June (H1) 2026'
     )
     expect(
       $('[data-testid="return-to-report-packaging-data"]').attr('href')
