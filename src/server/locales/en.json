@@ -108,7 +108,7 @@
         "FILE_INVALID_TYPE": "The selected file must be a CSV",
         "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again",
         "80": "Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.",
-        "82": "The selected file must include at least one row of packaging data"
+        "82": "The selected file is empty"
       }
     },
     "checkingFile": {
@@ -117,6 +117,19 @@
       "takesAFewSeconds": "This will take a few seconds.",
       "doNotClose": "Do not close the page and do not refresh it yourself.",
       "loading": "Loading"
+    },
+    "checkPackagingDataError": {
+      "pageTitle": "Error: File cannot be uploaded",
+      "heading": "File cannot be uploaded",
+      "weFound": "We checked your file and found:",
+      "errors": {
+        "one": "{{count}} error that you must fix before you can upload your file",
+        "other": "{{count}} errors that you must fix before you can upload your file"
+      },
+      "whatToDo": "What you need to do",
+      "fixTheErrors": "Fix the errors. You cannot upload a file that contains errors.",
+      "returnLink": "Return to Report packaging data",
+      "uploadACorrectFile": "and upload a correct file."
     },
     "checkYourAnswers": {
       "pageTitle": "Check and submit",

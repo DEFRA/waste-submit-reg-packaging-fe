@@ -1321,6 +1321,19 @@ describe('#reportPackagingDataCheckingFileController', () => {
     }
   )
 
+  // The backend gives no code for a file whose rows have errors: only for one that fails as a whole.
+  test('Should go on to the error page when the file has errors in its rows', async () => {
+    const headers = await userWhoStartedAnUpload()
+    backendReturns([tile()], { packagingSubmission: submissionWithErrors() })
+
+    const response = await getPage(ownCheckingPage(), headers)
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(
+      `/report-packaging-data/check-packaging-data-error?${SUBMISSION_QUERY}`
+    )
+  })
+
   test.each([
     ['FILE_VIRUS', 'The selected file contains a virus'],
     ['FILE_EMPTY', 'The selected file is empty'],
@@ -1391,13 +1404,12 @@ describe('#reportPackagingDataCheckingFileController', () => {
       '80',
       'Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again.'
     ],
-    ['82', 'The selected file must include at least one row of packaging data'],
-    // No code: the file was checked before the backend gave one.
-    [null, 'The selected file could not be uploaded – try again'],
+    // EPR's text for 82: it reports a file with no rows, or a row with no organisation id, as an empty file.
+    ['82', 'The selected file is empty'],
     // A code the backend adds later, which has no text of its own yet.
     ['SOMETHING_NEW', 'The selected file could not be uploaded – try again']
   ])(
-    'Should send the user back to upload a corrected file when the file failed validation (%s)',
+    'Should send the user back to upload a corrected file when the file as a whole failed validation (%s)',
     async (rejectionCode, message) => {
       const headers = await userWhoStartedAnUpload()
       const page = ownCheckingPage()
@@ -2167,7 +2179,7 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     expect(Object.keys(summaryOf(result))).toContain('Report period (welsh)')
   })
 
-  test.each(['AwaitFileCheck', 'UploadFile', 'FixErrors', null])(
+  test.each(['AwaitFileCheck', 'UploadFile', null])(
     'Should send the user to choose a period when the next step is %s',
     async (nextStep) => {
       const headers = await userWithAnUpload(submission({ nextStep }))
@@ -2308,6 +2320,22 @@ function checkedSubmission() {
   })
 }
 
+/** The backend's answer once a file has been checked and found to have errors. */
+function submissionWithErrors(errorCount = 3) {
+  return submission({
+    nextStep: 'FixErrors',
+    latestFile: {
+      id: FILE_ID,
+      status: 'Invalid',
+      fileName: 'packaging-data.csv',
+      errorCount,
+      warningCount: 0,
+      sentAt: '2026-11-13T11:34:56+00:00',
+      rejectionCode: null
+    }
+  })
+}
+
 /** The backend's answer for a submission that has gone to the regulator. */
 function submittedSubmission(id = SUBMISSION_ID) {
   return {
@@ -2316,6 +2344,89 @@ function submittedSubmission(id = SUBMISSION_ID) {
     status: 'SubmittedToRegulator'
   }
 }
+
+describe('#reportPackagingDataErrorController', () => {
+  const errorPage = `/report-packaging-data/check-packaging-data-error?${SUBMISSION_QUERY}`
+  let server
+
+  beforeAll(async () => {
+    server = await createTestServer()
+    await server.initialize()
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+  })
+
+  async function getPage(url, packagingSubmission) {
+    backendReturns([tile()], { packagingSubmission })
+    const response = await server.inject({
+      method: 'GET',
+      url,
+      headers: await signIn(server)
+    })
+
+    return { ...response, $: load(response.result) }
+  }
+
+  test('Should say the file cannot be uploaded and what to do', async () => {
+    const { $, statusCode } = await getPage(errorPage, submissionWithErrors())
+
+    expect(statusCode).toBe(statusCodes.ok)
+    expect($('title').text()).toContain('Error: File cannot be uploaded')
+    expect($('h1').text()).toContain('File cannot be uploaded')
+    expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
+      'January to June (H1) 2026'
+    )
+    expect(
+      $('[data-testid="return-to-report-packaging-data"]').attr('href')
+    ).toBe('/report-packaging-data')
+    // No trail: the default one would end with the page's title, "Error: File cannot be uploaded".
+    expect($('.govuk-breadcrumbs')).toHaveLength(0)
+  })
+
+  test.each([
+    [1, '1 error that you must fix before you can upload your file'],
+    [3, '3 errors that you must fix before you can upload your file'],
+    [30612, '30,612 errors that you must fix before you can upload your file']
+  ])('Should say how many errors there are (%i)', async (errorCount, text) => {
+    const { $ } = await getPage(errorPage, submissionWithErrors(errorCount))
+
+    expect($('[data-testid="error-count"]').text().trim()).toBe(text)
+  })
+
+  test('Should show the page in Welsh, with its link in Welsh', async () => {
+    const { $ } = await getPage(`${errorPage}&lang=cy`, submissionWithErrors())
+
+    expect($('html').attr('lang')).toBe('cy')
+    expect($('[data-testid="error-count"]').text().trim()).toBe(
+      '3 errors that you must fix before you can upload your file (welsh)'
+    )
+    expect(
+      $('[data-testid="return-to-report-packaging-data"]').attr('href')
+    ).toBe('/report-packaging-data?lang=cy')
+  })
+
+  test('Should go back to choose a period when the file has no errors to fix', async () => {
+    const { statusCode, headers } = await getPage(
+      errorPage,
+      checkedSubmission()
+    )
+
+    expect(statusCode).toBe(302)
+    expect(headers.location).toBe('/report-packaging-data')
+  })
+
+  test('Should be where check and submit sends a file with errors', async () => {
+    const { statusCode, headers } = await getPage(
+      `/report-packaging-data/check-and-submit?${SUBMISSION_QUERY}&lang=cy`,
+      submissionWithErrors()
+    )
+
+    expect(statusCode).toBe(302)
+    expect(headers.location).toBe(`${errorPage}&lang=cy`)
+  })
+})
 
 describe('#reportPackagingDataSubmitController', () => {
   const checkYourAnswers = `/report-packaging-data/check-and-submit?${SUBMISSION_QUERY}`

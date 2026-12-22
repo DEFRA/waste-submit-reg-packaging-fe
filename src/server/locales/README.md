@@ -41,7 +41,8 @@ These keys have `(welsh)` placeholders (SUB-437):
 - `reportPackagingData.periods.2026-H1`
 - `reportPackagingData.start.breadcrumbPackagingEpr`
 - `reportPackagingData.upload.*`, `reportPackagingData.checkingFile.*` and `reportPackagingData.checkYourAnswers.*`
-  (SUB-432): the text is the prototype's, which has no Welsh
+  (SUB-432), and `reportPackagingData.checkPackagingDataError.*` (SUB-454): the text is the prototype's, which has
+  no Welsh. The exception is `upload.errors.82`, whose English and Welsh are the .NET service's for that error code
 - `reportPackagingData.submitted.*`, except `whatHappensNext`, for the same reason
 - `reportPackagingData.start.guidanceLinks.*`: the .NET page's CSV link says "(opens in a new window)", so its Welsh
   doesn't match ours, which says "(opens in a new tab)"

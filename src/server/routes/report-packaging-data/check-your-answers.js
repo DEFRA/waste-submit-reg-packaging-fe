@@ -21,6 +21,7 @@ import {
 } from './data-period.js'
 import {
   checkYourAnswersPath,
+  packagingDataErrorPath,
   pathWithQuery,
   REPORT_PACKAGING_DATA_PATH,
   REPORT_PACKAGING_DATA_UPLOAD_PATH,
@@ -131,8 +132,9 @@ function uploadSummary(
 
 /**
  * Shows "Check and submit" for a submission the backend says is ready to submit. One that has
- * already gone to the regulator goes to its "submitted" page, and any other back to choose a
- * period. A submission the backend doesn't have for the user is "Page not found".
+ * already gone to the regulator goes to its "submitted" page, one whose file has errors to the page
+ * that says so, and any other back to choose a period. A submission the backend doesn't have for
+ * the user is "Page not found".
  *
  * @param {object} [options]
  * @param {boolean} [options.notConfirmed] - the form was sent without the confirmation ticked
@@ -148,6 +150,14 @@ async function checkYourAnswersView(request, h, { notConfirmed = false } = {}) {
 
   if (status === SUBMITTED_TO_REGULATOR) {
     return redirectWithLocale(h, request, submittedPath(packagingSubmissionId))
+  }
+
+  if (nextStep === 'FixErrors') {
+    return redirectWithLocale(
+      h,
+      request,
+      packagingDataErrorPath(packagingSubmissionId)
+    )
   }
 
   if (nextStep !== 'SubmitToRegulator') {

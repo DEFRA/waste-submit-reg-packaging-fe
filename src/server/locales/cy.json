@@ -108,7 +108,7 @@
         "FILE_INVALID_TYPE": "The selected file must be a CSV (welsh)",
         "FILE_UPLOAD_FAILED": "The selected file could not be uploaded – try again (welsh)",
         "80": "Column headings in the uploaded file might be missing, incorrect or in the wrong order. Check using the packaging data file generator tool and upload again. (welsh)",
-        "82": "The selected file must include at least one row of packaging data (welsh)"
+        "82": "Mae’r ffeil a ddewiswyd yn wag"
       }
     },
     "checkingFile": {
@@ -117,6 +117,19 @@
       "takesAFewSeconds": "This will take a few seconds. (welsh)",
       "doNotClose": "Do not close the page and do not refresh it yourself. (welsh)",
       "loading": "Loading (welsh)"
+    },
+    "checkPackagingDataError": {
+      "pageTitle": "Error: File cannot be uploaded (welsh)",
+      "heading": "File cannot be uploaded (welsh)",
+      "weFound": "We checked your file and found: (welsh)",
+      "errors": {
+        "one": "{{count}} error that you must fix before you can upload your file (welsh)",
+        "other": "{{count}} errors that you must fix before you can upload your file (welsh)"
+      },
+      "whatToDo": "What you need to do (welsh)",
+      "fixTheErrors": "Fix the errors. You cannot upload a file that contains errors. (welsh)",
+      "returnLink": "Return to Report packaging data (welsh)",
+      "uploadACorrectFile": "and upload a correct file. (welsh)"
     },
     "checkYourAnswers": {
       "pageTitle": "Check and submit (welsh)",
