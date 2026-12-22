@@ -112,7 +112,7 @@ it is not proven — make it Should fix _(unconfirmed)_.
 Before keeping a Blocking finding, **try to disprove it**: search for a plugin,
 route option, helper, guard, default or test that prevents the failure, and
 re-read the lines in your trace. Keep it only if that search finds nothing.
-Anything outside the list above — missing tests, missing `cy` strings,
+Anything outside the list above — missing tests, missing `cy` keys or strings or strings suffixed `(welsh)`
 naming, structure, error-path robustness — is at most Should fix, however
 strongly you feel about it.
 

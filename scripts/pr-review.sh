@@ -42,7 +42,11 @@ if [ -z "$command" ]; then
       formatter='node scripts/pr-review-claude-stream.mjs'
       # Only if the skill link resolved (Windows checkouts without
       # core.symlinks get a plain file instead).
-      [ -f .claude/skills/pr-review/SKILL.md ] && run_as_skill=1
+      if [ -f .claude/skills/pr-review/SKILL.md ]; then
+        run_as_skill=1
+        # Stop Git Bash rewriting the leading /pr-review as a Windows path.
+        command="MSYS2_ARG_CONV_EXCL=/pr-review $command"
+      fi
       ;;
     codex)
       command='codex exec --sandbox read-only'
@@ -104,7 +108,12 @@ if [ -n "$run_as_skill" ]; then
   prompt="/pr-review${range:+ $range} --verdict"
   if [ -n "$story" ]; then
     printf '%s\n' "$story_block" >"$story_file"
-    prompt="$prompt --story $story_file"
+    story_path=$story_file
+    # In Git Bash, claude is a Windows program and cannot open /tmp/...
+    if command -v cygpath >/dev/null 2>&1; then
+      story_path=$(cygpath -m "$story_file")
+    fi
+    prompt="$prompt --story \"$story_path\""
   fi
 else
   prompt="Review $scope by following the instructions in .agents/skills/pr-review/SKILL.md (and checklist.md beside it). Arguments: $range --verdict. This is a non-interactive run: do not ask questions, and end your output with the REVIEW_RESULT line the skill describes."

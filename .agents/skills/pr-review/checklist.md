@@ -21,8 +21,7 @@ can compare the change against it.
 ## 2. Domain correctness
 
 - **Dates and numbers** — tests run with `TZ=UTC`; watch for code that only
-  passes because of it (BST boundaries, `new Date()` with local-time parsing),
-  and for `moment` vs `date-fns` mixing in new code.
+  passes because of it (BST boundaries, `new Date()` with local-time parsing).
 
 ## 3. Backend calls and error handling
 
@@ -36,15 +35,14 @@ can compare the change against it.
   as **consider**
 - Every new user-facing string is a key in **both**
   `src/server/locales/en.json` and `cy.json`. A key in `en` without a `cy`
-  counterpart is a **consider** at minimum. Diff the key sets if locales
-  changed.
+  counterpart is **consider**. A 'cy' string placeholder (the english value appended with `(welsh)`) is a **consider**. Diff the key sets if locales changed.
 - No hard-coded English in controllers or `.njk` templates. Use the locale
   helpers.
 - Links and redirects preserve the locale using the helpers in `src/server/common/helpers/i18n/locale-url.js`.
 
 ## 5. GOV.UK Frontend and accessibility
 
-- Use `govuk-frontend` / MOJ Nunjucks macros, not hand-rolled markup.
+- Use `govuk-frontend` macros, not hand-rolled markup.
 - Validation errors: an error summary at the top linking to each field, the
   field-level error message, and the page `<title>` prefixed with `Error:`.
 - One `h1` per page; page titles follow the existing pattern; back links go
