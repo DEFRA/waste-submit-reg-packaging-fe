@@ -15,15 +15,23 @@ import {
   producerUser,
   submissionOrNotFound
 } from './data-period.js'
-import { REPORT_PACKAGING_DATA_PATH } from './paths.js'
+import {
+  pathWithQuery,
+  REPORT_PACKAGING_DATA_PATH,
+  REPORT_PACKAGING_DATA_UPLOAD_PATH
+} from './paths.js'
 
 /**
  * "File cannot be uploaded": the backend found errors in the file, so it can't be submitted. Its
  * address names the submission. One whose next step isn't to fix errors sends the user back to
  * choose a period, and one the backend doesn't have for the user is "Page not found".
  *
- * It says how many errors there are, not what they are. The demo's links to download the check
- * results and to list the errors are left out until those pages are built.
+ * It says how many errors there are, and how many warnings when there are some, not what they are.
+ * The demo's links to download the check results and to list the errors are left out until those
+ * pages are built.
+ *
+ * Its link and its back link go to the upload page for the submission's period, where the user
+ * uploads the corrected file.
  */
 export const reportPackagingDataErrorController = {
   async handler(request, h) {
@@ -40,11 +48,26 @@ export const reportPackagingDataErrorController = {
     const period = await dataPeriodOf(submissionPeriodId)
 
     const locale = getLocale(request)
-    const { errorCount } = cycle.latestFile
+    const { errorCount, warningCount } = cycle.latestFile
+    const hasWarnings = warningCount > 0
+
+    const count = (number) => ({
+      count: new Intl.NumberFormat('en-GB').format(number)
+    })
+
+    const uploadHref = localeUrlFor(
+      request,
+      withForwardedPrefix(
+        request,
+        pathWithQuery(REPORT_PACKAGING_DATA_UPLOAD_PATH, { period })
+      )
+    )
 
     return h.view('report-packaging-data/check-packaging-data-error', {
       // The default trail ends with the page's title, which starts "Error:".
       showBreadcrumbs: false,
+      showBackLink: true,
+      backLinkHref: uploadHref,
       pageTitle: translate(
         locale,
         'reportPackagingData.checkPackagingDataError.pageTitle'
@@ -63,8 +86,17 @@ export const reportPackagingDataErrorController = {
         errorCount === 1
           ? 'reportPackagingData.checkPackagingDataError.errors.one'
           : 'reportPackagingData.checkPackagingDataError.errors.other',
-        { count: new Intl.NumberFormat('en-GB').format(errorCount) }
+        count(errorCount)
       ),
+      warnings: hasWarnings
+        ? translate(
+            locale,
+            warningCount === 1
+              ? 'reportPackagingData.checkPackagingDataError.warnings.one'
+              : 'reportPackagingData.checkPackagingDataError.warnings.other',
+            count(warningCount)
+          )
+        : undefined,
       whatToDo: translate(
         locale,
         'reportPackagingData.checkPackagingDataError.whatToDo'
@@ -73,14 +105,17 @@ export const reportPackagingDataErrorController = {
         locale,
         'reportPackagingData.checkPackagingDataError.fixTheErrors'
       ),
+      checkWarnings: hasWarnings
+        ? translate(
+            locale,
+            'reportPackagingData.checkPackagingDataError.checkWarnings'
+          )
+        : undefined,
       returnLink: translate(
         locale,
         'reportPackagingData.checkPackagingDataError.returnLink'
       ),
-      returnHref: localeUrlFor(
-        request,
-        withForwardedPrefix(request, REPORT_PACKAGING_DATA_PATH)
-      ),
+      returnHref: uploadHref,
       uploadACorrectFile: translate(
         locale,
         'reportPackagingData.checkPackagingDataError.uploadACorrectFile'
