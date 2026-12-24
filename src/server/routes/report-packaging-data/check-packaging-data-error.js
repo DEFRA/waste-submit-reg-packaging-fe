@@ -21,6 +21,85 @@ import {
   REPORT_PACKAGING_DATA_UPLOAD_PATH
 } from './paths.js'
 
+/** A number as the page writes it, "1,234", for a text's `{{count}}`. */
+function count(number) {
+  return { count: new Intl.NumberFormat('en-GB').format(number) }
+}
+
+/** How many errors were found: the singular text for one, the plural for any other number. */
+function errorsText(locale, errorCount) {
+  return translate(
+    locale,
+    errorCount === 1
+      ? 'reportPackagingData.checkPackagingDataError.errors.one'
+      : 'reportPackagingData.checkPackagingDataError.errors.other',
+    count(errorCount)
+  )
+}
+
+/** How many warnings were found, as `errorsText`. */
+function warningsText(locale, warningCount) {
+  return translate(
+    locale,
+    warningCount === 1
+      ? 'reportPackagingData.checkPackagingDataError.warnings.one'
+      : 'reportPackagingData.checkPackagingDataError.warnings.other',
+    count(warningCount)
+  )
+}
+
+/**
+ * The page's text. What is said about warnings is left out when the file has none.
+ *
+ * The keys are written out in full, not built from a prefix: `npm run lint:i18n-keys` only finds a
+ * key it can read whole.
+ *
+ * @param {string} locale
+ * @param {{ errorCount: number, warningCount: number }} file
+ */
+function pageText(locale, { errorCount, warningCount }) {
+  const hasWarnings = warningCount > 0
+
+  return {
+    pageTitle: translate(
+      locale,
+      'reportPackagingData.checkPackagingDataError.pageTitle'
+    ),
+    heading: translate(
+      locale,
+      'reportPackagingData.checkPackagingDataError.heading'
+    ),
+    weFound: translate(
+      locale,
+      'reportPackagingData.checkPackagingDataError.weFound'
+    ),
+    errors: errorsText(locale, errorCount),
+    warnings: hasWarnings ? warningsText(locale, warningCount) : undefined,
+    whatToDo: translate(
+      locale,
+      'reportPackagingData.checkPackagingDataError.whatToDo'
+    ),
+    fixTheErrors: translate(
+      locale,
+      'reportPackagingData.checkPackagingDataError.fixTheErrors'
+    ),
+    checkWarnings: hasWarnings
+      ? translate(
+          locale,
+          'reportPackagingData.checkPackagingDataError.checkWarnings'
+        )
+      : undefined,
+    returnLink: translate(
+      locale,
+      'reportPackagingData.checkPackagingDataError.returnLink'
+    ),
+    uploadACorrectFile: translate(
+      locale,
+      'reportPackagingData.checkPackagingDataError.uploadACorrectFile'
+    )
+  }
+}
+
 /**
  * "File cannot be uploaded": the backend found errors in the file, so it can't be submitted. Its
  * address names the submission. One whose next step isn't to fix errors sends the user back to
@@ -46,14 +125,7 @@ export const reportPackagingDataErrorController = {
     }
 
     const period = await dataPeriodOf(submissionPeriodId)
-
     const locale = getLocale(request)
-    const { errorCount, warningCount } = cycle.latestFile
-    const hasWarnings = warningCount > 0
-
-    const count = (number) => ({
-      count: new Intl.NumberFormat('en-GB').format(number)
-    })
 
     const uploadHref = localeUrlFor(
       request,
@@ -68,58 +140,9 @@ export const reportPackagingDataErrorController = {
       showBreadcrumbs: false,
       showBackLink: true,
       backLinkHref: uploadHref,
-      pageTitle: translate(
-        locale,
-        'reportPackagingData.checkPackagingDataError.pageTitle'
-      ),
       caption: translate(locale, dataPeriodTextKey(period)),
-      heading: translate(
-        locale,
-        'reportPackagingData.checkPackagingDataError.heading'
-      ),
-      weFound: translate(
-        locale,
-        'reportPackagingData.checkPackagingDataError.weFound'
-      ),
-      errors: translate(
-        locale,
-        errorCount === 1
-          ? 'reportPackagingData.checkPackagingDataError.errors.one'
-          : 'reportPackagingData.checkPackagingDataError.errors.other',
-        count(errorCount)
-      ),
-      warnings: hasWarnings
-        ? translate(
-            locale,
-            warningCount === 1
-              ? 'reportPackagingData.checkPackagingDataError.warnings.one'
-              : 'reportPackagingData.checkPackagingDataError.warnings.other',
-            count(warningCount)
-          )
-        : undefined,
-      whatToDo: translate(
-        locale,
-        'reportPackagingData.checkPackagingDataError.whatToDo'
-      ),
-      fixTheErrors: translate(
-        locale,
-        'reportPackagingData.checkPackagingDataError.fixTheErrors'
-      ),
-      checkWarnings: hasWarnings
-        ? translate(
-            locale,
-            'reportPackagingData.checkPackagingDataError.checkWarnings'
-          )
-        : undefined,
-      returnLink: translate(
-        locale,
-        'reportPackagingData.checkPackagingDataError.returnLink'
-      ),
       returnHref: uploadHref,
-      uploadACorrectFile: translate(
-        locale,
-        'reportPackagingData.checkPackagingDataError.uploadACorrectFile'
-      )
+      ...pageText(locale, cycle.latestFile)
     })
   }
 }
