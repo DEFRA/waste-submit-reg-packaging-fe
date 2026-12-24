@@ -2321,7 +2321,7 @@ function checkedSubmission() {
 }
 
 /** The backend's answer once a file has been checked and found to have errors. */
-function submissionWithErrors(errorCount = 3) {
+function submissionWithErrors(errorCount = 3, warningCount = 0) {
   return submission({
     nextStep: 'FixErrors',
     latestFile: {
@@ -2329,7 +2329,7 @@ function submissionWithErrors(errorCount = 3) {
       status: 'Invalid',
       fileName: 'packaging-data.csv',
       errorCount,
-      warningCount: 0,
+      warningCount,
       sentAt: '2026-11-13T11:34:56+00:00',
       rejectionCode: null
     }
@@ -2347,6 +2347,8 @@ function submittedSubmission(id = SUBMISSION_ID) {
 
 describe('#reportPackagingDataErrorController', () => {
   const errorPage = `/report-packaging-data/check-packaging-data-error?${SUBMISSION_QUERY}`
+  const uploadPage =
+    '/report-packaging-data/packaging-report-upload?period=2026-H1'
   let server
 
   beforeAll(async () => {
@@ -2378,9 +2380,15 @@ describe('#reportPackagingDataErrorController', () => {
     expect($('[data-testid="app-heading-caption"]').text().trim()).toBe(
       'January to June (H1) 2026'
     )
-    expect(
-      $('[data-testid="return-to-report-packaging-data"]').attr('href')
-    ).toBe('/report-packaging-data')
+    // The link and the back link go to the upload page for the submission's period.
+    expect($('[data-testid="upload-again"]').attr('href')).toBe(uploadPage)
+    expect($('[data-testid="upload-again"]').text().trim()).toBe(
+      'Return to Upload packaging data'
+    )
+    expect($('.govuk-back-link').attr('href')).toBe(uploadPage)
+    // No warnings: nothing is said of them.
+    expect($('[data-testid="warning-count"]')).toHaveLength(0)
+    expect($('[data-testid="what-to-do"] li')).toHaveLength(2)
     // No trail: the default one would end with the page's title, "Error: File cannot be uploaded".
     expect($('.govuk-breadcrumbs')).toHaveLength(0)
   })
@@ -2402,10 +2410,40 @@ describe('#reportPackagingDataErrorController', () => {
     expect($('[data-testid="error-count"]').text().trim()).toBe(
       '3 errors that you must fix before you can upload your file (welsh)'
     )
-    expect(
-      $('[data-testid="return-to-report-packaging-data"]').attr('href')
-    ).toBe('/report-packaging-data?lang=cy')
+    expect($('[data-testid="upload-again"]').attr('href')).toBe(
+      `${uploadPage}&lang=cy`
+    )
+    expect($('.govuk-back-link').attr('href')).toBe(`${uploadPage}&lang=cy`)
   })
+
+  test.each([
+    [
+      1,
+      '1 warning that you should check, but does not stop you uploading your file'
+    ],
+    [
+      12,
+      '12 warnings that you should check, but do not stop you uploading your file'
+    ],
+    [
+      1204,
+      '1,204 warnings that you should check, but do not stop you uploading your file'
+    ]
+  ])(
+    'Should say how many warnings there are, and to check them (%i)',
+    async (warningCount, text) => {
+      const { $ } = await getPage(
+        errorPage,
+        submissionWithErrors(3, warningCount)
+      )
+
+      expect($('[data-testid="warning-count"]').text().trim()).toBe(text)
+      expect($('[data-testid="what-to-do"] li')).toHaveLength(3)
+      expect($('[data-testid="what-to-do"] li').eq(1).text()).toContain(
+        'Check any warnings.'
+      )
+    }
+  )
 
   test('Should go back to choose a period when the file has no errors to fix', async () => {
     const { statusCode, headers } = await getPage(
