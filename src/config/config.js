@@ -294,6 +294,17 @@ export const config = convict({
       env: 'WASTE_SUBMIT_REG_PACKAGING_API_CALLBACK_BASE_URL'
     }
   },
+  // Waste Organisations, which says which organisation the user's reference number belongs to. Until
+  // it has that lookup, this is the stub in waste-submit-stubs, which takes no API key. As for the
+  // backend API, the local default is not used in production (CDP).
+  wasteOrganisationsApi: {
+    baseUrl: {
+      doc: 'Waste Organisations base URL, for the lookup of an organisation by its reference number',
+      format: String,
+      default: isProduction ? '' : 'http://localhost:8086/waste-organisations',
+      env: 'WASTE_ORGANISATIONS_API_BASE_URL'
+    }
+  },
   // The CDP uploader, which takes the user's packaging file, scans it and puts it in our S3 bucket.
   // As for the backend API, the local defaults are not used in production (CDP).
   cdpUploader: {

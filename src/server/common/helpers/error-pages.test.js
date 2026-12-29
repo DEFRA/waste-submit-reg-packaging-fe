@@ -35,11 +35,16 @@ describe('#catchAll error pages and the cookie banner', () => {
   let server
 
   beforeAll(async () => {
+    // The journey's pages look up the user's organisation before anything else.
+    vi.stubGlobal('fetch', async () =>
+      Response.json({ organisationId: 'e2316c5e-d434-41da-8274-494dc0762d20' })
+    )
     server = await createTestServer()
     await server.initialize()
   })
 
   afterAll(async () => {
+    vi.unstubAllGlobals()
     await server.stop({ timeout: 0 })
   })
 

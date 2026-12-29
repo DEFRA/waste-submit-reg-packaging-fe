@@ -16,6 +16,10 @@ import Joi from 'joi'
 import { pageQuery } from '#/server/common/helpers/validation/page-parameters.js'
 import { dataPeriodCode, requireOpenDataPeriod } from './data-period.js'
 import {
+  registerOrganisationLookup,
+  requireOrganisation
+} from './organisation.js'
+import {
   REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
   REPORT_PACKAGING_DATA_CHECKING_FILE_PATH,
   REPORT_PACKAGING_DATA_ERROR_PATH,
@@ -26,6 +30,12 @@ import {
   REPORT_PACKAGING_DATA_UPLOADED_FILE_PATH
 } from './paths.js'
 
+/** Every page of the journey is for the organisation the user acts for, found before anything else. */
+const forTheUsersOrganisation = {
+  method: requireOrganisation,
+  assign: 'organisation'
+}
+
 /**
  * A page about one data period, named by `?period=`. A missing or malformed period is "Page not
  * found", before anything else runs. So is a period this user can't report for now, which the
@@ -35,7 +45,10 @@ const forAnOpenDataPeriod = {
   validate: {
     query: pageQuery({ period: dataPeriodCode.required() })
   },
-  pre: [{ method: requireOpenDataPeriod, assign: 'dataPeriod' }]
+  pre: [
+    forTheUsersOrganisation,
+    { method: requireOpenDataPeriod, assign: 'dataPeriod' }
+  ]
 }
 
 /**
@@ -56,6 +69,7 @@ const routes = [
   {
     method: 'GET',
     path: REPORT_PACKAGING_DATA_PATH,
+    options: { pre: [forTheUsersOrganisation] },
     ...reportPackagingDataController
   },
   {
@@ -82,20 +96,27 @@ const routes = [
           file: Joi.string().guid(),
           upload: Joi.string().guid()
         })
-      }
+      },
+      pre: [forTheUsersOrganisation]
     },
     ...reportPackagingDataCheckingFileController
   },
   {
     method: 'GET',
     path: REPORT_PACKAGING_DATA_ERROR_PATH,
-    options: { validate: { query: pageQuery(forASubmission) } },
+    options: {
+      validate: { query: pageQuery(forASubmission) },
+      pre: [forTheUsersOrganisation]
+    },
     ...reportPackagingDataErrorController
   },
   {
     method: 'GET',
     path: REPORT_PACKAGING_DATA_CHECK_YOUR_ANSWERS_PATH,
-    options: { validate: { query: pageQuery(forASubmission) } },
+    options: {
+      validate: { query: pageQuery(forASubmission) },
+      pre: [forTheUsersOrganisation]
+    },
     ...reportPackagingDataCheckYourAnswersController
   },
   {
@@ -109,7 +130,8 @@ const routes = [
         payload: Joi.object({
           file: Joi.string().guid().required()
         }).unknown(true)
-      }
+      },
+      pre: [forTheUsersOrganisation]
     },
     ...reportPackagingDataSubmitController
   },
@@ -122,14 +144,18 @@ const routes = [
           ...forASubmission,
           file: Joi.string().guid().required()
         })
-      }
+      },
+      pre: [forTheUsersOrganisation]
     },
     ...reportPackagingDataUploadedFileController
   },
   {
     method: 'GET',
     path: REPORT_PACKAGING_DATA_SUBMITTED_PATH,
-    options: { validate: { query: pageQuery(forASubmission) } },
+    options: {
+      validate: { query: pageQuery(forASubmission) },
+      pre: [forTheUsersOrganisation]
+    },
     ...reportPackagingDataSubmittedController
   }
 ]
@@ -139,6 +165,7 @@ export const reportPackagingData = {
   plugin: {
     name: 'report-packaging-data',
     register(server) {
+      registerOrganisationLookup(server)
       server.route(routes)
     }
   }

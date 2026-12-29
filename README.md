@@ -151,7 +151,7 @@ TRUSTSTORE_EPR_LOCAL_ROOT_CA=$(base64 -i ../epr-local-environment/compose/certs/
 ```
 
 Open <http://localhost:3000/report-packaging-data>. You are sent to the mock at `https://localhost:8443`, which lists
-the seeded users: pick any of them. Set `B2CMOCK_AUTO_SELECT_USER_ID` in epr-local-environment's `.env` to skip the
+the seeded users: pick one whose organisation [the stub](#the-users-organisation) knows, such as POP QUEST LTD (165282). Set `B2CMOCK_AUTO_SELECT_USER_ID` in epr-local-environment's `.env` to skip the
 picker.
 
 ## Backend APIs and service-to-service authentication
@@ -169,6 +169,35 @@ In CDP:
 
 - The client id, `WasteSubmitRegPackagingFrontend`, is in app config's `defaults.env`, as it is the same in every environment. The base URL is set per environment.
 - `WASTE_SUBMIT_REG_PACKAGING_API_CLIENT_SECRET` is a **CDP secret**. It must match the backend's `Acl__Clients__WasteSubmitRegPackagingFrontend__Secret`.
+
+### The user's organisation
+
+Every page of the report packaging data journey acts for the signed-in user's organisation:
+
+1. The ID token's `orgIds` claim has the 6-digit reference numbers of the user's organisations, separated by commas.
+2. A route `pre` step, `requireOrganisation` (`src/server/routes/report-packaging-data/organisation.js`), looks the
+   organisation up in Waste Organisations by that number, before anything is asked of the packaging API. Each instance
+   keeps an organisation for a minute.
+3. `producerUser(request)` gives its id, which goes to the packaging API as `X-Organisation-Id`. Give a new page of the
+   journey the same `pre` step: `producerUser` fails without it.
+
+The user gets the "Forbidden" error page, and the packaging API isn't called, when the token has no reference number,
+when no organisation has it, or when the token has more than one, as there is no page to choose one on yet. If the
+lookup itself fails, they get the page for a backend that is down.
+
+| Setting                            | What                                                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `WASTE_ORGANISATIONS_API_BASE_URL` | Waste Organisations, ending in `/waste-organisations` for the stub. `http://localhost:8086/waste-organisations` locally; no default in CDP |
+
+**The lookup is provisional.** The real service can't be asked by reference number yet, so this is the stub in
+[waste-submit-stubs](https://github.com/DEFRA/waste-submit-stubs#waste-organisations), which takes no API key and knows
+only its test organisations. To run it locally, next to the backend on 8085:
+
+```bash
+docker run --rm -p 8086:8085 -e ASPNETCORE_URLS=http://+:8085 defradigital/waste-submit-stubs:latest
+```
+
+### The home page's backend check
 
 The home page calls the backend's authenticated `GET /describe` endpoint. It shows **Healthy** when the backend
 accepts our credentials, and **Unavailable** when it is unreachable or refuses them. Each failure is logged as a

@@ -10,13 +10,16 @@ import {
   reportPackagingDataStartController
 } from './controller.js'
 import { dataCollectionPeriods } from './data-collection-periods.js'
-import { PLACEHOLDER_ORGANISATION_ID } from './data-period.js'
+
+/** The organisation the signed-in user's reference number (test-helpers/auth-helper.js) is found to be. */
+const ORGANISATION_ID = 'e2316c5e-d434-41da-8274-494dc0762d20'
+const organisationUrl = `${config.get('wasteOrganisationsApi.baseUrl')}/organisations/165282`
 
 const apiUrl = config.get('wasteSubmitRegPackagingApi.baseUrl')
 const uploaderUrl = config.get('cdpUploader.url')
 const tilesUrl = `${apiUrl}/submission-periods/packaging-tiles?submitterType=DirectProducer&producerSize=Large`
 const startUploadUrl = `${apiUrl}/packaging/submissions/file-uploads`
-const findSubmissionUrl = `${apiUrl}/packaging/submissions?organisationId=${PLACEHOLDER_ORGANISATION_ID}&submissionPeriodId=7`
+const findSubmissionUrl = `${apiUrl}/packaging/submissions?organisationId=${ORGANISATION_ID}&submissionPeriodId=7`
 const initiateUrl = `${uploaderUrl}/initiate`
 const uploadStatusUrl = `${uploaderUrl}/status/upload-1`
 
@@ -165,7 +168,13 @@ function callsTo(url) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', fetchMock)
+  // The organisation lookup is answered apart from fetchMock, which is the packaging API and the
+  // uploader. organisation.test.js covers the lookup.
+  vi.stubGlobal('fetch', async (url, options) =>
+    url === organisationUrl
+      ? json({ organisationId: ORGANISATION_ID })
+      : fetchMock(url, options)
+  )
   fetchMock.mockReset()
   backendReturns([tile()])
 })
@@ -305,9 +314,7 @@ describe('#reportPackagingDataController', () => {
 
       const [, options] = callsTo(findSubmissionUrl)[0]
       expect(options.headers['X-User-Id']).toBe(USER_ID)
-      expect(options.headers['X-Organisation-Id']).toBe(
-        PLACEHOLDER_ORGANISATION_ID
-      )
+      expect(options.headers['X-Organisation-Id']).toBe(ORGANISATION_ID)
     }
   )
 
@@ -957,13 +964,13 @@ describe('#reportPackagingDataUploadController', () => {
     const [, options] = calls[0]
     expect(options.method).toBe('POST')
     expect(JSON.parse(options.body)).toEqual({
-      organisationId: PLACEHOLDER_ORGANISATION_ID,
+      organisationId: ORGANISATION_ID,
       submissionPeriodId: 7
     })
     expect(options.headers).toMatchObject({
       'X-User-Id': USER_ID,
       'X-User-Type': 'Producer',
-      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID,
+      'X-Organisation-Id': ORGANISATION_ID,
       'Content-Type': 'application/json'
     })
     expect(options.headers.Authorization).toMatch(/^Basic /)
@@ -1302,7 +1309,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
     expect(options.headers).toMatchObject({
       'X-User-Id': USER_ID,
       'X-User-Type': 'Producer',
-      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+      'X-Organisation-Id': ORGANISATION_ID
     })
   })
 
@@ -1802,7 +1809,7 @@ describe('#reportPackagingDataCheckingFileController', () => {
         expect(calls[0][1].headers).toMatchObject({
           'X-User-Id': USER_ID,
           'X-User-Type': 'Producer',
-          'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+          'X-Organisation-Id': ORGANISATION_ID
         })
         expect(callsTo(fileSentUrl)).toHaveLength(0)
         expect(callsTo(uploadStatusUrl)).toHaveLength(0)
@@ -2205,7 +2212,7 @@ describe('#reportPackagingDataCheckYourAnswersController', () => {
     expect(calls[0][1].headers).toMatchObject({
       'X-User-Id': USER_ID,
       'X-User-Type': 'Producer',
-      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+      'X-Organisation-Id': ORGANISATION_ID
     })
   })
 
@@ -2502,7 +2509,7 @@ describe('#reportPackagingDataSubmitController', () => {
     expect(calls[0][1].headers).toMatchObject({
       'X-User-Id': USER_ID,
       'X-User-Type': 'Producer',
-      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+      'X-Organisation-Id': ORGANISATION_ID
     })
   })
 
@@ -2649,7 +2656,7 @@ describe('#reportPackagingDataUploadedFileController', () => {
     expect(calls[0][1].headers).toMatchObject({
       'X-User-Id': USER_ID,
       'X-User-Type': 'Producer',
-      'X-Organisation-Id': PLACEHOLDER_ORGANISATION_ID
+      'X-Organisation-Id': ORGANISATION_ID
     })
   })
 
