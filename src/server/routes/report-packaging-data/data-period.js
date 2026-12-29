@@ -21,24 +21,16 @@ export const SUBMITTER = {
 }
 
 /**
- * PLACEHOLDER: the organisation every user reports for. The session doesn't yet say which
- * organisation the user is in; that will come from the accounts API after sign-in. Until then the
- * backend is told this one, so every user shares its packaging submissions.
- */
-export const PLACEHOLDER_ORGANISATION_ID =
-  '11111111-1111-4111-8111-111111111111'
-
-/**
  * The producer user a backend call is made for: the signed-in user's id, from the B2C token, and
- * the organisation they report for.
+ * the organisation they report for, which `requireOrganisation` (organisation.js) found.
  *
- * @param {import('@hapi/hapi').Request} request
+ * @param {import('@hapi/hapi').Request} request - on a route with `requireOrganisation` as a `pre` step
  * @returns {{ userId: string, organisationId: string }}
  */
 export function producerUser(request) {
   return {
     userId: request.yar.get('credentials').profile.sub,
-    organisationId: PLACEHOLDER_ORGANISATION_ID
+    organisationId: request.pre.organisation.organisationId
   }
 }
 

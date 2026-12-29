@@ -3,8 +3,10 @@ import { AZURE_AD_B2C_AUTH_STRATEGY } from '#/server/auth/azure-ad-b2c.js'
 
 /**
  * Stands in for Azure AD B2C: requesting /signin-oidc signs in a mock user straight away.
+ *
+ * @param {object} [profile] - claims to add to the user's ID token, or to replace
  */
-const mockAzureAdB2cAuth = {
+const mockAzureAdB2cAuth = (profile) => ({
   plugin: {
     name: 'mock-azure-ad-b2c-auth',
     register(server) {
@@ -15,7 +17,9 @@ const mockAzureAdB2cAuth = {
               token: 'mock-access-token',
               profile: {
                 sub: '00000000-0000-4000-8000-000000000001',
-                email: 'test.user@example.com'
+                email: 'test.user@example.com',
+                orgIds: '165282',
+                ...profile
               }
             }
           })
@@ -23,11 +27,11 @@ const mockAzureAdB2cAuth = {
       server.auth.strategy(AZURE_AD_B2C_AUTH_STRATEGY, 'mock-azure-ad-b2c')
     }
   }
-}
+})
 
 /** A server whose sign-in is mocked. Call signIn() to get a signed-in user's cookies. */
-export function createTestServer() {
-  return createServer({ authPlugin: mockAzureAdB2cAuth })
+export function createTestServer({ profile } = {}) {
+  return createServer({ authPlugin: mockAzureAdB2cAuth(profile) })
 }
 
 export function cookieHeadersFromResponse(response) {
