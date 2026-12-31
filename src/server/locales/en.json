@@ -126,9 +126,14 @@
         "one": "{{count}} error that you must fix before you can upload your file",
         "other": "{{count}} errors that you must fix before you can upload your file"
       },
+      "warnings": {
+        "one": "{{count}} warning that you should check, but does not stop you uploading your file",
+        "other": "{{count}} warnings that you should check, but do not stop you uploading your file"
+      },
       "whatToDo": "What you need to do",
       "fixTheErrors": "Fix the errors. You cannot upload a file that contains errors.",
-      "returnLink": "Return to Report packaging data",
+      "checkWarnings": "Check any warnings. They show values that might be wrong. You can still upload your file if you decide they’re correct.",
+      "returnLink": "Return to Upload packaging data",
       "uploadACorrectFile": "and upload a correct file."
     },
     "checkYourAnswers": {

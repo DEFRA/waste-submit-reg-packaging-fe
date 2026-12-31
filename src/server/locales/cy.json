@@ -126,9 +126,14 @@
         "one": "{{count}} error that you must fix before you can upload your file (welsh)",
         "other": "{{count}} errors that you must fix before you can upload your file (welsh)"
       },
+      "warnings": {
+        "one": "{{count}} warning that you should check, but does not stop you uploading your file (welsh)",
+        "other": "{{count}} warnings that you should check, but do not stop you uploading your file (welsh)"
+      },
       "whatToDo": "What you need to do (welsh)",
       "fixTheErrors": "Fix the errors. You cannot upload a file that contains errors. (welsh)",
-      "returnLink": "Return to Report packaging data (welsh)",
+      "checkWarnings": "Check any warnings. They show values that might be wrong. You can still upload your file if you decide they’re correct. (welsh)",
+      "returnLink": "Return to Upload packaging data (welsh)",
       "uploadACorrectFile": "and upload a correct file. (welsh)"
     },
     "checkYourAnswers": {
